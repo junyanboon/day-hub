@@ -415,7 +415,7 @@ test("Caney's card rule (look B): no box, no outline, no fill, one thin grey lef
   assert.match(on, /var\(--lift\) calc\(45% \* var\(--lift-k\)\)/);
   assert.doesNotMatch(on, /inset 0 0 0|0 0 0 [12]px/, "no ring box when selected");
   /* an earlier-today or past-day card of hers, and a Commute of hers, shows the same selected and dragged marks: a rule at higher weight (.day.past .ev.her.on) must not lose to the plain past rule */
-  for (const st of ["on", "dragging"]) for (const pre of [".day.past .ev.her.", ".ev.done.her.", ".ev.k-commute.her.", ".day.past .ev.k-commute.her."]) assert.ok(rules.includes(`${pre}${st}:not(.ghost)`), `${pre}${st}`);
+  for (const st of ["on", "dragging"]) for (const pre of [".day.past .ev.her.", ".ev.done.her.", ".ev.k-commute.her.", ".day.past .ev.k-commute.her.", ".ev.done.k-commute.her."]) assert.ok(rules.includes(`${pre}${st}:not(.ghost)`), `${pre}${st}`);
 });
 
 for (const id of faceIds) {
