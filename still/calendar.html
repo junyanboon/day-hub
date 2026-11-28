@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Calendar">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Calendar</title>
-<script src="calendar-core.js?v=37"></script>
+<script src="calendar-core.js?v=38"></script>
 <script src="calendar-commute.js?v=12"></script>
 <script src="cards-vault.js?v=2"></script><script src="cards.js?v=7"></script>
 <script src="quest-trips.js?v=20261121a" data-helpers></script>
@@ -1350,7 +1350,7 @@ async function deleteEvent(ev) {
 const homeCal = () => S.cals.find((c) => c.writable && /joint/i.test(c.name)) || S.cals.find((c) => c.writable && c.name === "Junyan") || S.cals.find((c) => c.writable);
 
 /* ---------- sidebar, left column ---------- */
-function curEvent() { const now = Date.now(), t = today(); return eventsFor(t, t).find((e) => !e.allDay && !isStaff(e) && e.s <= now && e.e > now); }
+function curEvent() { const t = today(); return C.pickNow(eventsFor(t, t).filter((e) => !e.allDay && !isStaff(e)), Date.now(), calOf).cur; }   // hers is not what he is doing now (wf2)
 function renderRail() {
   const cur = curEvent();
   $("#rail").innerHTML = `<button data-railtog aria-label="Wider or narrower sidebar" title="Show names"><span class="ic">${document.body.classList.contains("railopen") ? "«" : "»"}</span><span class="nm">Day Hub</span></button>
@@ -1801,7 +1801,7 @@ const plainRow = (e) => `<div class="row plain"><small>${e.allDay ? "All day" : 
 function pNow() {
   const now = Date.now(), t = today();
   const mine = eventsFor(t, C.addDays(t, 7)).filter((e) => !e.allDay && !isStaff(e)).sort((a, b) => a.s - b.s);
-  const cur = mine.find((e) => e.s <= now && e.e > now), next = mine.find((e) => e.s > now);
+  const { cur, next } = C.pickNow(mine, now, calOf);   // his own events only: a Caney event is not "Right now" or "Then" for him (wf2); "Rest of today" below still lists hers, hollow
   const rest = mine.filter((e) => e.e > now && e !== cur && C.wall(e.s, S.tz).day === t), sug = ghosts().filter((g) => !g.auto || g.id.endsWith(":" + t));
   let frac = 0, big = "Free", sub = "Nothing else on the calendar", ico = "🌙", k = "other", lbl = "Up next";
   if (cur) { frac = (now - cur.s) / (cur.e - cur.s); big = untilText((cur.e - now) / 60000) + " left"; sub = "in " + cur.title; ico = kicon(cur) || "●"; k = cur.k; lbl = "Right now"; }
