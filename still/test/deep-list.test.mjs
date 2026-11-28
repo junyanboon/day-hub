@@ -195,3 +195,48 @@ test("no wording the rules make has a dash in it", () => {
   const words = JSON.stringify([L.todayView(l, T), L.projectsView(l), L.projectView(l, "p1", T), L.dayChips("2027-01-04", T), L.goalChoices(l), L.projectChoices(l, ""), L.WORDS]);
   assert.doesNotMatch(words, /[–—]| - |--/);
 });
+
+test("a reply counts as the list only when it holds tasks and projects, so a junk answer never replaces what he has", () => {
+  assert.equal(L.isList({ goals: [], projects: [], tasks: [], at: null }), true);
+  assert.equal(L.isList({ projects: [], tasks: [] }), true);
+  for (const junk of [{}, null, undefined, "<html>", [], { tasks: [] }, { projects: [] }, { tasks: "x", projects: [] }, { ok: true }]) assert.equal(L.isList(junk), false, JSON.stringify(junk));
+});
+
+test("saving an old task sends only what he changed, so another change made elsewhere is not written over", () => {
+  const was = { title: "Call the bank", note: "ask", project: "p1", due: T };
+  assert.deepEqual(L.taskOp("t1", { ...was, title: " Call the bank today " }, was), { op: "task.set", id: "t1", title: "Call the bank today" });
+  assert.deepEqual(L.taskOp("t1", { ...was, note: "", due: "" }, was), { op: "task.set", id: "t1", note: "", due: "" });
+  assert.deepEqual(L.taskOp("t1", { ...was, project: "" }, was), { op: "task.set", id: "t1", project: "" });
+  const same = L.taskOp("t1", { ...was, title: "Call the bank  " }, was);
+  assert.deepEqual(same, { op: "task.set", id: "t1" });
+  assert.equal(L.idle(same), true);
+  assert.equal(L.idle(L.taskOp("t1", { ...was, note: "new" }, was)), false);
+  assert.equal(L.idle(null), false);
+  assert.equal(L.taskOp("t1", { ...was, title: " " }, was), null);
+  // a new task never looks at "was"
+  assert.deepEqual(L.taskOp(null, was, was), { op: "task.add", ...was, by: "junyan" });
+});
+
+test("saving an old project sends only what he changed", () => {
+  const was = { name: "Taxes", what: "The 2026 return", why: "", goal: "g1" };
+  assert.deepEqual(L.projectOp("p1", { ...was, why: " So April is calm " }, was), { op: "project.set", id: "p1", why: "So April is calm" });
+  assert.deepEqual(L.projectOp("p1", { ...was, goal: "", name: "Tax return" }, was), { op: "project.set", id: "p1", name: "Tax return", goal: "" });
+  assert.equal(L.idle(L.projectOp("p1", { ...was }, was)), true);
+  assert.equal(L.projectOp("p1", { ...was, name: "" }, was), null);
+});
+
+test("when the reply holds more than one new row, the one he added is the one with his words", () => {
+  const before = list({ tasks: [task({ id: "t1" })] });
+  const after = list({ tasks: [task({ id: "t1" }), task({ id: "t8", title: "Mine", project: "p1" }), task({ id: "t9", title: "From elsewhere" })] });
+  assert.equal(L.newId(before, after, "task.add", { op: "task.add", title: "Mine", project: "p1", due: "" }), "t8");
+  assert.equal(L.newId(before, after, "task.add", { op: "task.add", title: "No such words" }), "t9");
+  const two = list({ projects: [proj({ id: "p7", name: "Mine" }), proj({ id: "p8", name: "Other" })] });
+  assert.equal(L.newId(list(), two, "project.add", { op: "project.add", name: "Mine" }), "p7");
+  // two rows with the same words: the later one
+  const twins = list({ tasks: [task({ id: "t1" }), task({ id: "t8", title: "Mine" }), task({ id: "t9", title: "Mine" })] });
+  assert.equal(L.newId(before, twins, "task.add", { op: "task.add", title: "Mine" }), "t9");
+});
+
+test("a save that fails says so in plain words, with no dash and no error text", () => {
+  assert.equal(L.WORDS.notSaved, "Not saved. Try again.");
+});

@@ -175,9 +175,12 @@ try {
   check("the row behind kept its height while the sheet is open", JSON.stringify((await rows(page)).map((r) => r.h)) === JSON.stringify(r0.map((r) => r.h)));
   await page.locator('#dlDays [data-v=""]').tap(); await page.locator("#dlNote").fill("Two pages at most"); await page.locator(".dl-save").tap(); await settle(6); await sleep(150);
   d = await dev();
-  check("Save sends only this task's change and closes the sheet", !(await sheetOpen(page)) && d.calls[5].op === "task.set" && d.calls[5].due === "" && d.calls[5].note === "Two pages at most" && d.list.tasks[0].due === "", JSON.stringify(d.calls[5]));
+  check("Save sends only the boxes he changed and closes the sheet", !(await sheetOpen(page)) && JSON.stringify(Object.keys(d.calls[5]).sort()) === '["due","id","note","op"]' && d.calls[5].op === "task.set" && d.calls[5].due === "" && d.calls[5].note === "Two pages at most" && d.list.tasks[0].due === "", JSON.stringify(d.calls[5]));
   check("with no day it leaves Today", (await rows(page)).length === 1);
   await tab(page, "inbox");
+  await page.locator("#page .dl-list .dl-row .dl-main").first().tap(); await sleep(200);
+  await page.locator(".dl-save").tap(); await sleep(300);
+  check("Save with nothing changed closes the sheet and sends nothing", !(await sheetOpen(page)) && (await dev()).calls.length === 6, String((await dev()).calls.length));
   const inbox = await page.evaluate(() => [...document.querySelectorAll("#page .dl-list .dl-row")].map((r) => [r.querySelector(".dl-t").textContent.slice(0, 16), r.querySelector(".dl-n")?.textContent || "", r.querySelector(".dl-s")?.textContent || ""]));
   check("Inbox shows each task's note and day, and no project name", inbox.length === 3 && JSON.stringify(inbox[0]) === JSON.stringify(["Write the plan", "Two pages at most", ""]) && inbox[1][2] === "Tomorrow" && inbox[2][2] === "Today", JSON.stringify(inbox));
   await page.locator("#page .dl-list .dl-row .dl-main").nth(1).tap(); await sleep(150);
@@ -267,7 +270,7 @@ try {
   await page.locator("#dlFab").tap(); await sleep(150); await page.keyboard.type("This one will not save"); await page.keyboard.press("Enter");
   await page.waitForFunction(() => /Not saved/.test(document.querySelector("#toast")?.textContent || ""), null, { timeout: 4000 }).catch(() => {});
   await closeSheet(page);
-  check("a change the server does not take is dropped and says \"Not saved\"", /^Not saved: /.test(await text(page, "#toast")) && (await rows(page)).length === before, await text(page, "#toast"));
+  check("a change the server does not take is dropped and says \"Not saved\"", (await text(page, "#toast")) === "Not saved. Try again." && (await rows(page)).length === before, await text(page, "#toast"));
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await page.waitForSelector("#page .dl-warn", { timeout: 4000 }).catch(() => {});
   check("with the server down the saved copy stays, under \"Could not load the list. Showing the saved copy.\"", (await text(page, "#page .dl-warn")) === "Could not load the list. Showing the saved copy. Try again" && (await rows(page)).length === before, await text(page, "#page .dl-warn"));
@@ -285,7 +288,64 @@ try {
   const page2 = await open(ctx);   // the same phone later: the copy is in this browser, the server takes 1.5 s
   await enter(page2);
   check("with a slow server the saved copy shows at once", (await rows(page2)).length === before && !(await page2.evaluate(() => !!document.querySelector("#page .dl-warn"))));
-  await page2.close(); await dev("?mode=ok"); await ctx.close();
+  await page2.close(); await dev("?mode=ok");
+
+  /* ---------- 8b. a reply that is not the list, fast taps on a slow server, a save that never answers ---------- */
+  const pageQ = await open(ctx);
+  await enter(pageQ);
+  const kept = JSON.stringify((await rows(pageQ)).map((r) => r.t));
+  await dev("?mode=junk");
+  await pageQ.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await pageQ.waitForSelector("#page .dl-warn", { timeout: 4000 }).catch(() => {});
+  const junk = await pageQ.evaluate(() => ({ warn: document.querySelector("#page .dl-warn")?.innerText.replace(/\s+/g, " ").trim(), copy: (JSON.parse(localStorage.getItem("deep-list-v1") || "{}").tasks || []).length }));
+  check("a 200 reply that is not the list keeps his rows and the saved copy, under the same line", junk.warn === "Could not load the list. Showing the saved copy. Try again" && JSON.stringify((await rows(pageQ)).map((r) => r.t)) === kept && junk.copy > 0, JSON.stringify(junk));
+  await dev("?mode=ok");
+  await pageQ.locator("#page [data-dl=retry]").tap();
+  await pageQ.waitForFunction(() => !document.querySelector("#page .dl-warn"), null, { timeout: 4000 }).catch(() => {});
+
+  /* he adds a project, a task inside it and ticks that task, all before the slow server has answered the first */
+  const n0 = (await dev()).calls.length;
+  await dev("?mode=slow");
+  await tab(pageQ, "projects");
+  await pageQ.locator("#page [data-dl=newproject]").tap(); await sleep(150);
+  await pageQ.keyboard.type("Fast one"); await pageQ.keyboard.press("Enter"); await sleep(200);
+  await pageQ.locator("#dlFab").tap(); await sleep(150);
+  await pageQ.keyboard.type("Inside it"); await pageQ.keyboard.press("Enter"); await sleep(150);
+  await closeSheet(pageQ);
+  await pageQ.locator("#page .dl-list .dl-row [data-dl=tick]").first().tap(); await sleep(400);
+  const quick = await pageQ.evaluate(() => ({ head: document.querySelector("#page .dl-ph h2, #page .dl-ptitle, #page h2")?.textContent, open: [...document.querySelectorAll("#page .dl-list .dl-row:not(.dl-addrow) .dl-t")].map((x) => x.textContent) }));
+  await settle(n0 + 3); for (let i = 0; i < 60 && (await dev()).calls.length < n0 + 3; i++) await sleep(100);
+  await sleep(1800);
+  d = await dev();
+  const fast = d.calls.slice(n0), fp = d.list.projects.find((p) => p.name === "Fast one"), ft = d.list.tasks.find((t) => t.title === "Inside it");
+  check("fast taps on a slow server: the project, the task in it and its tick all reach the server with the server's own ids",
+    fast.length === 3 && fast[0].op === "project.add" && fast[1].op === "task.add" && fast[1].project === fp?.id && fast[2].op === "task.set" && fast[2].id === ft?.id && fast[2].done === true
+    && !fast.some((c) => /^new/.test(c.id || "") || /^new/.test(c.project || "")) && !!ft?.done && ft?.project === fp?.id, JSON.stringify(fast).slice(0, 300));
+  check("and the page shows it done, with no \"Not saved\"", !quick.open.includes("Inside it") && !/Not saved/.test(await text(pageQ, "#toast")) && !(await rows(pageQ)).some((r) => r.t === "Inside it"), JSON.stringify(quick));
+  await dev("?mode=ok");
+
+  /* a save the server takes but never answers: after 15 seconds the page stops waiting, says so, and reads the list again */
+  await pageQ.locator('#page .dl-top [data-v="projects"]').tap(); await sleep(150);
+  await tab(pageQ, "inbox");
+  const inbox0 = (await rows(pageQ)).length, n1 = (await dev()).calls.length;
+  await dev("?mode=hang");
+  await pageQ.locator("#dlFab").tap(); await sleep(150);
+  await pageQ.keyboard.type("The answer never comes"); await pageQ.keyboard.press("Enter"); await sleep(150);
+  await closeSheet(pageQ); await settle(n1 + 1); await sleep(200);
+  check("while a save is on its way the row shows", (await rows(pageQ)).length === inbox0 + 1);
+  await dev("?mode=ok");
+  await pageQ.clock.fastForward(16000);
+  await pageQ.waitForFunction(() => /Not saved/.test(document.querySelector("#toast")?.textContent || ""), null, { timeout: 4000 }).catch(() => {});
+  check("a save with no answer in 15 seconds says \"Not saved. Try again.\"", (await text(pageQ, "#toast")) === "Not saved. Try again.", await text(pageQ, "#toast"));
+  await pageQ.waitForFunction((n) => document.querySelectorAll("#page .dl-list .dl-row:not(.dl-addrow)").length === n, inbox0 + 1, { timeout: 4000 }).catch(() => {});
+  const after = await rows(pageQ);
+  check("then the page reads the list again, so it shows what the server really holds", after.length === inbox0 + 1 && after.some((r) => r.t === "The answer never comes"), JSON.stringify(after.map((r) => r.t)));
+  await pageQ.locator("#dlFab").tap(); await sleep(150);
+  await pageQ.keyboard.type("Saving works again"); await pageQ.keyboard.press("Enter"); await sleep(400);
+  await closeSheet(pageQ);
+  check("and the next save goes through", (await dev()).list.tasks.some((t) => t.title === "Saving works again"));
+  check("no script error on that walk", !pageQ.errors.length, pageQ.errors.join(" | "));
+  await pageQ.close(); await ctx.close();
 
   /* ---------- 9. a phone that has no copy, and a server without the list yet ---------- */
   await dev("?mode=down");

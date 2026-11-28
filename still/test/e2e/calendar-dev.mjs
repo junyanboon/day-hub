@@ -93,7 +93,8 @@ const FOUND = { "schwartz's deli": { lat: 45.5163, lng: -73.5776 }, "jean-talon 
 /* The list (2026-11-28): still-api's GET and POST /planner/list, in memory, to the route contract in the project list
    spec (fleet/wayfinder/mini-apps/project-list/SPEC.md, The store). It starts empty; the two goals are plain test
    names. The server makes every id; a bad id, an empty title or name, an unknown goal or project, or a bad day is a 400
-   and nothing changes. GET /__dev/list?mode=ok|down|slow sets how it answers (down: 503; slow: 1.5 s late),
+   and nothing changes. GET /__dev/list?mode=ok|down|slow|junk|hang sets how it answers (down: 503; slow: 1.5 s late;
+   junk: a 200 that is a web page, not the list; hang: a write is taken but never answered),
    ?reset=1 empties it, and the reply holds the list and every change it was sent (calls). */
 const LGOALS = [{ id: "g1", name: "Goal one", sentence: "First test goal." }, { id: "g2", name: "Goal two", sentence: "Second test goal." }];
 let lst = { projects: [], tasks: [] }, lstMode = "ok", lstN = 0; const lstCalls = [];
@@ -243,9 +244,11 @@ http.createServer(async (req, res) => {
     if (u.pathname === "/planner/list") {
       if (lstMode === "down") return send(res, 503, { error: "the list is not here" });
       if (lstMode === "slow") await new Promise((ok) => setTimeout(ok, 1500));
+      if (lstMode === "junk") { res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }); return res.end("<!doctype html><title>Sign in</title><p>Not the list.</p>"); }
       if (req.method === "GET") return send(res, 200, lstRead());
       if (req.method !== "POST") return send(res, 405, { error: "GET or POST" });
       lstCalls.push(b); const bad = lstOp(b);
+      if (lstMode === "hang") return;
       return bad ? send(res, 400, { error: bad }) : send(res, 200, { ok: true, list: lstRead() });
     }
     if (u.pathname === "/planner/calendars") return send(res, 200, { calendars: NO_BDAY ? CALS.filter((c) => c.id !== "bday") : CALS });

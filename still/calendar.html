@@ -2144,7 +2144,7 @@ function renderPage() {
    waits in the queue behind the add and is sent with the real id, never the stand-in (DL.ids). A change the server
    refuses is dropped with "Not saved". A read that started before a change finished is thrown away. */
 const DLK = "deep-list-v1";
-const DL = { base: null, queue: [], ids: {}, n: 0, writes: 0, pumping: false, view: "today", pid: "", showDone: false, showClosed: false, sheet: null, undo: null, loading: false, error: false, html: "" };
+const DL = { base: null, queue: [], ids: {}, n: 0, writes: 0, pumping: false, view: "today", pid: "", showDone: false, showClosed: false, sheet: null, undo: null, loading: false, stale: false, error: false, html: "" };
 const dlId = (id) => DL.ids[id] || id;
 /** The list as he sees it: the server's, with the changes still on their way laid over it. */
 function dlList() { const L = window.DeepList; let l = L.normalize(DL.base); for (const q of DL.queue) l = L.apply(l, q.op, { tmp: q.tmp, now: q.now }); return l; }
@@ -2158,10 +2158,13 @@ async function dlLoad() {
   const w = DL.writes, stop = new AbortController(), timer = setTimeout(() => stop.abort(), 12000);
   try {
     const d = await api("/planner/list", { signal: stop.signal });
+    /* a 200 that is not the list (a sign-in page, a proxy's page) must never replace what he has */
+    if (!window.DeepList.isList(d)) throw new Error("the reply was not the list");
     if (w === DL.writes && !DL.queue.length) { DL.base = window.DeepList.normalize(d); store.set(DLK, JSON.stringify(DL.base)); }
     DL.error = false;
   } catch (e) { DL.error = true; diag("list", e.message); }
   clearTimeout(timer); DL.loading = false; dlDraw();
+  if (DL.stale && !DL.queue.length) { DL.stale = false; dlLoad(); }
 }
 /** Make a change: show it now, send it in turn. Returns the stand-in id of a row it adds. */
 function dlDo(op) {
@@ -2174,22 +2177,29 @@ function dlDo(op) {
 async function dlPump() {
   if (DL.pumping) return;
   DL.pumping = true;
-  const L = window.DeepList;
+  const L = window.DeepList; let failed = false;
   while (DL.queue.length) {
     const q = DL.queue[0];
     let r = null, bad = "";
-    try { r = await send("/planner/list", "POST", q.op); } catch (e) { bad = e.message; }
+    /* 15 seconds, then stop waiting: one save that never answers must not hold every later one */
+    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 15000);
+    try { r = await api("/planner/list", { method: "POST", body: JSON.stringify(q.op), signal: stop.signal }); } catch (e) { bad = e.message || "no answer"; }
+    clearTimeout(timer);
     DL.queue.shift(); DL.writes++;
-    if (r && r.list) {
+    if (r && L.isList(r.list)) {
       const before = DL.base; DL.base = L.normalize(r.list); store.set(DLK, JSON.stringify(DL.base));
-      if (q.tmp) dlRename(q.tmp, L.newId(before, DL.base, q.op.op));
+      const real = q.tmp ? L.newId(before, DL.base, q.op.op, q.op) : "";
+      if (q.tmp) { dlRename(q.tmp, real); if (!real) diag("list", "the reply named no new row"); }
     } else {
+      /* dropped, in plain words; the list is read again after, since the server may have taken it without answering */
       if (q.tmp) dlRename(q.tmp, "");
-      toast(`${L.WORDS.notSaved}: ${bad || "no answer"}`, { bad: true });
+      failed = true; diag("list", bad || "the reply was not the list");
+      toast(L.WORDS.notSaved, { bad: true });
     }
     dlDraw();
   }
   DL.pumping = false;
+  if (failed) { if (DL.loading) DL.stale = true; else dlLoad(); }
 }
 /** A stand-in id got its real one ("" when its add failed): every change waiting that names it follows, or is dropped. */
 function dlRename(tmp, real) {
@@ -2198,7 +2208,12 @@ function dlRename(tmp, real) {
   DL.queue = real ? DL.queue.map((q) => ({ ...q, op: L.remap(q.op, tmp, real) })) : DL.queue.filter((q) => !L.uses(q.op, tmp));
   if (DL.pid === tmp) { DL.pid = real; if (!real) DL.view = "projects"; }
   if (DL.undo && L.uses(DL.undo.op, tmp)) { if (real) DL.undo.op = L.remap(DL.undo.op, tmp, real); else dlToast(null); }
-  if (s) { if (s.id === tmp) { if (real) s.id = real; else { dlCloseSheet(); return; } } if (s.form.project === tmp) s.form.project = real; dlSheetBoxes(); }
+  if (s) {
+    dlRead();   // what he has picked and typed so far, before the pick boxes are filled again
+    if (s.id === tmp) { if (real) s.id = real; else { dlCloseSheet(); return; } }
+    for (const f of [s.form, s.was]) if (f && f.project === tmp) f.project = real;
+    dlSheetBoxes();
+  }
 }
 
 function dlPaint(up, dots) {
@@ -2270,6 +2285,7 @@ function dlSheet(s) {
   if (!s.form) return;
   const W = window.DeepList.WORDS, f = s.form, task = s.kind === "task";
   const closed = !task && s.id && (dlList().projects.find((p) => p.id === dlId(s.id)) || {}).closed;
+  s.was = s.id ? { ...f } : null;   // an old row's boxes as they opened: Save sends only what he changed
   DL.sheet = s; dlToast(null);
   const box = (id, label, val, max, area) => `<label class="dl-f"><span class="lbl">${label}</span>${area ? `<textarea id="${id}" maxlength="${max}" rows="2">${esc(val)}</textarea>` : `<input id="${id}" type="text" maxlength="${max}" autocomplete="off" enterkeyhint="done" value="${esc(val)}">`}</label>`;
   $("#dlSheet").innerHTML = `<div class="dl-scrim" data-dl="closesheet"></div><div class="dl-sheet" role="dialog" aria-label="${task ? (s.id ? W.task : W.newTask) : (s.id ? W.project : W.newProject)}">
@@ -2313,8 +2329,9 @@ function dlCloseSheet() { DL.sheet = null; $("#dlSheet").innerHTML = ""; }
 function dlSave() {
   const L = window.DeepList, W = L.WORDS, s = DL.sheet; if (!s) return;
   dlRead();
-  const task = s.kind === "task", op = task ? L.taskOp(s.id || null, s.form) : L.projectOp(s.id || null, s.form);
+  const task = s.kind === "task", op = task ? L.taskOp(s.id || null, s.form, s.was) : L.projectOp(s.id || null, s.form, s.was);
   if (!op) { $(task ? "#dlTitle" : "#dlName").focus(); return; }
+  if (L.idle(op)) { dlCloseSheet(); return; }
   const tmp = dlDo(op);
   if (s.id) { dlCloseSheet(); return; }
   if (!task) { dlCloseSheet(); DL.view = "project"; DL.pid = tmp; DL.showDone = false; dlDraw(); $("#page").scrollTop = 0; return; }

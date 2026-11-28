@@ -30,7 +30,7 @@
     add: "Add", save: "Save", del: "Delete", close: "Close project", reopen: "Reopen project", closedTag: "Closed",
     pick: "Pick a day", noDay: "No day", tomorrow: "Tomorrow", yesterday: "Yesterday",
     done: "Done", notDone: "Not done", deleted: "Deleted", closed: "Closed", added: "Added", undo: "Undo",
-    loading: "Loading the list…", loadFail: "Could not load the list", savedCopy: "Showing the saved copy.", retry: "Try again", notSaved: "Not saved",
+    loading: "Loading the list…", loadFail: "Could not load the list", savedCopy: "Showing the saved copy.", retry: "Try again", notSaved: "Not saved. Try again.",
     back: "Calendar", backProjects: "Projects", addAria: "Add a task", closeAria: "Close", blocks: "Next Deep Work blocks", noBlocks: "None planned. Add one on the calendar.",
   };
 
@@ -40,6 +40,8 @@
     const x = d && typeof d === "object" ? d : {};
     return { goals: arr(x.goals), projects: arr(x.projects), tasks: arr(x.tasks), at: typeof x.at === "string" ? x.at : "" };
   }
+  /** Is this reply the list? Only then may it replace what he has: a page of something else answered with a 200 is not. */
+  const isList = (d) => !!d && typeof d === "object" && Array.isArray(d.tasks) && Array.isArray(d.projects);
   const byOrder = (a, b) => (+a.order || 0) - (+b.order || 0) || String(a.added || "").localeCompare(String(b.added || ""));
   const addDays = (d, n) => { const t = new Date(d + "T12:00:00Z"); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
   const isDay = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d || "");
@@ -140,18 +142,25 @@
   const goalChoices = (d) => [{ id: "", name: WORDS.noGoalGroup }, ...normalize(d).goals.map((g) => ({ id: g.id, name: String(g.name || "") }))];
 
   const text = (v) => String(v == null ? "" : v).trim();
-  /** What a task sheet sends: task.add (by junyan) for a new one, task.set for an old one. Null when the title is empty. */
-  function taskOp(id, f) {
-    const b = { title: text(f.title), note: text(f.note), project: f.project || "", due: isDay(f.due) ? f.due : "" };
+  const taskBody = (f) => ({ title: text(f.title), note: text(f.note), project: f.project || "", due: isDay(f.due) ? f.due : "" });
+  const projectBody = (f) => ({ name: text(f.name), what: text(f.what), why: text(f.why), goal: f.goal || "" });
+  /** Only the boxes he changed since the sheet opened (was), so a save never writes over a change made somewhere else. */
+  const changed = (b, was) => Object.fromEntries(Object.entries(b).filter(([k, v]) => v !== was[k]));
+  /** What a task sheet sends: task.add (by junyan) for a new one; for an old one task.set with what changed since the
+      sheet opened (was), or every box when was is not given. Null when the title is empty. */
+  function taskOp(id, f, was) {
+    const b = taskBody(f);
     if (!b.title) return null;
-    return id ? { op: "task.set", id, ...b } : { op: "task.add", ...b, by: "junyan" };
+    return id ? { op: "task.set", id, ...(was ? changed(b, taskBody(was)) : b) } : { op: "task.add", ...b, by: "junyan" };
   }
-  /** What a project sheet sends. Null when the name is empty. */
-  function projectOp(id, f) {
-    const b = { name: text(f.name), what: text(f.what), why: text(f.why), goal: f.goal || "" };
+  /** What a project sheet sends, the same way. Null when the name is empty. */
+  function projectOp(id, f, was) {
+    const b = projectBody(f);
     if (!b.name) return null;
-    return id ? { op: "project.set", id, ...b } : { op: "project.add", ...b };
+    return id ? { op: "project.set", id, ...(was ? changed(b, projectBody(was)) : b) } : { op: "project.add", ...b };
   }
+  /** A save that changes nothing: there is nothing to send. */
+  const idle = (op) => !!op && Object.keys(op).every((k) => k === "op" || k === "id");
 
   /** The list with one change applied, so the page shows it before the server answers. The read itself is left alone.
       o.tmp is the stand-in id of a row just added (wait: true until the server's reply names it); o.now is the time. */
@@ -168,11 +177,15 @@
     else if (kind === "project.del") return { ...l, projects: projects.filter((p) => p.id !== id), tasks: tasks.map((t) => (t.project === id ? { ...t, project: "" } : t)) };
     return { ...l, tasks, projects };
   }
-  /** The id the server gave the row an add made: the one in its reply that was not there before. "" when none. */
-  function newId(before, after, kind) {
-    const key = kind === "project.add" ? "projects" : "tasks", had = new Set(normalize(before)[key].map((x) => x.id));
+  /** The id the server gave the row an add made: the one in its reply that was not there before. When more than one
+      is new (something else added a row meanwhile), the one that carries his words (op); else the last. "" when none. */
+  function newId(before, after, kind, op) {
+    const proj = kind === "project.add", key = proj ? "projects" : "tasks", had = new Set(normalize(before)[key].map((x) => x.id));
     const fresh = normalize(after)[key].filter((x) => !had.has(x.id));
-    return fresh.length ? fresh[fresh.length - 1].id : "";
+    const same = (x) => (proj ? x.name === op.name : x.title === op.title && (x.project || "") === (op.project || "") && (x.due || "") === (op.due || ""));
+    const mine = op && fresh.length > 1 ? fresh.filter(same) : [];
+    const pick = mine.length ? mine : fresh;
+    return pick.length ? pick[pick.length - 1].id : "";
   }
   /** Does a change waiting to be sent name this stand-in id (as its own id, or as a task's project)? */
   const uses = (op, tmp) => !!op && (op.id === tmp || op.project === tmp);
@@ -185,5 +198,5 @@
   }
 
   root.DeepList = { WORDS, normalize, dayLabel, todayView, inboxView, projectsView, projectView, counts, draft, taskForm, projectForm,
-    dayChips, projectChoices, goalChoices, taskOp, projectOp, apply, newId, uses, remap };
+    dayChips, projectChoices, goalChoices, taskOp, projectOp, idle, isList, apply, newId, uses, remap };
 })(typeof window !== "undefined" ? window : globalThis);
