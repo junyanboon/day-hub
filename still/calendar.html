@@ -2188,6 +2188,7 @@ async function dlPump() {
     DL.queue.shift(); DL.writes++;
     if (r && L.isList(r.list)) {
       const before = DL.base; DL.base = L.normalize(r.list); store.set(DLK, JSON.stringify(DL.base));
+      failed = false; DL.stale = false;   // this reply is the whole list as the server holds it now
       const real = q.tmp ? L.newId(before, DL.base, q.op.op, q.op) : "";
       if (q.tmp) { dlRename(q.tmp, real); if (!real) diag("list", "the reply named no new row"); }
     } else {

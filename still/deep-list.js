@@ -119,13 +119,16 @@
   /** A new task's sheet: the project he is in, else none; due today when he is on Today, else no day. */
   const draft = (view, pid, today) => ({ title: "", note: "", project: view === "project" ? pid || "" : "", due: view === "today" ? today : "" });
   function taskForm(d, id) {
-    const t = normalize(d).tasks.find((x) => x.id === id);
-    return t ? { title: String(t.title || ""), note: String(t.note || ""), project: String(t.project || ""), due: isDay(t.due) ? t.due : "" } : null;
+    const l = normalize(d), t = l.tasks.find((x) => x.id === id);
+    /* a project that is no longer in the list is shown as none, so the sheet opens the way its pick box reads */
+    const has = t && l.projects.some((p) => p && p.id === t.project);
+    return t ? { title: String(t.title || ""), note: String(t.note || ""), project: has ? String(t.project) : "", due: isDay(t.due) ? t.due : "" } : null;
   }
   /** A project's own text for the Edit sheet: empty stays empty (the "not written yet" words are for showing only). */
   function projectForm(d, id) {
-    const p = normalize(d).projects.find((x) => x.id === id);
-    return p ? { name: String(p.name || ""), what: String(p.what || ""), why: String(p.why || ""), goal: String(p.goal || "") } : { name: "", what: "", why: "", goal: "" };
+    const l = normalize(d), p = l.projects.find((x) => x.id === id);
+    const has = p && l.goals.some((g) => g && g.id === p.goal);
+    return p ? { name: String(p.name || ""), what: String(p.what || ""), why: String(p.why || ""), goal: has ? String(p.goal) : "" } : { name: "", what: "", why: "", goal: "" };
   }
   /** The day chips of the task sheet. The third opens the phone's own day picker and shows the day once one is picked. */
   function dayChips(due, today) {

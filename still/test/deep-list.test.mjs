@@ -240,3 +240,15 @@ test("when the reply holds more than one new row, the one he added is the one wi
 test("a save that fails says so in plain words, with no dash and no error text", () => {
   assert.equal(L.WORDS.notSaved, "Not saved. Try again.");
 });
+
+test("a task whose project is gone, or a project whose goal is gone, opens with none picked, so Save does not send a move he never made", () => {
+  const l = list({ projects: [proj({ id: "p1", goal: "g9" })], tasks: [task({ id: "t1", project: "p9" }), task({ id: "t2", project: "p1" })] });
+  const was = L.taskForm(l, "t1");
+  assert.equal(was.project, "");
+  assert.deepEqual(L.taskOp("t1", { ...was, note: "new note" }, was), { op: "task.set", id: "t1", note: "new note" });
+  assert.equal(L.taskForm(l, "t2").project, "p1");
+  const pwas = L.projectForm(l, "p1");
+  assert.equal(pwas.goal, "");
+  assert.deepEqual(L.projectOp("p1", { ...pwas, why: "So it is done" }, pwas), { op: "project.set", id: "p1", why: "So it is done" });
+  assert.equal(L.projectForm(list({ projects: [proj({ id: "p1", goal: "g1" })] }), "p1").goal, "g1");
+});
