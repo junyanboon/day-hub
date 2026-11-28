@@ -16,11 +16,13 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/ja
 const NO_BDAY = !!process.env.DEV_NO_BDAY;
 /* DEV_NO_WIND=1 leaves out the sample nightly "Wind down" and daily "Morning Yoga" plans, so the calendar's own suggested night blocks show (the night blocks check) */
 const NO_WIND = !!process.env.DEV_NO_WIND;
+/* DEV_CANEY=1 (the Caney faded-card check, 2026-11-28): Caney's calendar is writable, as the live one is, and today +2 gets her timed "Prep focaccia" beside Junyan's own "Close Scotia account", and yesterday one of hers that is over */
+const DEV_CANEY = !!process.env.DEV_CANEY;
 const CALS = [
   { id: "joint", name: "Joint Plans", color: "#33c481", writable: true, ok: true },
   { id: "junyan", name: "Junyan", color: "#f6bf26", writable: true, ok: true },
   { id: "staff", name: "Staff Scheduling", color: "#ff8a3d", writable: true, ok: true },
-  { id: "caney", name: "Caney", color: "#a98467", writable: false, ok: true },
+  { id: "caney", name: "Caney", color: "#a98467", writable: DEV_CANEY, ok: true },
   { id: "bday", name: "Community Birthdays", color: "#c77dff", writable: false, displayOnly: true, ok: true },
 ];
 /* DEV_NOW pins the clock the days are counted from (the Commute check sets it, with TZ, so no test reads the real clock). DEV_TODAY=YYYY-MM-DD does the same by date (the birthdays checks). */
@@ -46,6 +48,7 @@ let events = [
   E(-2, 12, 0, 13, 0, "Gym · Jack Woods"), E(20, 13, 15, 14, 45, "Zouk Training"), E(-20, 13, 15, 14, 45, "Zouk Training"),
 ];
 for (let d = -30; d <= 45; d++) events.push(E(d, 18, 0, 19, 0, "Dinner", "joint", { recurringEventId: "dinner" }), E(d, 6, 45, 8, 0, "Morning Yoga"), E(d, 21, 45, 22, 30, "Wind down"));
+if (DEV_CANEY) events.push(E(2, 15, 30, 16, 30, "Prep focaccia", "caney"), E(-1, 12, 0, 13, 0, "Caney past plan", "caney"), E(9, 15, 0, 16, 0, "Caney errand", "caney"));
 if (NO_WIND) events = events.filter((x) => x.title !== "Wind down" && x.title !== "Morning Yoga");
 let sugg = [{ id: "sg_1", status: "open", title: "Pack for FICTION stay", start: at(2, 19), end: at(2, 20), calId: "joint", by: "Desk Hand session", why: "You drive out at 10:30 Friday" }];
 const tasks = [];

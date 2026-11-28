@@ -350,3 +350,94 @@ test("Commute is an azure blue of its own in every look, and its card is drawn i
   assert.doesNotMatch(rule[1], /#[0-9a-f]{3,8}\b|rgba?\(/i, "no fixed colours in the stripes");
   for (const sel of [".ev.k-commute:not(.ghost):hover{", ".ev.done.k-commute:not(.ghost)", ".day.past .ev.k-commute:not(.ghost)"]) assert.ok(css.includes(sel), sel);
 });
+
+/* ---------- Caney's events, drawn faded (Junyan, 2026-11-28) ----------
+   "Focaccia is going to be a Caney action so it actually should be showing as translucent on my calendar so I don't think it's
+   for me. I'm working while she's doing this", then "it's still solid after a save this needs to be implemented.", then, looking at
+   the first faded card: "It's needs to be more faded. I tstill looks to me like something in my cal. Also maybe the number of colours
+   is just too many and a more simple design is better."
+   Look B (Junyan, 2026-11-28, "7 B"): no box, no outline, no fill. Title and time in the faintest grey ink the page has (--faint), no
+   icon, and one thin grey line down the left edge for the block's full height (the same grey ink at 55%), so the line still shows how
+   long the block is. Never real see-through (the title would wash out), never dashed (that is a Suggested ghost), never striped (a
+   Commute), never tinted (an event that is over). Her title may go down to 3:1, not lower. */
+test("the Caney calendar is found by its name, like the staff one, and a ghost, an all-day event or another calendar never is", () => {
+  assert.equal(typeof C.isCaneyCal, "function");
+  for (const name of ["Caney", "caney", "Caney's plans"]) assert.equal(C.isCaneyCal({ name }), true, name);
+  for (const name of ["Junyan", "Joint Plans", "Staff scheduling", "Community Birthdays", "", undefined]) assert.equal(C.isCaneyCal({ name }), false, String(name));
+  assert.equal(C.isCaneyCal(undefined), false);
+  assert.equal(C.isCaneyCal({ id: "junyan.boon@gmail.com", name: "?" }), false, "an unknown calendar the page could not name is not Caney's");
+  assert.equal(C.isHers({ ghost: false, allDay: false }, { name: "Caney" }), true);
+  assert.equal(C.isHers({ ghost: true, allDay: false }, { name: "Caney" }), false, "a Suggested ghost keeps its dashed look");
+  assert.equal(C.isHers({ ghost: false, allDay: true }, { name: "Caney" }), false);
+  assert.equal(C.isHers({ ghost: false, allDay: false }, { name: "Junyan" }), false);
+});
+
+test("the page draws a Caney card, month chip and list row with the her class, from the event's own calendar", () => {
+  assert.match(html, /\bher = C\.isHers\(e, cal\)/, "the card decides from the calendar the event is on");
+  assert.match(html, /\$\{her \? "her" : ""\}/);
+  assert.match(html, /<div class="p k-\$\{e\.k\}\$\{C\.isHers\(e, calOf\(e\.calId\)\) \? " her" : ""\}"/, "month chip");
+  assert.match(html, /const rowHTML = \(e, withDay\) => `<button class="row k-\$\{e\.k\}\$\{C\.isHers\(e, calOf\(e\.calId\)\) \? " her" : ""\}"/, "list row");
+  assert.doesNotMatch(html, /isCaney[^\n]*127|junyan\.boon@gmail/i, "no guessed id or address in the page");
+});
+
+test("Caney's card rule (look B): no box, no outline, no fill, one thin grey left line, no kind colour anywhere, never see-through, dashed or striped, and it wins over done, past and Commute", () => {
+  const rules = css.replace(/:root(\[data-look="[\w-]+"\])?\{[^}]*\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
+  const card = rules.match(/\.ev\.her:not\(\.ghost\)[^{]*\{([^}]*)\}/);
+  assert.ok(card, "a .ev.her:not(.ghost) rule");
+  assert.match(card[1], /background:var\(--bg\)/, "no fill: the page background");
+  assert.match(card[1], /color:var\(--her-ink\)/);
+  assert.match(card[1], /box-shadow:inset 1px 0 0 color-mix\(in srgb,var\(--her-ink\) var\(--her-edge\),transparent\)(;|$)/, "one thin grey line on the left edge and nothing else");
+  assert.doesNotMatch(card[1], /inset 0 0 0|0 0 0 1px|border|outline/, "no box and no outline");
+  assert.doesNotMatch(card[1], /opacity|dashed|repeating-linear-gradient/);
+  for (const sel of [".ev.her:not(.ghost),", ".day.past .ev.her:not(.ghost)", ".ev.done.her:not(.ghost)", ".ev.her:not(.ghost):hover", ".ev.her.on:not(.ghost)", ".ev.k-commute.her:not(.ghost)"]) assert.ok(rules.includes(sel), sel);
+  /* no kind colour: none of her rules mentions --c (the type colour), --her-bar or --her-ring, in any state */
+  const hers = rules.split("\n").filter((l) => /\.(ev|p|row)\.her\b/.test(l)).join("\n");
+  assert.ok(hers.length > 0);
+  assert.doesNotMatch(hers, /var\(--c\)|--her-bar|--her-ring|--her-fill|--her-title|var\(--k-/, "no kind colour on her card, chip or row");
+  assert.doesNotMatch(rules, /\.ev\.her[^{]*\{[^}]*opacity/, "no see-through anywhere on her card");
+  assert.match(rules, /\.ev\.her \.ei\{display:none\}/, "the kind icon is dropped");
+  /* it must come after the done, past and Commute rules, so it wins at equal weight */
+  const at_ = (s) => rules.indexOf(s);
+  for (const earlier of [".ev.done:not(.ghost),.day.past .ev:not(.ghost){", ".ev.done.k-commute:not(.ghost),.day.past .ev.k-commute:not(.ghost){"]) assert.ok(at_(earlier) >= 0 && at_(earlier) < at_(".ev.her:not(.ghost),"), earlier);
+  /* hovered: a faint grey wash, no colour, the line stays */
+  const hov = rules.match(/\.ev\.her:not\(\.ghost\):hover[^{]*\{([^}]*)\}/)[1];
+  assert.match(hov, /background:color-mix\(in srgb,var\(--her-ink\) var\(--her-hover\),var\(--bg\)\)/);
+  /* dragged: the left line (2px) and the lift shadow, still no box */
+  const drag = rules.match(/\.ev\.her\.dragging:not\(\.ghost\)\{([^}]*)\}/);
+  assert.ok(drag, "a dragged card of hers keeps its lift shadow");
+  assert.match(drag[1], /inset 2px 0 0 color-mix\(in srgb,var\(--her-ink\) var\(--her-on\),transparent\)/);
+  assert.match(drag[1], /var\(--lift\) calc\(50% \* var\(--lift-k\)\)/);
+  assert.doesNotMatch(drag[1], /inset 0 0 0|0 0 0 [12]px/, "no box while dragged");
+  /* selected: he must still see which one he tapped, with no colour: a stronger grey line, a grey wash, the lift shadow, no ring box */
+  const on = rules.match(/\.ev\.her\.on:not\(\.ghost\)\{([^}]*)\}/)[1];
+  assert.match(on, /background:color-mix\(in srgb,var\(--her-ink\) var\(--her-sel\),var\(--bg\)\)/, "a grey wash marks the tapped card");
+  assert.match(on, /inset 2px 0 0 color-mix\(in srgb,var\(--her-ink\) var\(--her-on\),transparent\)/, "a 2px grey line");
+  assert.match(on, /var\(--lift\) calc\(45% \* var\(--lift-k\)\)/);
+  assert.doesNotMatch(on, /inset 0 0 0|0 0 0 [12]px/, "no ring box when selected");
+  /* an earlier-today or past-day card of hers, and a Commute of hers, shows the same selected and dragged marks: a rule at higher weight (.day.past .ev.her.on) must not lose to the plain past rule */
+  for (const st of ["on", "dragging"]) for (const pre of [".day.past .ev.her.", ".ev.done.her.", ".ev.k-commute.her.", ".day.past .ev.k-commute.her.", ".ev.done.k-commute.her."]) assert.ok(rules.includes(`${pre}${st}:not(.ghost)`), `${pre}${st}`);
+});
+
+for (const id of faceIds) {
+  const vars = varsFor(id);
+  test(`${id}: Caney's card is grey ink on the page background: her ink is the page's faintest ink, and her title and time read at 3:1 or better, on the card, hovered and selected`, () => {
+    assert.equal(vars["her-ink"], "var(--faint)", "the faintest grey ink the page already has");
+    const bg = colour(vars, "bg"), ink = colour(vars, "her-ink"), edge = pctOf(vars, "her-edge"), hover = pctOf(vars, "her-hover"), sel = pctOf(vars, "her-sel"), on = pctOf(vars, "her-on");
+    assert.ok(edge >= 0.45 && edge <= 0.65 && on > edge && on <= 0.8 && hover <= 0.1 && sel > hover && sel <= 0.16, `edge ${edge}, selected line ${on}, hover ${hover}, selected wash ${sel}`);
+    for (const [where, card] of [["card", bg], ["hovered", mix(ink, hover, bg)], ["selected", mix(ink, sel, bg)]]) {
+      assert.ok(contrast(ink, card) >= 3, `her ${where}: title and time ${contrast(ink, card).toFixed(2)}:1`);
+    }
+    assert.ok(contrast(ink, bg) < contrast(colour(vars, "soft"), bg), "fainter than the soft ink a done card uses");
+    /* grey: the ink has no more colour than the page's own faint ink (it IS that ink), and it never takes a type's colour */
+    for (const k of kinds) assert.ok(deltaE(ink, colour(vars, "k-" + k)) >= 8, `${k}: her ink is not any type colour`);
+  });
+}
+
+test("Caney's month chip and list row are quiet too: title in her grey ink and a grey dot, never a type colour or see-through", () => {
+  const rules = css.replace(/:root(\[data-look="[\w-]+"\])?\{[^}]*\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.match(rules, /\.mday \.p\.her\{[^}]*color:var\(--her-ink\)/);
+  assert.match(rules, /\.mday \.p\.her i\{[^}]*background:color-mix\(in srgb,var\(--her-ink\) var\(--her-line\),var\(--bg\)\)/);
+  assert.match(rules, /\.row\.her span\{[^}]*color:var\(--her-ink\)/);
+  assert.match(rules, /\.row\.her i\{[^}]*background:color-mix\(in srgb,var\(--her-ink\) var\(--her-line\),var\(--bg\)\)/);
+  assert.doesNotMatch(rules, /\.(p|row)\.her[^{]*\{[^}]*opacity/);
+});
