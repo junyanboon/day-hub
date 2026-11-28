@@ -13,7 +13,7 @@ const html = fs.readFileSync(fileURLToPath(new URL("../calendar.html", import.me
 
 const cals = { joint: { name: "Joint Plans" }, caney: { name: "Caney" }, staff: { name: "Staff Scheduling" } };
 const calOf = (id) => cals[id] || {};
-const at = (h, m = 0) => Date.UTC(2026, 10, 28, h + 5, m);   // Sat Nov 28 in Toronto (EST, +5), written as a plain clock
+const at = (h, m = 0) => Date.UTC(2026, 10, 28, h, m);   // a plain clock on Sat Nov 28; pickNow compares instants, so no time zone matters here
 const ev = (title, calId, s, e, extra = {}) => ({ title, calId, s: at(...s), e: at(...e), allDay: false, ...extra });
 const mine = [ev("Close Scotia account", "joint", [12], [12, 30]), ev("Packing & Errands", "joint", [13], [15]), ev("Prep focaccia", "caney", [15, 30], [16, 30]), ev("Dinner", "joint", [18], [19])];
 
