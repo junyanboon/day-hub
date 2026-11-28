@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Calendar">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Calendar</title>
-<script src="calendar-core.js?v=36"></script>
+<script src="calendar-core.js?v=37"></script>
 <script src="calendar-commute.js?v=12"></script>
 <script src="cards-vault.js?v=2"></script><script src="cards.js?v=7"></script>
 <script src="quest-trips.js?v=20261121a" data-helpers></script>
@@ -88,6 +88,10 @@
 /* an event that is over (earlier today, or a past day): its card fill, and its title (a share of the type colour
    mixed into --dim-ink); no see-through, so the title still reads at 4.5:1 or better */
 --dim-fill:12%;--dim-title:20%;--dim-ink:var(--soft);--dim-time:var(--soft);
+/* an event on Caney's calendar (hers, not his to do; Junyan, 2026-11-28): a hollow card, never see-through (the title would wash out
+   on the cream look). A very pale fill, a half-strength colour bar and a thin solid outline (a share of the type colour), and the title
+   and time in --her-ink. Not dashed (a Suggested ghost), not striped (a Commute), and paler than an event that is over. */
+--her-fill:4%;--her-title:12%;--her-ink:var(--soft);--her-bar:50%;--her-ring:35%;--her-on:60%;
 /* the strip behind the iPhone clock in home-screen mode: the header bar colour in every look (see-through shows the body, which is --bar) */
 --status:transparent;
 /* block types: colour means type (Packing, slice 02 d23: a teal of its own, kept clear of Social and Yoga in every look) */
@@ -117,7 +121,7 @@
 --now:#d24a22;--accent:#d24a22;--on-accent:#ffffff;--accent-ink:#b23a17;--neutral:#1f1b16;
 --ev-fill:14%;--pill-fill:16%;--ev-title:50%;--ev-ink:#1f1b16;--ev-time-p:40%;--ev-time:#4a4239;--ev-halo:0%;
 --glow:rgba(210,74,34,.12);--today-col:rgba(210,74,34,.035);--past:rgba(96,72,40,.05);--drop:rgba(96,72,40,.16);--track:rgba(31,27,22,.10);
---lift:#3c2a14;--lift-k:.4;--dim-fill:7%;--dim-title:30%;
+--lift:#3c2a14;--lift-k:.4;--dim-fill:7%;--dim-title:30%;--her-fill:2%;
 --status:#fffdf9;color-scheme:light}
 /* Night: a flat neutral charcoal with off-white text and no tint, the header and bottom bar a touch lifted from the
    page. The same coral, brightened for the dark; Studio On-Site a yellower tangerine to stay clear of it. */
@@ -312,6 +316,12 @@ body.touch .pane{overflow-x:clip}
 .ev.done.k-commute:not(.ghost),.day.past .ev.k-commute:not(.ghost){background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--c) var(--dim-fill),var(--bg)) 0 6px,color-mix(in srgb,var(--c) calc(var(--dim-fill) - 3%),var(--bg)) 6px 12px)}
 .ev.done.k-commute:not(.ghost):hover,.day.past .ev.k-commute:not(.ghost):hover{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--c) calc(var(--dim-fill) + 4%),var(--bg)) 0 6px,color-mix(in srgb,var(--c) var(--dim-fill),var(--bg)) 6px 12px)}
 .ev.done small,.day.past .ev small{color:var(--dim-time)}.ev.done .ei,.day.past .ev .ei{opacity:.6}
+.ev.her:not(.ghost),.ev.done.her:not(.ghost),.day.past .ev.her:not(.ghost),.ev.k-commute.her:not(.ghost),.ev.done.k-commute.her:not(.ghost),.day.past .ev.k-commute.her:not(.ghost){background:color-mix(in srgb,var(--c) var(--her-fill),var(--bg));color:color-mix(in srgb,var(--c) var(--her-title),var(--her-ink));box-shadow:inset 3px 0 0 color-mix(in srgb,var(--c) var(--her-bar),var(--bg)),inset 0 0 0 1px color-mix(in srgb,var(--c) var(--her-ring),transparent),0 0 0 1px var(--bg)}
+.ev.her:not(.ghost):hover,.ev.done.her:not(.ghost):hover,.day.past .ev.her:not(.ghost):hover,.ev.k-commute.her:not(.ghost):hover,.ev.done.k-commute.her:not(.ghost):hover,.day.past .ev.k-commute.her:not(.ghost):hover{background:color-mix(in srgb,var(--c) calc(var(--her-fill) + 3%),var(--bg))}
+.ev.her.on:not(.ghost){box-shadow:inset 3px 0 0 color-mix(in srgb,var(--c) var(--her-bar),var(--bg)),0 0 0 2px color-mix(in srgb,var(--c) var(--her-on),var(--bg)),0 8px 24px color-mix(in srgb,var(--lift) calc(45% * var(--lift-k)),transparent)}
+.ev.her small,.ev.her.done small,.day.past .ev.her small{color:var(--her-ink)}
+.mday .p.her{color:var(--her-ink)}.mday .p.her i{background:color-mix(in srgb,var(--c) var(--her-bar),var(--bg))}
+.row.her span{color:var(--her-ink)}.row.her i{background:color-mix(in srgb,var(--c) var(--her-bar),var(--bg))}
 .strip.narrow .dn>span{display:flex;flex-direction:column;align-items:center;gap:2px;line-height:1.1}
 .strip.narrow .ev{padding:3px 3px 3px 6px;font-size:10.5px;line-height:1.2}.strip.narrow .ev .ei{display:none}
 .strip.narrow .ev b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;white-space:normal;overflow-wrap:normal;-webkit-hyphens:auto;hyphens:auto}
@@ -1428,8 +1438,8 @@ function strip(v) {
     if (k === t) h += `<div class="shade" id="shade" style="height:${nowY}"></div>`;
     const rr = staff.length ? 22 : 4;
     for (const p of C.layout(ps)) {
-      const e = p.ev, cal = calOf(e.calId), ro = !e.ghost && !cal.writable, m = p.bot - p.top;
-      h += `<div class="ev k-${e.k} ${C.cardFit(m, S.h)} ${e.ghost ? "ghost" : ""} ${ro ? "ro" : ""} ${k === t && p.bot <= nowW.min ? "done" : ""} ${S.ev && keyOf(S.ev) === keyOf(e) ? "on" : ""}" role="button" tabindex="0" data-key="${esc(keyOf(e))}" data-m="${m}"
+      const e = p.ev, cal = calOf(e.calId), ro = !e.ghost && !cal.writable, her = C.isHers(e, cal), m = p.bot - p.top;
+      h += `<div class="ev k-${e.k} ${C.cardFit(m, S.h)} ${e.ghost ? "ghost" : ""} ${ro ? "ro" : ""} ${her ? "her" : ""} ${k === t && p.bot <= nowW.min ? "done" : ""} ${S.ev && keyOf(S.ev) === keyOf(e) ? "on" : ""}" role="button" tabindex="0" data-key="${esc(keyOf(e))}" data-m="${m}"
         style="top:${atMin(p.top)};height:calc(max(${m / 60} * var(--H), 19px) - 2px);left:calc((100% - ${rr}px) * ${p.col / p.cols} + 2px);width:calc((100% - ${rr}px) * ${1 / p.cols} - 3px)" title="${esc(e.title)} · ${esc(cal.name)}">
         <b>${kicon(e) && !e.title.includes(kicon(e)) ? `<span class="ei" aria-hidden="true">${kicon(e)}</span>` : ""}<span class="t">${esc(e.title)}</span></b><small><span class="t1">${C.hm(C.wall(e.s, S.tz).min)}${two() ? " · " + C.hm(C.wall(e.s, S.tz2).min) : ""}</span><span class="t2">${cardTimeOf(e, S.tz)}${two() ? `<span class="z2">${cardTimeOf(e, S.tz2)}</span>` : ""}</span></small>${ro || e.ghost ? "" : '<span class="h"></span>'}</div>`;
     }
@@ -1752,7 +1762,7 @@ function monthView(v) {
     const ad = evs.filter((e) => e.allDay && C.coversDay(e, k));
     const tm = evs.filter((e) => !e.allDay && C.wall(e.s, S.tz).day === k).sort((a, b) => a.s - b.s);
     const all = [...ad.map((a) => `<div class="p ad k-${a.k}">${esc(a.title)}</div>`),
-      ...tm.map((e) => `<div class="p k-${e.k}" ${e.ghost ? 'style="opacity:.7;font-style:italic"' : ""}><i></i><span class="t">${esc(e.title)}</span> <span class="meta">${C.hm(C.wall(e.s, S.tz).min)}</span></div>`)];
+      ...tm.map((e) => `<div class="p k-${e.k}${C.isHers(e, calOf(e.calId)) ? " her" : ""}" ${e.ghost ? 'style="opacity:.7;font-style:italic"' : ""}><i></i><span class="t">${esc(e.title)}</span> <span class="meta">${C.hm(C.wall(e.s, S.tz).min)}</span></div>`)];
     h += `<div class="mday ${k.slice(5, 7) !== mo ? "out" : ""} ${k === t ? "today" : ""}" data-k="${k}"><div class="n">${birthdaysOn(k).length ? '<em class="bd" title="Birthdays" aria-hidden="true">🎂</em>' : ""}<span>${+k.slice(8)}</span></div>${all.slice(0, 4).join("")}${all.length > 4 ? `<div class="more">${all.length - 4} more</div>` : ""}</div>`;
   }
   v.innerHTML = `<div class="month">${h}</div>`;
@@ -1781,7 +1791,7 @@ function paintPanel(anim) {
   if (S.tab === "event" && S.ev && b.querySelector("#cmBox")) cmAfter(S.ev);
 }
 const untilText = (min) => min < 60 ? `${Math.max(1, Math.round(min))} min` : min < 1440 ? C.dur(Math.round(min)) : `${Math.round(min / 1440)} days`;
-const rowHTML = (e, withDay) => `<button class="row k-${e.k}" data-key="${esc(keyOf(e))}" ${withDay ? 'style="grid-template-columns:104px 8px minmax(0,1fr)"' : ""}><small>${e.allDay ? "All day" : (withDay ? DOW[C.wall(e.s, S.tz).dow] + " " : "") + C.hm(C.wall(e.s, S.tz).min)}</small><i></i><span>${e.ghost ? "Suggested: " : ""}${nameIcon(e)}</span></button>`;
+const rowHTML = (e, withDay) => `<button class="row k-${e.k}${C.isHers(e, calOf(e.calId)) ? " her" : ""}" data-key="${esc(keyOf(e))}" ${withDay ? 'style="grid-template-columns:104px 8px minmax(0,1fr)"' : ""}><small>${e.allDay ? "All day" : (withDay ? DOW[C.wall(e.s, S.tz).dow] + " " : "") + C.hm(C.wall(e.s, S.tz).min)}</small><i></i><span>${e.ghost ? "Suggested: " : ""}${nameIcon(e)}</span></button>`;
 /** A display-only row (a birthday): plain text, no button, no key, so a tap opens nothing and it can never be edited. */
 const plainRow = (e) => `<div class="row plain"><small>${e.allDay ? "All day" : C.hm(C.wall(e.s, S.tz).min)}</small><i></i><span>${esc(e.title)}</span></div>`;
 function pNow() {

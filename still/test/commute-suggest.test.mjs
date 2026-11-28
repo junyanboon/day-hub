@@ -237,7 +237,7 @@ test("page: the second switch, the load of places, the suggestion draw, the gym 
   const html = fs.readFileSync(fileURLToPath(new URL("../calendar.html", import.meta.url)), "utf8");
   assert.match(html, /const BUILD = "2026-11-27a night float";/);
   assert.match(html, /calendar-commute\.js\?v=12/);
-  assert.match(html, /calendar-core\.js\?v=36"/, "the core moved on (d70 Domestic)");
+  assert.match(html, /calendar-core\.js\?v=\d+"/, "the core moved on (d70 Domestic)");
   assert.match(html, /id="cmSuggSw"/);
   assert.match(html, /Suggest a Commute block before plans away from home/);
   assert.match(html, /store\.get\("cal-commute-suggest"\) !== "0"/, "on by default, its own store key");

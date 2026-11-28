@@ -1236,6 +1236,12 @@
   const isDisplayOnly = (e, cal) => !!((e && e.displayOnly) || (cal && cal.displayOnly));
   /** The chip's words for n birthdays: "" for none, the cake for one, the cake and a count for more. */
   const birthdayChip = (n) => (n > 0 ? (n > 1 ? "🎂 " + n : "🎂") : "");
+  /** Caney's calendar, found by its name the way the page finds the staff one. The server names it "Caney" (still-api PLANNER_CALS). */
+  const isCaneyCal = (cal) => !!(cal && /caney/i.test(cal.name || ""));
+  /** A timed event on Caney's calendar: hers, not his to do, so the page draws it faded. A Suggested ghost and an all-day event keep their own looks. */
+  const isHers = (e, cal) => !!(e && !e.ghost && !e.allDay && isCaneyCal(cal));
   root.CalCore.isDisplayOnly = isDisplayOnly;
+  root.CalCore.isCaneyCal = isCaneyCal;
+  root.CalCore.isHers = isHers;
   root.CalCore.birthdayChip = birthdayChip;
 })(typeof window !== "undefined" ? window : globalThis);
