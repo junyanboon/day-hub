@@ -88,10 +88,11 @@
 /* an event that is over (earlier today, or a past day): its card fill, and its title (a share of the type colour
    mixed into --dim-ink); no see-through, so the title still reads at 4.5:1 or better */
 --dim-fill:12%;--dim-title:20%;--dim-ink:var(--soft);--dim-time:var(--soft);
-/* an event on Caney's calendar (hers, not his to do; Junyan, 2026-11-28): a hollow card, never see-through (the title would wash out
-   on the cream look). A very pale fill, a half-strength colour bar and a thin solid outline (a share of the type colour), and the title
-   and time in --her-ink. Not dashed (a Suggested ghost), not striped (a Commute), and paler than an event that is over. */
---her-fill:4%;--her-title:12%;--her-ink:var(--soft);--her-bar:50%;--her-ring:35%;--her-on:60%;
+/* an event on Caney's calendar (hers, not his to do; Junyan, 2026-11-28: "It's needs to be more faded ... the number of colours is just too many and a more simple design is better"):
+   look A, no colour at all. A hollow card on the page background (never see-through: the title would wash out), a neutral grey hairline
+   (a share of --her-ink), and title and time in --her-ink, the faintest grey ink the page has (--faint, 4.2 to 5.3 to 1 on the page, never under 3 to 1).
+   No kind colour, no bar, no icon. Not dashed (a Suggested ghost), not striped (a Commute), not tinted (an event that is over). */
+--her-ink:var(--faint);--her-line:40%;--her-hover:8%;--her-on:60%;
 /* the strip behind the iPhone clock in home-screen mode: the header bar colour in every look (see-through shows the body, which is --bar) */
 --status:transparent;
 /* block types: colour means type (Packing, slice 02 d23: a teal of its own, kept clear of Social and Yoga in every look) */
@@ -121,7 +122,7 @@
 --now:#d24a22;--accent:#d24a22;--on-accent:#ffffff;--accent-ink:#b23a17;--neutral:#1f1b16;
 --ev-fill:14%;--pill-fill:16%;--ev-title:50%;--ev-ink:#1f1b16;--ev-time-p:40%;--ev-time:#4a4239;--ev-halo:0%;
 --glow:rgba(210,74,34,.12);--today-col:rgba(210,74,34,.035);--past:rgba(96,72,40,.05);--drop:rgba(96,72,40,.16);--track:rgba(31,27,22,.10);
---lift:#3c2a14;--lift-k:.4;--dim-fill:7%;--dim-title:30%;--her-fill:2%;
+--lift:#3c2a14;--lift-k:.4;--dim-fill:7%;--dim-title:30%;
 --status:#fffdf9;color-scheme:light}
 /* Night: a flat neutral charcoal with off-white text and no tint, the header and bottom bar a touch lifted from the
    page. The same coral, brightened for the dark; Studio On-Site a yellower tangerine to stay clear of it. */
@@ -316,13 +317,13 @@ body.touch .pane{overflow-x:clip}
 .ev.done.k-commute:not(.ghost),.day.past .ev.k-commute:not(.ghost){background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--c) var(--dim-fill),var(--bg)) 0 6px,color-mix(in srgb,var(--c) calc(var(--dim-fill) - 3%),var(--bg)) 6px 12px)}
 .ev.done.k-commute:not(.ghost):hover,.day.past .ev.k-commute:not(.ghost):hover{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--c) calc(var(--dim-fill) + 4%),var(--bg)) 0 6px,color-mix(in srgb,var(--c) var(--dim-fill),var(--bg)) 6px 12px)}
 .ev.done small,.day.past .ev small{color:var(--dim-time)}.ev.done .ei,.day.past .ev .ei{opacity:.6}
-.ev.her:not(.ghost),.ev.done.her:not(.ghost),.day.past .ev.her:not(.ghost),.ev.k-commute.her:not(.ghost),.ev.done.k-commute.her:not(.ghost),.day.past .ev.k-commute.her:not(.ghost){background:color-mix(in srgb,var(--c) var(--her-fill),var(--bg));color:color-mix(in srgb,var(--c) var(--her-title),var(--her-ink));box-shadow:inset 3px 0 0 color-mix(in srgb,var(--c) var(--her-bar),var(--bg)),inset 0 0 0 1px color-mix(in srgb,var(--c) var(--her-ring),transparent),0 0 0 1px var(--bg)}
-.ev.her:not(.ghost):hover,.ev.done.her:not(.ghost):hover,.day.past .ev.her:not(.ghost):hover,.ev.k-commute.her:not(.ghost):hover,.ev.done.k-commute.her:not(.ghost):hover,.day.past .ev.k-commute.her:not(.ghost):hover{background:color-mix(in srgb,var(--c) calc(var(--her-fill) + 3%),var(--bg))}
-.ev.her.on:not(.ghost){box-shadow:inset 3px 0 0 color-mix(in srgb,var(--c) var(--her-bar),var(--bg)),0 0 0 2px color-mix(in srgb,var(--c) var(--her-on),var(--bg)),0 8px 24px color-mix(in srgb,var(--lift) calc(45% * var(--lift-k)),transparent)}
-.ev.her.dragging:not(.ghost){box-shadow:inset 3px 0 0 color-mix(in srgb,var(--c) var(--her-bar),var(--bg)),0 8px 24px color-mix(in srgb,var(--lift) calc(50% * var(--lift-k)),transparent)}
-.ev.her small,.ev.her.done small,.day.past .ev.her small{color:var(--her-ink)}
-.mday .p.her{color:var(--her-ink)}.mday .p.her i{background:color-mix(in srgb,var(--c) var(--her-bar),var(--bg))}
-.row.her span{color:var(--her-ink)}.row.her i{background:color-mix(in srgb,var(--c) var(--her-bar),var(--bg))}
+.ev.her:not(.ghost),.ev.done.her:not(.ghost),.day.past .ev.her:not(.ghost),.ev.k-commute.her:not(.ghost),.ev.done.k-commute.her:not(.ghost),.day.past .ev.k-commute.her:not(.ghost){background:var(--bg);color:var(--her-ink);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--her-ink) var(--her-line),transparent),0 0 0 1px var(--bg)}
+.ev.her:not(.ghost):hover,.ev.done.her:not(.ghost):hover,.day.past .ev.her:not(.ghost):hover,.ev.k-commute.her:not(.ghost):hover,.ev.done.k-commute.her:not(.ghost):hover,.day.past .ev.k-commute.her:not(.ghost):hover{background:color-mix(in srgb,var(--her-ink) var(--her-hover),var(--bg))}
+.ev.her.on:not(.ghost){box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--her-ink) var(--her-line),transparent),0 0 0 2px color-mix(in srgb,var(--her-ink) var(--her-on),var(--bg)),0 8px 24px color-mix(in srgb,var(--lift) calc(45% * var(--lift-k)),transparent)}
+.ev.her.dragging:not(.ghost){box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--her-ink) var(--her-line),transparent),0 8px 24px color-mix(in srgb,var(--lift) calc(50% * var(--lift-k)),transparent)}
+.ev.her small,.ev.her.done small,.day.past .ev.her small{color:var(--her-ink)}.ev.her .ei{display:none}
+.mday .p.her{color:var(--her-ink)}.mday .p.her i{background:color-mix(in srgb,var(--her-ink) var(--her-line),var(--bg))}
+.row.her span{color:var(--her-ink)}.row.her i{background:color-mix(in srgb,var(--her-ink) var(--her-line),var(--bg))}
 .strip.narrow .dn>span{display:flex;flex-direction:column;align-items:center;gap:2px;line-height:1.1}
 .strip.narrow .ev{padding:3px 3px 3px 6px;font-size:10.5px;line-height:1.2}.strip.narrow .ev .ei{display:none}
 .strip.narrow .ev b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;white-space:normal;overflow-wrap:normal;-webkit-hyphens:auto;hyphens:auto}

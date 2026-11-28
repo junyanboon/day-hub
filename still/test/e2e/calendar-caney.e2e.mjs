@@ -2,7 +2,8 @@
 // should be showing as translucent on my calendar so I don't think it's for me. I'm working while she's doing this", then "it's
 // still solid after a save this needs to be implemented."). A timed event on the Caney calendar is a hollow card: a very pale fill,
 // a half-strength bar, a thin outline, in the week, the month and the Now list; selecting it keeps it faded; moving an event to
-// Caney and pressing Save fades it at once; Junyan's own card, a Suggested ghost and a done card keep their looks; the title reads 4.5:1.
+// Caney and pressing Save fades it at once; Junyan's own card, a Suggested ghost and a done card keep their looks; the title reads 3:1 or better.
+// Look A (2026-11-28, "It's needs to be more faded ... too many colours"): no colour at all, a hollow card on the page background with a grey hairline, grey title and time, no icon.
 // The clock is pinned: the dev server runs with DEV_TODAY=2026-11-26 and DEV_CANEY=1, the page with page.clock (Thu 10:00 Toronto),
 // so Sat Nov 28 is today +2: Caney's "Prep focaccia" 15:30 beside Junyan's "Close Scotia account".
 // Not part of `node --test`: it needs playwright-core and the test browser (`sh scripts/install-test-browser.sh`).
@@ -50,6 +51,7 @@ const probe = (page, title, day = "2026-11-28") => page.evaluate(([title, day]) 
   const fill = num(cs.backgroundColor), ink = num(getComputedStyle(el.querySelector("b")).color), time = num(getComputedStyle(el.querySelector("small")).color);
   const page = num(getComputedStyle(document.querySelector(".sc")).backgroundColor);
   return { cls: el.className, bg: cs.backgroundColor, bgImage: cs.backgroundImage, shadow: cs.boxShadow, opacity: cs.opacity, fillA: fill[3], fillDist: Math.round(Math.abs(L(fill) - L(page)) * 1000) / 1000,
+    titleRgb: ink.slice(0, 3).join(","), timeRgb: time.slice(0, 3).join(","), icon: !!el.querySelector(".ei") && getComputedStyle(el.querySelector(".ei")).display !== "none",
     title: Math.round(ratio(ink, fill) * 100) / 100, time: Math.round(ratio(time, fill) * 100) / 100 };
 }, [title, day]);
 
@@ -64,8 +66,9 @@ try {
     check(`${L}: Junyan's own card beside it has no her class`, !!mine && !/\bher\b/.test(mine.cls), mine && mine.cls);
     check(`${L}: hers is hollow: its fill is far nearer the page than his`, her.fillDist < mine.fillDist / 2, `${her.fillDist} vs ${mine.fillDist}`);
     check(`${L}: not see-through, not dashed, not striped`, her.opacity === "1" && her.bgImage === "none" && !/dashed/.test(her.shadow));
-    check(`${L}: her title reads at 4.5:1 or better (${her.title}:1) and so does her time (${her.time}:1)`, her.title >= 4.5 && her.time >= 4.5);
-    check(`${L}: her card differs from one that is over (a done card has no outline, hers does)`, !!past && /\bher\b/.test(past.cls) && !!done && !/\bher\b/.test(done.cls) && done.shadow.split("inset").length - 1 === 1 && her.shadow.split("inset").length - 1 === 2, past && past.shadow);
+    check(`${L}: her title reads at 3:1 or better (${her.title}:1) and so does her time (${her.time}:1)`, her.title >= 3 && her.time >= 3);
+    check(`${L}: no colour on her card: title and time are the same grey, the fill is the page's own, there is one grey hairline, no icon`, her.titleRgb === her.timeRgb && her.fillDist === 0 && her.shadow.split("inset").length - 1 === 1 && !her.icon, `${her.titleRgb} ${her.shadow}`);
+    check(`${L}: her card differs from one that is over (a done card is tinted with its colour and has a bar, hers is hollow and grey)`, !!past && /\bher\b/.test(past.cls) && !!done && !/\bher\b/.test(done.cls) && done.fillDist > 0 && her.fillDist === 0 && past.fillDist === 0 && done.shadow.split("inset").length - 1 === 1, past && past.shadow);
     if (SHOTS) { await page.screenshot({ path: path.join(SHOTS, `caney-${L}-after.png`), clip: { x: 56 + 236, y: 0, width: 1280 - 56 - 236 - 324, height: 900 } }); }
 
     /* selecting hers keeps it faded */
@@ -73,7 +76,7 @@ try {
     const before = await probe(page, "Prep focaccia");
     await page.click(`.day[data-day="${SAT}"] .ev.her`); await page.mouse.move(5, 5); await sleep(600);
     const sel = await probe(page, "Prep focaccia");
-    check(`${L}: selected, hers stays faded (same fill, still her class, a 2px ring that is not the full colour)`, /\bon\b/.test(sel.cls) && sel.bg === before.bg && sel.title >= 4.5 && sel.shadow !== before.shadow, `${sel.shadow}`);
+    check(`${L}: selected, hers stays faded (same fill, still her class, a 2px grey ring)`, /\bon\b/.test(sel.cls) && sel.bg === before.bg && sel.title >= 3 && sel.shadow !== before.shadow, `${sel.shadow}`);
     if (SHOTS) { await page.screenshot({ path: path.join(SHOTS, `caney-${L}-selected.png`), clip: { x: 56 + 236, y: 0, width: 1280 - 56 - 236 - 324, height: 900 } }); }
     await page.keyboard.press("Escape"); await sleep(200);
 
@@ -90,14 +93,14 @@ try {
     await page.click("#pSave"); await sleep(900); await page.mouse.move(5, 5); await sleep(300);
     const moved = await probe(page, name);
     check(`"${name}" moved to Caney and saved draws faded`, !!moved && /\bher\b/.test(moved.cls), moved && moved.cls);
-    check(`and it is not see-through, and its title still reads at 4.5:1 (${moved && moved.title}:1)`, moved.opacity === "1" && moved.title >= 4.5);
+    check(`and it is not see-through, and its title still reads at 3:1 or better (${moved && moved.title}:1)`, moved.opacity === "1" && moved.title >= 3);
     check("no page errors", errors.length === 0, errors.join(" | "));
     await ctx.close(); }
 
   /* month view and the Now list (computer, one look) */
   { const { ctx, page, errors } = await open(desktop, "m", "ink", ".mday .p");
     const chips = await page.evaluate(() => { const f = (t) => { const e = [...document.querySelectorAll(".mday .p")].find((x) => x.textContent.includes(t)); return e ? { cls: e.className, color: getComputedStyle(e).color, dot: getComputedStyle(e.querySelector("i")).backgroundColor } : null; }; return { her: f("Caney errand"), mine: f("Dinner") }; });
-    check("month: Caney errand's chip is faded, Junyan's is not", !!chips.her && /\bher\b/.test(chips.her.cls) && !/\bher\b/.test(chips.mine.cls) && chips.her.color !== chips.mine.color, JSON.stringify(chips));
+    check("month: Caney errand's chip is grey (title and dot), Junyan's is not", !!chips.her && /\bher\b/.test(chips.her.cls) && !/\bher\b/.test(chips.mine.cls) && chips.her.color !== chips.mine.color, JSON.stringify(chips));
     check("month: no page errors", errors.length === 0, errors.join(" | "));
     await ctx.close(); }
   { const { ctx, page, errors } = await open(desktop, "7", "ink");
