@@ -189,9 +189,7 @@ try {
     await page.fill("#pwCur", "old-password-here"); await page.fill("#pwNew", "a-new-long-password");
     await page.evaluate(() => render()); await sleep(300);
     check(`${label}: a redraw while typing keeps what he typed`, await page.evaluate(() => document.querySelector("#pwCur")?.value === "old-password-here" && document.querySelector("#pwNew")?.value === "a-new-long-password"));
-    // the phone's keyboard can cover Save: return in the first box moves to the second, return there saves; the computer taps Save
-    if (phone) { await page.focus("#pwCur"); await page.keyboard.press("Enter"); check(`${label}: return in the first box moves to the second`, await page.evaluate(() => document.activeElement?.id === "pwNew") && !sent("/auth/password").length); await page.keyboard.press("Enter"); await sleep(650); }
-    else { await tap(page, "#pwGo"); await sleep(300); }
+    await tap(page, "#pwGo"); await sleep(300);
     const pw = sent("/auth/password");
     check(`${label}: Save sends the two passwords once, says so, and goes back home`, pw.length === 1 && same(pw[0].body, { current: "old-password-here", password: "a-new-long-password" }) && (await toastText(page)) === "Password changed. Other devices are signed out." && same((await rows(page)).map((x) => x.label), HOME_ROWS), JSON.stringify(pw) + " " + (await toastText(page)));
 
@@ -214,6 +212,13 @@ try {
     check(`${label}: Lock everything asks on a card on top: the approved text, Lock everything and Cancel`, !!a && a.text === LOCK && same(a.btns, ["Lock everything", "Cancel"]) && a.onTop, JSON.stringify(a));
     check(`${label}: the confirm changes no row and no page height`, same(await measure(page), ml), JSON.stringify(await measure(page)).slice(0, 80) + " vs " + JSON.stringify(ml).slice(0, 80));
     if (phone) await shot(page, `settings-${tag}-lock-confirm`);
+    if (!phone) {   // the keyboard stays inside the card, Esc is Cancel, and focus goes back to the button that opened it
+      const ids = []; for (let i = 0; i < 3; i++) { await page.keyboard.press("Tab"); ids.push(await page.evaluate(() => document.activeElement?.id)); }
+      check("computer: Tab stays on the confirm's two buttons", same(ids, ["lkGo", "lkNo", "lkGo"]), ids.join(","));
+      await page.keyboard.press("Escape"); await sleep(200);
+      check("computer: Esc closes the confirm, sends nothing, and focus is back on Lock everything", !(await ask(page)) && !sent("/auth/lock-all").length && await page.evaluate(() => document.activeElement?.id === "lkBtn"));
+      await tap(page, "#lkBtn");
+    }
     await tap(page, "#lkNo");
     check(`${label}: Cancel closes it and sends nothing`, !(await ask(page)) && !sent("/auth/lock-all").length && same(await measure(page), ml));
     if (phone) await shot(page, `settings-${tag}-home-bottom`);
@@ -227,6 +232,9 @@ try {
 
   /* ---- Sign out: one call, then the sign-in screen (phone) ---- */
   { const { ctx, page, errors, sent } = await open(PHONE);
+    // the two lists are asked for, he signs out (or locks) before the answers land: the late answers are dropped
+    const late = await page.evaluate(async () => { const had = Array.isArray(S.auth.sessions) && Array.isArray(S.auth.passkeys); const a = loadDevices(), b = loadPasskeys(); stReset(); await a; await b; return had && S.auth.sessions === null && S.auth.passkeys === null; });
+    check("phone 375: a list answer that lands after a sign-out or a lock is dropped", late);
     await tap(page, "#soBtn"); await sleep(400);
     check("phone 375: Sign out calls /auth/logout once and shows the sign-in screen", sent("/auth/logout").length === 1 && await page.evaluate(() => !!document.querySelector("#siForm") && !document.body.classList.contains("popen")));
     check("phone 375, sign out: no page errors", !errors.length, errors.join(" | "));

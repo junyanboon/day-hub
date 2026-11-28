@@ -3184,15 +3184,24 @@ function stAsk(text, ok, no, then, id) {
   const m = document.createElement("div"); m.className = "modal"; m.id = "stAsk";
   m.innerHTML = `<div class="card st-dlg" role="alertdialog" aria-modal="true" aria-describedby="stAskText"><p id="stAskText">${esc(text)}</p><div class="st-dbtns"><button type="button" class="btn pri" id="${id}Go">${esc(ok)}</button><button type="button" class="btn" id="${id}No">${esc(no)}</button></div></div>`;
   m.onclick = (e) => { const b = e.target.closest("button"); if (!b && e.target !== m) return; stAskClose(); if (b && b.id === id + "Go") then(); };
+  // Tab stays on the two buttons while the card is up, as it did in the browser's own confirm box
+  m.onkeydown = (e) => { if (e.key !== "Tab") return; const bs = [...m.querySelectorAll("button")]; e.preventDefault(); bs[(bs.indexOf(document.activeElement) + (e.shiftKey ? bs.length - 1 : 1)) % bs.length].focus(); };
+  stAsk.from = document.activeElement;
   document.body.appendChild(m); m.querySelector(`#${id}No`).focus();
 }
-function stAskClose() { const m = $("#stAsk"); if (m) m.remove(); }
+/** Close the confirm and put the keyboard back on the button that opened it, when that button is still on the page. */
+function stAskClose() { const m = $("#stAsk"); if (!m) return; m.remove(); const f = stAsk.from; stAsk.from = null; if (f && f.isConnected) f.focus({ preventScroll: true }); }
 const lockAsk = () => stAsk(ST_LOCK, "Lock everything", "Cancel", lockEverything, "lk");
 
+/* Each list is asked for only while Settings is open, and an answer that comes back after a sign-out or a lock (stReset
+   moved S.setGen on) is dropped, so one sign-in's lists never show in the next. */
 async function loadPasskeys() {
   if (S.tab !== "set") return;
-  try { const d = await api("/auth/passkey/list"); S.auth.passkeys = d.passkeys; S.auth.hasPasskey = d.passkeys.length > 0; }
-  catch (e) { S.auth.passkeys = { err: e.message }; }
+  const gen = S.setGen | 0; let got;
+  try { got = (await api("/auth/passkey/list")).passkeys; }
+  catch (e) { got = { err: e.message }; }
+  if (gen !== (S.setGen | 0)) return;
+  S.auth.passkeys = got; if (!got.err) S.auth.hasPasskey = got.length > 0;
   stDraw();
 }
 function pkRemove(id) {
@@ -3202,8 +3211,11 @@ function pkRemove(id) {
 }
 async function loadDevices() {
   if (S.tab !== "set") return;
-  try { S.auth.sessions = (await api("/auth/sessions")).sessions; }
-  catch (e) { S.auth.sessions = { err: e.message }; }
+  const gen = S.setGen | 0; let got;
+  try { got = (await api("/auth/sessions")).sessions; }
+  catch (e) { got = { err: e.message }; }
+  if (gen !== (S.setGen | 0)) return;
+  S.auth.sessions = got;
   stDraw();
 }
 async function endDevices(body) {
@@ -3211,7 +3223,7 @@ async function endDevices(body) {
   catch (e) { toast(e.message, { bad: true }); }
 }
 /** Signed out (or locked): the lists are forgotten and Settings starts at its home screen next time. */
-function stReset() { Object.assign(S.auth, { sessions: null, passkeys: null }); S.setScr = "home"; S.setTop = 0; stAskClose(); }
+function stReset() { Object.assign(S.auth, { sessions: null, passkeys: null }); S.setGen = (S.setGen | 0) + 1; S.setScr = "home"; S.setTop = 0; stAskClose(); }
 async function signOut() {
   try { await send("/auth/logout", "POST", {}); } catch (e) {}
   Object.assign(S.auth, { signedIn: false, known: false }); stReset(); document.body.classList.remove("popen"); render();
@@ -4102,9 +4114,6 @@ function setup() {
   };
   document.addEventListener("keydown", function keyRouter(e) {
     if (e.key === "Escape" && $("#stAsk")) { stAskClose(); e.preventDefault(); return; }   // Esc is Cancel on a Settings confirm
-    // Change password: the phone's keyboard can cover Save, so return in the first box moves to the second and return there saves
-    if (e.key === "Enter" && e.target.id === "pwCur") { $("#pwNew").focus(); e.preventDefault(); return; }
-    if (e.key === "Enter" && e.target.id === "pwNew") { changePassword(); e.preventDefault(); return; }
     if (e.target.matches?.("input,select,textarea") || e.metaKey || e.ctrlKey || e.altKey || $(".modal")) return;
     const k = e.key.toLowerCase();
     if (k === "escape") { if (S.page === "cards" && window.Cards && window.Cards.onKey(e, cardsCtx)) return; if (dlEsc()) return; if (S.page !== "cal") showPage("cal"); else { panel("now"); document.body.classList.remove("popen", "month"); } }
@@ -4115,6 +4124,7 @@ function setup() {
     else return;
     e.preventDefault();
   });
+  addEventListener("resize", () => { if (S.tab === "set") stFit(); });   // a turned phone decides again whether ", used …" fits
   wireSwipe($("#view")); wirePinch($("#view")); wirePacking(); tripWire(); dlWire();
   addEventListener("resize", function onResize() { size(); });
   addEventListener("focus", () => { if (S.tab !== "event" && authed()) { refresh(); loadSide(); } });
