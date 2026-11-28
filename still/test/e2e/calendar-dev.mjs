@@ -90,6 +90,49 @@ const GPLACES = [
 ];
 const FOUND = { "schwartz's deli": { lat: 45.5163, lng: -73.5776 }, "jean-talon market": { lat: 45.5364, lng: -73.6148 } };
 
+/* The list (2026-11-28): still-api's GET and POST /planner/list, in memory, to the route contract in the project list
+   spec (fleet/wayfinder/mini-apps/project-list/SPEC.md, The store). It starts empty; the two goals are plain test
+   names. The server makes every id; a bad id, an empty title or name, an unknown goal or project, or a bad day is a 400
+   and nothing changes. GET /__dev/list?mode=ok|down|slow sets how it answers (down: 503; slow: 1.5 s late),
+   ?reset=1 empties it, and the reply holds the list and every change it was sent (calls). */
+const LGOALS = [{ id: "g1", name: "Goal one", sentence: "First test goal." }, { id: "g2", name: "Goal two", sentence: "Second test goal." }];
+let lst = { projects: [], tasks: [] }, lstMode = "ok", lstN = 0; const lstCalls = [];
+const lstRead = () => ({ goals: LGOALS, projects: lst.projects, tasks: lst.tasks, at: new Date().toISOString() });
+function lstOp(b) {
+  const now = new Date().toISOString(), txt = (v, n) => String(v == null ? "" : v).trim().slice(0, n);
+  const last = (a) => a.reduce((m, x) => Math.max(m, x.order), 0) + 1;
+  const dayOk = (d) => d === "" || (/^\d{4}-\d{2}-\d{2}$/.test(d) && !isNaN(Date.parse(d + "T00:00:00Z")));
+  const projOk = (id) => id === "" || lst.projects.some((p) => p.id === id), goalOk = (id) => id === "" || LGOALS.some((g) => g.id === id);
+  const has = (k) => Object.prototype.hasOwnProperty.call(b, k);
+  if (b.op === "task.add") {
+    const t = { id: "t" + (++lstN), title: txt(b.title, 200), note: txt(b.note, 600), project: b.project || "", due: b.due || "", order: last(lst.tasks), done: null, added: now, by: txt(b.by, 40) || "junyan", link: txt(b.link, 600) };
+    if (!t.title) return "a task needs a title"; if (!projOk(t.project)) return "no such project"; if (!dayOk(t.due)) return "bad day";
+    lst.tasks.push(t); return "";
+  }
+  if (b.op === "task.set" || b.op === "task.del") {
+    const t = lst.tasks.find((x) => x.id === b.id); if (!t) return "no such task";
+    if (b.op === "task.del") { lst.tasks = lst.tasks.filter((x) => x !== t); return ""; }
+    if (has("title") && !txt(b.title, 200)) return "a task needs a title"; if (has("project") && !projOk(b.project || "")) return "no such project"; if (has("due") && !dayOk(b.due || "")) return "bad day";
+    if (has("title")) t.title = txt(b.title, 200); if (has("note")) t.note = txt(b.note, 600); if (has("project")) t.project = b.project || ""; if (has("due")) t.due = b.due || "";
+    if (has("order")) t.order = +b.order || 0; if (has("done")) t.done = b.done ? t.done || now : null;
+    return "";
+  }
+  if (b.op === "project.add") {
+    const p = { id: "p" + (++lstN), name: txt(b.name, 200), what: txt(b.what, 600), why: txt(b.why, 600), goal: b.goal || "", order: last(lst.projects), closed: null, added: now };
+    if (!p.name) return "a project needs a name"; if (!goalOk(p.goal)) return "no such goal";
+    lst.projects.push(p); return "";
+  }
+  if (b.op === "project.set" || b.op === "project.del") {
+    const p = lst.projects.find((x) => x.id === b.id); if (!p) return "no such project";
+    if (b.op === "project.del") { lst.projects = lst.projects.filter((x) => x !== p); for (const t of lst.tasks) if (t.project === p.id) t.project = ""; return ""; }
+    if (has("name") && !txt(b.name, 200)) return "a project needs a name"; if (has("goal") && !goalOk(b.goal || "")) return "no such goal";
+    if (has("name")) p.name = txt(b.name, 200); if (has("what")) p.what = txt(b.what, 600); if (has("why")) p.why = txt(b.why, 600); if (has("goal")) p.goal = b.goal || "";
+    if (has("order")) p.order = +b.order || 0; if (has("closed")) p.closed = b.closed ? p.closed || now : null;
+    return "";
+  }
+  return "unknown op";
+}
+
 const send = (res, code, body) => { res.writeHead(code, { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "*" }); res.end(JSON.stringify(body)); };
 const readBody = (req) => new Promise((ok) => { let s = ""; req.on("data", (c) => s += c); req.on("end", () => { try { ok(JSON.parse(s || "{}")); } catch { ok({}); } }); });
 http.createServer(async (req, res) => {
@@ -120,6 +163,7 @@ http.createServer(async (req, res) => {
     return send(res, 200, { ok: true, name: nm, item: { id: b.id, files: [{ name: nm, url: "https://files.example/" + encodeURIComponent(nm) }] } });
   }
   /* photo notes of Commute blocks (slice 1): still-api's /quest/commute/photo and /quest/commute/photos, faked */
+  if (u.pathname === "/__dev/list") { if (u.searchParams.get("mode")) lstMode = u.searchParams.get("mode"); if (u.searchParams.get("reset")) { lst = { projects: [], tasks: [] }; lstCalls.length = 0; lstMode = "ok"; } return send(res, 200, { mode: lstMode, list: lstRead(), calls: lstCalls }); }
   if (u.pathname === "/__dev/routes") { routesDown = u.searchParams.get("down") === "1"; return send(res, 200, { routesDown }); }
   if (u.pathname === "/__dev/directions") { if (u.searchParams.get("state")) dirState = u.searchParams.get("state"); if (u.searchParams.get("next")) dirNext = true; if (u.searchParams.get("reset")) { dirNext = false; dirCalls = []; dirState = "ok"; } return send(res, 200, { dirState, dirNext, calls: dirCalls }); }
   if (u.pathname === "/quest/commute/directions") {
@@ -196,6 +240,14 @@ http.createServer(async (req, res) => {
   if (u.pathname.startsWith("/planner/")) {
     if (req.headers["x-quest-key"] !== "test") return send(res, 401, { error: "wrong pairing code (the dev server's code is: test)" });
     const b = req.method === "GET" || req.method === "DELETE" ? {} : await readBody(req);
+    if (u.pathname === "/planner/list") {
+      if (lstMode === "down") return send(res, 503, { error: "the list is not here" });
+      if (lstMode === "slow") await new Promise((ok) => setTimeout(ok, 1500));
+      if (req.method === "GET") return send(res, 200, lstRead());
+      if (req.method !== "POST") return send(res, 405, { error: "GET or POST" });
+      lstCalls.push(b); const bad = lstOp(b);
+      return bad ? send(res, 400, { error: bad }) : send(res, 200, { ok: true, list: lstRead() });
+    }
     if (u.pathname === "/planner/calendars") return send(res, 200, { calendars: NO_BDAY ? CALS.filter((c) => c.id !== "bday") : CALS });
     if (u.pathname === "/planner/events") { const f = Date.parse(u.searchParams.get("from")), t = Date.parse(u.searchParams.get("to")); return send(res, 200, { events: events.filter((e) => !(NO_BDAY && e.calId === "bday")).filter((e) => { const s = Date.parse(e.start), x = Date.parse(e.end); return x > f && s < t; }).map((e) => (e.calId === "bday" ? { ...e, displayOnly: true } : e)) }); }
     /* still-api refuses every write to Community Birthdays (displayOnly), whatever Google says */
