@@ -2630,7 +2630,7 @@ function signInHTML() {
     <input id="siPw" type="password" autocomplete="new-password" aria-label="New password" placeholder="New password" minlength="12">
     <input id="siPw2" type="password" autocomplete="new-password" aria-label="New password again" placeholder="New password again">
     <button class="btn pri" id="siGo" type="submit">Set password and sign in</button></form>`;
-  return `<form class="pair" data-si="${st}" id="siForm"><h2>${st === "back" ? "Welcome back" : "Sign in"}</h2><p class="meta">${st === "back" ? "You have been away 12 hours. Sign in again to see your calendar." : "Your calendar, tasks and cards."}</p>
+  return `<form class="pair" data-si="${st}" id="siForm"><h2>${st === "back" ? "Welcome back" : "Sign in"}</h2><p class="meta">${a.notice ? esc(a.notice) : st === "back" ? "Sign in again to see your calendar." : "Your calendar, tasks and cards."}</p>
     ${a.hasPasskey && PK_OK ? `<button class="btn pri" id="siPk" type="button">Sign in with Face ID</button><p class="meta" style="text-align:center">or use your user ID and password</p>` : ""}
     <input id="siUser" type="text" name="username" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="User ID" placeholder="User ID">
     <input id="siPw" type="password" autocomplete="current-password" aria-label="Password" placeholder="Password">
@@ -2639,7 +2639,7 @@ function signInHTML() {
 function wireSignIn() {
   if ($("#siRetry")) { $("#siRetry").onclick = () => { S.auth.checked = false; render(); boot(); }; return; }
   const f = $("#siForm"); if (!f) return;
-  const done = () => { Object.assign(S.auth, { signedIn: true, known: true, hasPassword: true }); toast("Signed in"); boot(); };
+  const done = () => { Object.assign(S.auth, { signedIn: true, known: true, hasPassword: true, notice: "" }); toast("Signed in"); boot(); };
   f.onsubmit = async (e) => {
     e.preventDefault();
     const go = $("#siGo"), pw = $("#siPw").value, user = $("#siUser") ? $("#siUser").value.trim() : "";
@@ -2706,7 +2706,9 @@ function devicesHTML() {
   return `<div class="field"><p class="lbl" style="margin:0">Face ID passkeys</p><div id="pkList" class="meta">Loading…</div>
     ${PK_OK ? `<button class="btn" id="pkAdd">Add Face ID passkey</button>` : `<div class="meta">This browser cannot use passkeys.</div>`}</div>
     <div class="field"><p class="lbl" style="margin:0">Signed in devices</p><div id="devList" class="meta">Loading…</div>
-    <div class="r" style="gap:8px;flex-wrap:wrap"><button class="btn" id="soBtn">Sign out</button><button class="btn" id="soAll">Sign out other devices</button><button class="btn" id="pwBtn">Change password</button></div>
+    <div class="r" style="gap:8px;flex-wrap:wrap"><button class="btn" id="soBtn">Sign out</button><button class="btn" id="soAll">Sign out other devices</button><button class="btn" id="lkBtn">Lock everything</button><button class="btn" id="pwBtn">Change password</button></div>
+    <div id="lkBox" hidden style="display:flex;flex-direction:column;gap:6px;margin-top:6px"><div class="meta">Sign out every device, this one too, and remove every Face ID passkey. You will need your user ID and password to get back in.</div>
+      <div class="r" style="gap:8px"><button class="btn pri" id="lkGo">Lock everything</button><button class="btn" id="lkNo">Cancel</button></div></div>
     <div id="pwForm" hidden style="display:flex;flex-direction:column;gap:6px;margin-top:6px">
       <input type="text" name="username" autocomplete="username" value="${esc(S.auth.user || "JunyanBoon")}" style="display:none">
       <input id="pwCur" type="password" autocomplete="current-password" placeholder="Current password" aria-label="Current password">
@@ -2728,6 +2730,12 @@ async function endDevices(body) {
 async function signOut() {
   try { await send("/auth/logout", "POST", {}); } catch (e) {}
   Object.assign(S.auth, { signedIn: false, known: false }); document.body.classList.remove("popen"); render();
+}
+async function lockEverything() {
+  try { await send("/auth/lock-all", "POST", {}); }
+  catch (e) { toast(e.message, { bad: true }); return; }
+  Object.assign(S.auth, { signedIn: false, known: false, hasPasskey: false, notice: "Locked. Every device is signed out." });
+  document.body.classList.remove("popen"); render();
 }
 async function changePassword() {
   try { await send("/auth/password", "POST", { current: $("#pwCur").value, password: $("#pwNew").value }); toast("Password changed. Other devices are signed out."); $("#pwForm").hidden = true; loadDevices(); }
@@ -3504,7 +3512,7 @@ function commuteWire() {
 /* commute:end */
 function setup() {
   document.addEventListener("click", function clickRouter(e) {
-    const t = e.target.closest("[data-railtog],[data-pkday],[data-page],[data-n],[data-p],[data-key],[data-staff],[data-bday],[data-allday],[data-open],[data-acc],[data-skip],[data-go],[data-lenstep],[data-typechange],[data-kind],[data-sheet],[data-triptab],button[data-look],#pSave,#pDel,#pAcc,#pSkip,#pGrab,#pairBtn,[data-end],[data-pkrm],#pkAdd,#soBtn,#soAll,#pwBtn,#pwGo");
+    const t = e.target.closest("[data-railtog],[data-pkday],[data-page],[data-n],[data-p],[data-key],[data-staff],[data-bday],[data-allday],[data-open],[data-acc],[data-skip],[data-go],[data-lenstep],[data-typechange],[data-kind],[data-sheet],[data-triptab],button[data-look],#pSave,#pDel,#pAcc,#pSkip,#pGrab,#pairBtn,[data-end],[data-pkrm],#pkAdd,#soBtn,#soAll,#lkBtn,#lkGo,#lkNo,#pwBtn,#pwGo");
     if (!t || t.closest(".ev")) return;
     const d = t.dataset;
     if (t.matches("button[data-look]")) setLook(d.look);
@@ -3547,6 +3555,9 @@ function setup() {
     else if (d.pkrm) pkRemove(d.pkrm);
     else if (t.id === "soAll") endDevices({ all: true });
     else if (d.end) endDevices({ id: d.end });
+    else if (t.id === "lkBtn") { const f = $("#lkBox"); f.hidden = !f.hidden; }
+    else if (t.id === "lkNo") $("#lkBox").hidden = true;
+    else if (t.id === "lkGo") lockEverything();
     else if (t.id === "pwBtn") { const f = $("#pwForm"); f.hidden = !f.hidden; if (!f.hidden) $("#pwCur").focus(); }
     else if (t.id === "pwGo") changePassword();
     else if (t.id === "pairBtn") { document.body.classList.remove("popen"); const v = $("#view"); v.classList.remove("snap"); v.innerHTML = pairHTML(); wirePair(); }
