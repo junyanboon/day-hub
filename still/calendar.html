@@ -16,6 +16,7 @@
 <script src="calendar-core.js?v=38"></script>
 <script src="calendar-commute.js?v=12"></script>
 <script src="cards-vault.js?v=2"></script><script src="cards.js?v=7"></script>
+<script src="deep-list.js?v=1"></script>
 <script src="quest-trips.js?v=20261121a" data-helpers></script>
 <script>
 /* The look saved on this device (the Look row in Settings; Studio when none) goes on here, before anything is drawn,
@@ -994,6 +995,82 @@ html.hsfill .x-toast{bottom:calc(22px + env(safe-area-inset-bottom,0px) - var(--
   .page.cards input,.page.cards select,.page.cards textarea{font-size:16px}
   .x-toast{white-space:normal;border-radius:18px}
 }
+
+/* The list on the Deep Work page (2026-11-28, slice 02; its rules are deep-list.js). Todoist's structure in the
+   calendar's own look: look variables only, the Deep Work colour (--c) for the circle, the pressed tab and the round +
+   button, --red for an overdue day. Every tap target is 44 high or more. A row's lines are one line each, cut with …,
+   and the tabs and day chips sit in fixed columns, so no tap changes a row's height (measured in
+   test/e2e/calendar-deep-list.e2e.mjs). The sheet, the round button and the Undo bar live in #dlLayer, outside #page,
+   so a redraw of the list never touches what he is typing. */
+.dl-in{max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:12px;min-width:0}
+.dl-head{display:flex;align-items:center;gap:10px;min-height:44px}
+.dl-head h2{font-family:var(--display);font-size:22px;margin:0;letter-spacing:-.02em;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dl-head .pi{width:36px;height:36px;border-radius:12px;font-size:19px;flex:none}
+.dl-btn{min-height:44px;padding:0 14px;border:1px solid var(--line);background:var(--raise);border-radius:12px;white-space:nowrap;flex:none}
+.dl-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;padding:2px;background:var(--raise);border:1px solid var(--line);border-radius:14px}
+.dl-tabs button{min-height:44px;border:0;background:none;border-radius:11px;color:var(--soft);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px}
+.dl-tabs button[aria-pressed=true]{background:color-mix(in srgb,var(--c) 26%,var(--bar));color:var(--ink);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 55%,transparent)}
+.dl-tabs small{margin-left:6px;font-size:12.5px;font-weight:600;color:var(--faint);font-variant-numeric:tabular-nums}
+.dl-g{margin:8px 4px -4px}
+.dl-sub{margin:0 4px;color:var(--soft);font-size:13px}
+.dl-empty{margin:0;padding:10px 4px;color:var(--soft);line-height:1.4}
+.dl-list{display:flex;flex-direction:column;background:var(--raise);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.dl-row{display:flex;align-items:stretch;min-height:52px;width:100%;border:0;border-top:1px solid var(--line);background:none;text-align:left;padding:0}
+.dl-list>:first-child{border-top-color:transparent}   /* the line stays, unseen, so a row is the same height first or second */
+.dl-ck{flex:none;width:48px;min-height:48px;border:0;background:none;padding:0;display:grid;place-items:center}
+.dl-ck i{width:22px;height:22px;border-radius:50%;border:2px solid var(--c);display:grid;place-items:center;font-style:normal;font-size:13px;font-weight:700;line-height:1;color:transparent;transition:background .15s}
+.dl-row.done .dl-ck i,.dl-row.going .dl-ck i{background:var(--c);color:var(--bg)}
+.dl-main{flex:1;min-width:0;border:0;background:none;text-align:left;padding:8px 14px 8px 0;display:flex;align-items:center;gap:10px}
+.dl-prow{padding:8px 12px 8px 14px;align-items:center;gap:10px}
+.dl-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.dl-t,.dl-n,.dl-s{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dl-t{font-size:15.5px}.dl-n{color:var(--soft);font-size:13px}.dl-s{color:var(--faint);font-size:12px}
+.dl-row.done .dl-t{color:var(--faint);text-decoration:line-through;text-decoration-color:var(--line)}
+.dl-row.wait{opacity:.7}
+.dl-late{color:var(--red)}
+.dl-day{flex:none;font-size:12.5px;font-weight:600;white-space:nowrap}
+.dl-c{flex:none;color:var(--faint);font-weight:600;font-variant-numeric:tabular-nums}
+.dl-chev{flex:none;color:var(--faint);font-size:18px;line-height:1}
+.dl-addrow{min-height:48px;padding:0 14px;color:var(--soft);font-weight:600;align-items:center}
+.dl-more{align-self:flex-start;min-height:44px;border:0;background:none;padding:0 6px;color:var(--soft);font-weight:600}
+.dl-top{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px}
+.dl-pname{font-family:var(--display);font-size:24px;line-height:1.15;margin:0 4px;letter-spacing:-.02em;overflow-wrap:anywhere}
+.dl-pname small{display:inline-block;margin-left:8px;padding:2px 9px;border:1px solid var(--line);border-radius:999px;font-family:var(--font);font-size:12px;font-weight:600;letter-spacing:0;color:var(--soft);vertical-align:middle}
+.dl-ctx{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border-color:color-mix(in srgb,var(--c) 30%,var(--line))}
+.dl-ctx p{margin:0;line-height:1.4;overflow-wrap:anywhere}.dl-ctx .no{color:var(--faint)}
+.dl-warn{display:flex;align-items:center;gap:10px;padding:4px 4px 4px 14px;border:1px solid color-mix(in srgb,var(--red) 50%,var(--line));border-radius:14px}
+.dl-warn span{flex:1;min-width:0;line-height:1.35;padding:6px 0}
+.dl-blocks{border-color:color-mix(in srgb,var(--c) 22%,var(--line));margin-top:8px}.dl-blocks .wkd{margin:0 0 8px}
+.page.dl .row{min-height:44px}
+#dlLayer[hidden],.dl-fab[hidden]{display:none}
+.left .x-phone[data-page="deep"]{min-height:44px}
+.page.dl :focus-visible,#dlLayer :focus-visible{outline-color:var(--c)}   /* the ring in the Deep Work colour, not the red "now" one */
+.dl-fab{position:fixed;right:max(18px,env(safe-area-inset-right,0px));bottom:calc(22px + env(safe-area-inset-bottom,0px));width:56px;height:56px;border-radius:50%;border:0;background:var(--c);color:var(--bg);font-size:32px;font-weight:500;line-height:1;z-index:20;display:grid;place-items:center;padding:0 0 4px;box-shadow:0 8px 24px color-mix(in srgb,var(--lift) calc(45% * var(--lift-k)),transparent)}
+.dl-toast{position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;background:var(--ink);color:var(--bg);border-radius:999px;padding:0 4px 0 18px;font-weight:600;display:flex;gap:10px;align-items:center;min-height:52px;white-space:nowrap;max-width:calc(100vw - 32px)}
+.dl-toast button{min-height:44px;border:0;border-radius:999px;padding:0 16px;font-weight:700;background:color-mix(in srgb,var(--bg) 16%,transparent);color:var(--bg)}
+.dl-scrim{position:fixed;inset:0;z-index:44;background:color-mix(in srgb,var(--lift) calc(45% * var(--lift-k)),transparent)}
+.dl-sheet{position:fixed;left:0;right:0;bottom:0;z-index:45;margin:0 auto;max-width:560px;max-height:88%;overflow-y:auto;background:var(--bar);border:1px solid var(--line);border-bottom:0;border-radius:22px 22px 0 0;padding:0 16px calc(16px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:12px}
+/* keyboard up (dlFit pins the sheet to the part of the screen the keyboard leaves, as sheetFit does for the event sheet) */
+.dl-sheet.kb{border-radius:0;max-width:none;padding-top:env(safe-area-inset-top,0px)}
+html.hs .dl-sheet.kb{padding-top:calc(env(safe-area-inset-top,0px) + var(--hstop))}
+.dl-grab{position:relative;width:120px;height:44px;margin:0 auto -12px;padding:0;border:0;background:none;flex:none}
+.dl-grab::before{content:"";position:absolute;left:40px;top:12px;width:40px;height:4px;border-radius:2px;background:var(--raise2)}
+.dl-sh{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;flex:none}
+.dl-sh b{font-size:16px}
+.dl-save{min-height:44px;min-width:76px;border:0;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:700;padding:0 18px}
+.dl-sheet input[type=text],.dl-sheet textarea,.dl-sheet select{width:100%;min-height:44px;flex:none;font:inherit;font-size:16px;color:var(--ink);background:var(--raise);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.dl-sheet textarea{resize:none;line-height:1.35;min-height:calc(2.7em + 22px)}
+.dl-sheet input.dl-title{font-family:var(--display);font-size:19px;font-weight:700}
+.dl-f{display:flex;flex-direction:column;gap:6px;flex:none}.dl-f .lbl{margin:0 2px}
+.dl-days{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.dl-days>*{position:relative;min-height:44px;border:1px solid var(--line);background:none;border-radius:12px;color:var(--soft);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 8px;display:flex;align-items:center;justify-content:center}
+.dl-days>[data-on=true]{background:color-mix(in srgb,var(--c) 26%,var(--bar));border-color:var(--c);color:var(--ink)}
+.dl-days input{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;border:0;margin:0;padding:0;-webkit-appearance:none;appearance:none}
+.dl-acts{display:flex;gap:18px;flex-wrap:wrap;flex:none}
+.dl-acts button{min-height:44px;border:0;background:none;padding:0 2px;font-weight:600;color:var(--soft)}.dl-acts .dl-del{color:var(--red)}
+html.hsfill .dl-fab{bottom:calc(22px + env(safe-area-inset-bottom,0px) - var(--hsshift,0px))}
+html.hsfill .dl-toast{bottom:calc(26px + env(safe-area-inset-bottom,0px) - var(--hsshift,0px))}
+html.hsfill .dl-sheet,html.hsfill .dl-scrim{bottom:calc(-1 * var(--hsshift,0px))}
 </style></head>
 <body>
 <div class="app">
@@ -1002,6 +1079,7 @@ html.hsfill .x-toast{bottom:calc(22px + env(safe-area-inset-bottom,0px) - var(--
     <div class="mm"><div class="mhead"><span id="mmTitle"></span><span><button class="icon" id="mmPrev" aria-label="Previous month">&#8249;</button><button class="icon" id="mmNext" aria-label="Next month">&#8250;</button></span></div><div class="mini" id="mini"></div></div>
     <div><p class="lbl">Calendars</p><div class="cals" id="cals"></div></div>
     <button class="btn x-phone" data-page="cards">💳 Cards</button>
+    <button class="btn x-phone" data-page="deep">🎯 Deep Work</button>
   </aside>
   <div class="main">
     <div class="bar">
@@ -1032,6 +1110,7 @@ html.hsfill .x-toast{bottom:calc(22px + env(safe-area-inset-bottom,0px) - var(--
 </div>
 <div class="drop"><div class="dropbox"><input id="newTask" placeholder="+ New task, press Enter" aria-label="New task" autocomplete="off"><kbd>N</kbd></div></div>
 <div class="toast" id="toast"></div>
+<div id="dlLayer" class="k-deep" hidden><button class="dl-fab" id="dlFab" data-dl="add" aria-label="Add a task" hidden>+</button><div id="dlToast"></div><div id="dlSheet"></div></div>
 <script>
 "use strict";
 const C = window.CalCore, qs = new URLSearchParams(location.search);
@@ -2049,10 +2128,276 @@ function renderPage() {
   const on = (d) => all.some((e) => (e.allDay ? C.coversDay(e, d) : C.wall(e.s, S.tz).day === d));
   const up = all.filter((e) => (e.allDay ? e.end > t : e.e > now)).sort((a, b) => (a.allDay ? Date.parse(a.start) : a.s) - (b.allDay ? Date.parse(b.start) : b.s)).slice(0, 6);
   let dots = ""; for (let i = 0; i < 7; i++) { const d = C.addDays(ws, i); dots += `<i class="${on(d) ? (d < t ? "did" : d === t ? "tod" : "plan") : ""}" title="${DOW[C.dowOf(d)]}">${"MTWTFSS"[i]}</i>`; }
+  if (k === "deep" && window.DeepList) return dlPaint(up, dots);   // Deep Work's page is the list; another type still shows the placeholder below
   const pg = $("#page"); pg.className = "page k-" + k;
   pg.innerHTML = `<div class="phead"><button class="btn" data-page="cal">&#8249; Calendar</button><span class="pi">${KICON[k]}</span><div style="min-width:0"><h2>${esc(KNAME[k])}</h2><div class="meta">Will be filled from ${esc(KFROM[k])}</div></div><span class="spacer"></span><div class="wkd" aria-label="This week">${dots}</div></div>
     <div class="pgrid"><div class="card"><p class="lbl">Next ${esc(KNAME[k])} blocks</p>${up.map((e) => rowHTML(e, true)).join("") || '<span class="meta">None planned. Add one on the calendar.</span>'}</div>
     <div class="card"><p class="lbl">This page</p><div style="color:var(--soft);line-height:1.5">The ${esc(KNAME[k])} page is being built as its own step. For now it shows your next blocks of this type; tap one to see it on the calendar.</div></div></div>`;
+}
+/* ---------- the list on the Deep Work page (slice 02, 2026-11-28) ----------
+   Junyan: "Let's try by starting to reverse engineer an app like Todoist ... and combine it directly into my app
+   calendar app". The rules are window.DeepList (deep-list.js, tests: still/test/deep-list.test.mjs); this draws them.
+   The list lives on the server (GET and POST /planner/list) with a copy in this browser, shown at once while the read
+   is on its way and when the server cannot be reached.
+   A change shows at once and is sent in the background, one at a time and in order (DL.queue); the server's reply is
+   then the truth (DL.base). A row he just added has a stand-in id until its reply comes; a later change to that row
+   waits in the queue behind the add and is sent with the real id, never the stand-in (DL.ids). A change the server
+   refuses is dropped with "Not saved". A read that started before a change finished is thrown away. */
+const DLK = "deep-list-v1";
+const DL = { base: null, queue: [], ids: {}, n: 0, writes: 0, pumping: false, view: "today", pid: "", showDone: false, showClosed: false, sheet: null, undo: null, loading: false, stale: false, error: false, html: "" };
+const dlId = (id) => DL.ids[id] || id;
+/** The list as he sees it: the server's, with the changes still on their way laid over it. */
+function dlList() { const L = window.DeepList; let l = L.normalize(DL.base); for (const q of DL.queue) l = L.apply(l, q.op, { tmp: q.tmp, now: q.now }); return l; }
+const dlDraw = () => { if (S.page === "deep") render(); };
+function dlOpen() { if (!window.DeepList) return; $("#dlLayer").hidden = false; DL.view = "today"; DL.pid = ""; DL.showDone = DL.showClosed = false; DL.html = ""; dlLoad(); }
+function dlLeave() { if (DL.sheet) dlCloseSheet(); dlToast(null); $("#dlLayer").hidden = true; DL.html = ""; }
+async function dlLoad() {
+  if (!window.DeepList || DL.loading || !authed()) return;
+  if (!DL.base) { try { const c = JSON.parse(store.get(DLK) || "null"); if (c) DL.base = window.DeepList.normalize(c); } catch {} }
+  DL.loading = true;
+  const w = DL.writes, stop = new AbortController(), timer = setTimeout(() => stop.abort(), 12000);
+  try {
+    const d = await api("/planner/list", { signal: stop.signal });
+    /* a 200 that is not the list (a sign-in page, a proxy's page) must never replace what he has */
+    if (!window.DeepList.isList(d)) throw new Error("the reply was not the list");
+    if (w === DL.writes && !DL.queue.length) { DL.base = window.DeepList.normalize(d); store.set(DLK, JSON.stringify(DL.base)); }
+    DL.error = false;
+  } catch (e) { DL.error = true; diag("list", e.message); }
+  clearTimeout(timer); DL.loading = false; dlDraw();
+  if (DL.stale && !DL.queue.length) { DL.stale = false; dlLoad(); }
+}
+/** Make a change: show it now, send it in turn. Returns the stand-in id of a row it adds. */
+function dlDo(op) {
+  const L = window.DeepList;
+  for (const [tmp, real] of Object.entries(DL.ids)) if (L.uses(op, tmp)) { if (!real) return ""; op = L.remap(op, tmp, real); }
+  const tmp = /\.add$/.test(op.op) ? "new" + (++DL.n) : "";
+  DL.queue.push({ op, tmp, now: new Date().toISOString() });
+  dlDraw(); dlPump(); return tmp;
+}
+async function dlPump() {
+  if (DL.pumping) return;
+  DL.pumping = true;
+  const L = window.DeepList; let failed = false;
+  while (DL.queue.length) {
+    const q = DL.queue[0];
+    let r = null, bad = "";
+    /* 15 seconds, then stop waiting: one save that never answers must not hold every later one */
+    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 15000);
+    try { r = await api("/planner/list", { method: "POST", body: JSON.stringify(q.op), signal: stop.signal }); } catch (e) { bad = e.message || "no answer"; }
+    clearTimeout(timer);
+    DL.queue.shift(); DL.writes++;
+    if (r && L.isList(r.list)) {
+      const before = DL.base; DL.base = L.normalize(r.list); store.set(DLK, JSON.stringify(DL.base));
+      failed = false; DL.stale = false;   // this reply is the whole list as the server holds it now
+      const real = q.tmp ? L.newId(before, DL.base, q.op.op, q.op) : "";
+      if (q.tmp) { dlRename(q.tmp, real); if (!real) diag("list", "the reply named no new row"); }
+    } else {
+      /* dropped, in plain words; the list is read again after, since the server may have taken it without answering */
+      if (q.tmp) dlRename(q.tmp, "");
+      failed = true; diag("list", bad || "the reply was not the list");
+      toast(L.WORDS.notSaved, { bad: true });
+    }
+    dlDraw();
+  }
+  DL.pumping = false;
+  if (failed) { if (DL.loading) DL.stale = true; else dlLoad(); }
+}
+/** A stand-in id got its real one ("" when its add failed): every change waiting that names it follows, or is dropped. */
+function dlRename(tmp, real) {
+  const L = window.DeepList, s = DL.sheet;
+  DL.ids[tmp] = real;
+  DL.queue = real ? DL.queue.map((q) => ({ ...q, op: L.remap(q.op, tmp, real) })) : DL.queue.filter((q) => !L.uses(q.op, tmp));
+  if (DL.pid === tmp) { DL.pid = real; if (!real) DL.view = "projects"; }
+  if (DL.undo && L.uses(DL.undo.op, tmp)) { if (real) DL.undo.op = L.remap(DL.undo.op, tmp, real); else dlToast(null); }
+  if (s) {
+    dlRead();   // what he has picked and typed so far, before the pick boxes are filled again
+    if (s.id === tmp) { if (real) s.id = real; else { dlCloseSheet(); return; } }
+    for (const f of [s.form, s.was]) if (f && f.project === tmp) f.project = real;
+    dlSheetBoxes();
+  }
+}
+
+function dlPaint(up, dots) {
+  const L = window.DeepList, W = L.WORDS, t = today(), l = dlList(), pg = $("#page"), have = !!DL.base || DL.queue.length > 0;
+  let pv = DL.view === "project" ? L.projectView(l, DL.pid, t) : null;
+  if (DL.view === "project" && !pv) { DL.view = "projects"; DL.pid = ""; }
+  /* a task row: the circle, then one tap target with the title, one grey note line and one small line (o.day: its day;
+     o.where: its project's name), and for an overdue row the day in red on the right (o.right) */
+  const taskRow = (r, o = {}) => {
+    const day = o.day && r.day ? `<span${r.late ? ' class="dl-late"' : ""}>${esc(r.day)}</span>` : "", where = o.where && r.where ? esc(r.where) : "";
+    return `<div class="dl-row${r.done ? " done" : ""}${r.wait ? " wait" : ""}"><button class="dl-ck" data-dl="tick" data-id="${esc(r.id)}" aria-pressed="${r.done}" aria-label="${r.done ? W.notDone : W.done}: ${esc(r.title)}"><i>&#10003;</i></button>` +
+      `<button class="dl-main" data-dl="task" data-id="${esc(r.id)}"><span class="dl-tx"><span class="dl-t">${esc(r.title)}</span>${r.note ? `<span class="dl-n">${esc(r.note)}</span>` : ""}${day || where ? `<span class="dl-s">${day}${day && where ? " · " : ""}${where}</span>` : ""}</span>${o.right && r.day ? `<span class="dl-day dl-late">${esc(r.day)}</span>` : ""}</button></div>`;
+  };
+  const rows = (list, o) => `<div class="dl-list">${list.map((r) => taskRow(r, o)).join("")}</div>`;
+  const projRow = (p) => `<button class="dl-row dl-prow" data-dl="open" data-id="${esc(p.id)}"><span class="dl-tx"><span class="dl-t">${esc(p.name)}</span>${p.what ? `<span class="dl-n">${esc(p.what)}</span>` : ""}</span>${p.open ? `<span class="dl-c">${p.open}</span>` : ""}<span class="dl-chev">&#8250;</span></button>`;
+  const addRow = (act, text) => `<div class="dl-list"><button class="dl-row dl-addrow" data-dl="${act}">${esc(text)}</button></div>`;
+  const empty = (text) => `<p class="dl-empty">${esc(text)}</p>`;
+  let body = "", head = "";
+  if (DL.view === "project") {
+    head = `<div class="dl-top"><button class="dl-btn" data-dl="view" data-v="projects">&#8249; ${W.backProjects}</button><button class="dl-btn" data-dl="editproject">${W.edit}</button></div>`;
+    body = `<h2 class="dl-pname">${esc(pv.name)}${pv.closed ? `<small>${W.closedTag}</small>` : ""}</h2>
+      <div class="card dl-ctx"><p${pv.has.what ? "" : ' class="no"'}>${esc(pv.what)}</p><p${pv.has.why ? "" : ' class="no"'}>${esc(pv.why)}</p><p${pv.has.goal ? "" : ' class="no"'}>${esc(pv.partOf)}</p></div>
+      ${pv.open.length ? rows(pv.open, { day: true }) : empty(W.noTasks)}${addRow("newtask", W.addTask)}
+      ${pv.done.length ? `<button class="dl-more" data-dl="done" aria-expanded="${DL.showDone}">${esc(pv.doneLabel)}</button>${DL.showDone ? rows(pv.done, {}) : ""}` : ""}`;
+  } else {
+    const n = L.counts(l, t), tab = (v) => `<button data-dl="view" data-v="${v}" aria-pressed="${DL.view === v}">${W.tabs[v]}${have && n[v] ? `<small>${n[v]}</small>` : ""}</button>`;
+    head = `<div class="dl-head"><button class="dl-btn" data-page="cal">&#8249; ${W.back}</button><span class="pi">${KICON.deep}</span><h2>${esc(KNAME.deep)}</h2></div>
+      <div class="dl-tabs" role="group" aria-label="List">${tab("today")}${tab("inbox")}${tab("projects")}</div>`;
+    if (!have) body = DL.loading ? empty(W.loading) : "";
+    else if (DL.view === "today") {
+      const v = L.todayView(l, t);
+      body = (v.overdue.length ? `<p class="lbl dl-g">${W.overdue}</p>${rows(v.overdue, { where: true, right: true })}<p class="lbl dl-g">${W.today}</p>` : "") + (v.today.length ? rows(v.today, { where: true }) : empty(W.noToday));
+    } else if (DL.view === "inbox") {
+      const v = L.inboxView(l, t);
+      body = `<p class="dl-sub">${W.inboxSub}</p>${v.length ? rows(v, { day: true }) : empty(W.noInbox)}`;
+    } else {
+      const v = L.projectsView(l);
+      body = (v.empty ? empty(W.noProjects) : v.groups.map((g) => `<p class="lbl dl-g">${esc(g.name)}</p><div class="dl-list">${g.projects.map(projRow).join("")}</div>`).join("")) + addRow("newproject", W.addProject) +
+        (v.closed.length ? `<button class="dl-more" data-dl="closed" aria-expanded="${DL.showClosed}">${esc(v.closedLabel)}</button>${DL.showClosed ? `<div class="dl-list">${v.closed.map(projRow).join("")}</div>` : ""}` : "");
+    }
+    if (DL.view === "today") body += `<div class="card dl-blocks"><p class="lbl">${W.blocks}</p><div class="wkd" aria-label="This week">${dots}</div>${up.map((e) => rowHTML(e, true)).join("") || `<span class="meta">${W.noBlocks}</span>`}</div>`;
+  }
+  const warn = DL.error && !DL.loading ? `<div class="dl-warn" role="status"><span>${W.loadFail}${have ? ". " + W.savedCopy : ""}</span><button class="dl-btn" data-dl="retry">${W.retry}</button></div>` : "";
+  const html = `<div class="dl-in">${head}${warn}${body}</div>`;
+  pg.className = "page k-deep dl";
+  if (html !== DL.html) { pg.innerHTML = html; DL.html = html; }   // an unchanged list is left as it is, so a passive redraw never swallows a tap
+  $("#dlFab").hidden = !have || DL.view === "project" && pv.closed;
+}
+
+/** The Undo bar: what just happened and one button that takes it back. Null clears it. */
+function dlToast(u) {
+  clearTimeout(dlToast.t); DL.undo = u;
+  $("#dlToast").innerHTML = u ? `<div class="dl-toast" role="status"><span>${esc(u.text)}</span><button data-dl="undo">${window.DeepList.WORDS.undo}</button></div>` : "";
+  if (u) dlToast.t = setTimeout(() => dlToast(null), 6000);
+}
+/** Tap the circle: it fills, the row leaves, and "Done" offers Undo. On a finished row it puts the task back. */
+function dlTick(id, btn) {
+  const W = window.DeepList.WORDS, row = btn.closest(".dl-row"), t = dlList().tasks.find((x) => x.id === dlId(id));
+  if (!t || row.classList.contains("going")) return;
+  if (t.done) { dlDo({ op: "task.set", id, done: false }); return; }
+  row.classList.add("going");
+  setTimeout(() => { dlDo({ op: "task.set", id, done: true }); dlToast({ text: W.done, op: { op: "task.set", id, done: false } }); }, 180);
+}
+
+/* The sheets: a task (title, note, project, day; Delete on an old one) and a project (name, what it is, why, the goal
+   it is part of; Close project on an old one). Nothing is sent until Save or Add. The dash at the top or a tap outside
+   closes it, as on the event sheet, and unsaved typing is dropped. */
+function dlSheet(s) {
+  if (!s.form) return;
+  const W = window.DeepList.WORDS, f = s.form, task = s.kind === "task";
+  const closed = !task && s.id && (dlList().projects.find((p) => p.id === dlId(s.id)) || {}).closed;
+  s.was = s.id ? { ...f } : null;   // an old row's boxes as they opened: Save sends only what he changed
+  DL.sheet = s; dlToast(null);
+  const box = (id, label, val, max, area) => `<label class="dl-f"><span class="lbl">${label}</span>${area ? `<textarea id="${id}" maxlength="${max}" rows="2">${esc(val)}</textarea>` : `<input id="${id}" type="text" maxlength="${max}" autocomplete="off" enterkeyhint="done" value="${esc(val)}">`}</label>`;
+  $("#dlSheet").innerHTML = `<div class="dl-scrim" data-dl="closesheet"></div><div class="dl-sheet" role="dialog" aria-label="${task ? (s.id ? W.task : W.newTask) : (s.id ? W.project : W.newProject)}">
+    <button class="dl-grab" data-dl="closesheet" aria-label="${W.closeAria}"></button>
+    <div class="dl-sh"><b id="dlShT">${task ? (s.id ? W.task : W.newTask) : (s.id ? W.project : W.newProject)}</b><button class="dl-save" data-dl="save">${s.id ? W.save : W.add}</button></div>
+    ${task ? `<input class="dl-title" id="dlTitle" type="text" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="${W.titleHint}" aria-label="${W.titleHint}" value="${esc(f.title)}">
+      <textarea id="dlNote" maxlength="600" rows="2" placeholder="${W.noteHint}" aria-label="${W.noteHint}">${esc(f.note)}</textarea>
+      <label class="dl-f"><span class="lbl">${W.project}</span><select id="dlProject"></select></label>
+      <div class="dl-f"><span class="lbl">${W.day}</span><div class="dl-days" id="dlDays" role="group" aria-label="${W.day}"></div></div>
+      ${s.id ? `<div class="dl-acts"><button class="dl-del" data-dl="deltask">${W.del}</button></div>` : ""}`
+    : `${box("dlName", W.name, f.name, 200)}${box("dlWhat", W.what, f.what, 600, true)}${box("dlWhy", W.why, f.why, 600, true)}
+      <label class="dl-f"><span class="lbl">${W.partOf}</span><select id="dlGoal"></select></label>
+      ${s.id ? `<div class="dl-acts"><button data-dl="${closed ? "reopen" : "closeproject"}">${closed ? W.reopen : W.close}</button></div>` : ""}`}</div>`;
+  dlSheetBoxes(); if (task) dlChips(); dlFit();
+  if (!s.id) $(task ? "#dlTitle" : "#dlName").focus();
+}
+/** The sheet's pick boxes (project, goal), filled from the list as it is now. */
+function dlSheetBoxes() {
+  const L = window.DeepList, s = DL.sheet, l = dlList(); if (!s) return;
+  const fill = (el, list, val) => { if (el) { el.innerHTML = list.map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join(""); el.value = list.some((x) => x.id === val) ? val : ""; } };
+  if (s.kind === "task") fill($("#dlProject"), L.projectChoices(l, s.form.project), s.form.project); else fill($("#dlGoal"), L.goalChoices(l), s.form.goal);
+}
+/** The day chips. Built once, then only their pressed state and the picked day's words change, so the phone's own
+    day wheel (open over the third chip) is never pulled out from under his finger. */
+function dlChips() {
+  const L = window.DeepList, W = L.WORDS, s = DL.sheet, box = $("#dlDays"); if (!s || !box) return;
+  const chips = L.dayChips(s.form.due, today());
+  if (!box.children.length) box.innerHTML = chips.map((c) => (c.v === "pick"
+    ? `<label data-on="${c.on}"><span>${esc(c.label)}</span><input type="date" id="dlPick" aria-label="${W.pick}" value="${c.on ? esc(s.form.due) : ""}"></label>`
+    : `<button data-dl="day" data-v="${esc(c.v)}" data-on="${c.on}" aria-pressed="${c.on}">${esc(c.label)}</button>`)).join("");
+  else chips.forEach((c, i) => { const el = box.children[i]; el.dataset.on = c.on; if (c.v === "pick") { el.firstElementChild.textContent = c.label; if (!c.on) el.lastElementChild.value = ""; } else el.setAttribute("aria-pressed", c.on); });
+}
+function dlRead() {
+  const s = DL.sheet, v = (id) => ($(id) ? $(id).value : "");
+  if (s.kind === "task") Object.assign(s.form, { title: v("#dlTitle"), note: v("#dlNote"), project: v("#dlProject") });
+  else Object.assign(s.form, { name: v("#dlName"), what: v("#dlWhat"), why: v("#dlWhy"), goal: v("#dlGoal") });
+}
+function dlCloseSheet() { DL.sheet = null; $("#dlSheet").innerHTML = ""; }
+/** Add or Save. A new task keeps the sheet open for the next one (the header says "Added" for a moment); a new
+    project opens its own screen; an old task or project closes the sheet. An empty title or name saves nothing. */
+function dlSave() {
+  const L = window.DeepList, W = L.WORDS, s = DL.sheet; if (!s) return;
+  dlRead();
+  const task = s.kind === "task", op = task ? L.taskOp(s.id || null, s.form, s.was) : L.projectOp(s.id || null, s.form, s.was);
+  if (!op) { $(task ? "#dlTitle" : "#dlName").focus(); return; }
+  if (L.idle(op)) { dlCloseSheet(); return; }
+  const tmp = dlDo(op);
+  if (s.id) { dlCloseSheet(); return; }
+  if (!task) { dlCloseSheet(); DL.view = "project"; DL.pid = tmp; DL.showDone = false; dlDraw(); $("#page").scrollTop = 0; return; }
+  s.form.title = s.form.note = ""; $("#dlTitle").value = $("#dlNote").value = "";
+  const h = $("#dlShT"); h.textContent = W.added; clearTimeout(dlSave.t); dlSave.t = setTimeout(() => { if ($("#dlShT")) $("#dlShT").textContent = W.newTask; }, 1400);
+  $("#dlTitle").focus();
+}
+/* The keyboard covers the bottom of a phone's screen without shrinking the page, so while it is up the sheet is pinned
+   to the part of the screen it leaves (the same way sheetFit pins the event sheet). */
+function dlFit() {
+  const p = $(".dl-sheet"), vv = window.visualViewport; if (!p) return;
+  const up = !!(vv && innerHeight - vv.height > 60);
+  p.classList.toggle("kb", up);
+  p.style.top = up ? Math.round(vv.offsetTop) + "px" : ""; p.style.bottom = up ? "auto" : "";
+  p.style.height = p.style.maxHeight = up ? Math.round(vv.height) + "px" : "";
+  const a = document.activeElement;
+  if (up && a && p.contains(a) && a.matches("input,textarea")) a.scrollIntoView({ block: "nearest" });
+}
+/** Escape on this page: close the open sheet, else step back from a project's screen. False lets the calendar handle it. */
+function dlEsc() {
+  if (S.page !== "deep" || !window.DeepList) return false;
+  if (DL.sheet) { dlCloseSheet(); return true; }
+  if (DL.view === "project") { DL.view = "projects"; DL.pid = ""; dlDraw(); return true; }
+  return false;
+}
+function dlWire() {
+  if (!window.DeepList) return;
+  document.addEventListener("click", function dlClick(e) {
+    const b = S.page === "deep" && e.target.closest("[data-dl]"); if (!b) return;
+    const L = window.DeepList, W = L.WORDS, a = b.dataset.dl, id = dlId(b.dataset.id || ""), l = dlList(), s = DL.sheet;
+    const go = (view, pid = "") => { DL.view = view; DL.pid = pid; DL.showDone = false; dlDraw(); $("#page").scrollTop = 0; };
+    if (a === "view") go(b.dataset.v);
+    else if (a === "open") go("project", id);
+    else if (a === "tick") dlTick(id, b);
+    else if (a === "task") dlSheet({ kind: "task", id, form: L.taskForm(l, id) });
+    else if (a === "add" || a === "newtask") dlSheet({ kind: "task", id: "", form: L.draft(DL.view, DL.pid, today()) });
+    else if (a === "newproject") dlSheet({ kind: "project", id: "", form: L.projectForm(l, "") });
+    else if (a === "editproject") dlSheet({ kind: "project", id: DL.pid, form: L.projectForm(l, DL.pid) });
+    else if (a === "done") { DL.showDone = !DL.showDone; dlDraw(); }
+    else if (a === "closed") { DL.showClosed = !DL.showClosed; dlDraw(); }
+    else if (a === "retry") { dlLoad(); dlDraw(); }
+    else if (a === "undo") { const u = DL.undo; dlToast(null); if (u) dlDo(u.op); }
+    else if (a === "closesheet") dlCloseSheet();
+    else if (!s) return;
+    else if (a === "save") dlSave();
+    else if (a === "day") { s.form.due = b.dataset.v; dlChips(); }
+    else if (a === "deltask") {
+      const t = l.tasks.find((x) => x.id === dlId(s.id)); dlCloseSheet(); if (!t) return;
+      dlDo({ op: "task.del", id: t.id });
+      dlToast({ text: W.deleted, op: { op: "task.add", title: t.title, note: t.note || "", project: t.project || "", due: t.due || "", link: t.link || "", by: t.by || "junyan" } });
+    }
+    else if (a === "closeproject") { const pid = dlId(s.id); dlCloseSheet(); dlDo({ op: "project.set", id: pid, closed: true }); go("projects"); dlToast({ text: W.closed, op: { op: "project.set", id: pid, closed: false } }); }
+    else if (a === "reopen") { const pid = dlId(s.id); dlCloseSheet(); dlDo({ op: "project.set", id: pid, closed: false }); }
+  });
+  const layer = $("#dlLayer");
+  /* a tap on a day chip or on Add leaves the cursor where it was, so the phone's keyboard stays up between tasks */
+  layer.addEventListener("mousedown", (e) => { if (e.target.closest('[data-dl="day"],[data-dl="save"]')) e.preventDefault(); });
+  layer.addEventListener("change", (e) => { if (e.target.id === "dlPick" && DL.sheet) { DL.sheet.form.due = e.target.value || ""; dlChips(); } });
+  layer.addEventListener("keydown", (e) => {
+    if (!DL.sheet) return;
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); dlCloseSheet(); }
+    else if (e.key === "Enter" && !e.isComposing && e.target.matches("#dlTitle,#dlName")) { e.preventDefault(); dlSave(); }
+  });
+  if (window.visualViewport) for (const n of ["resize", "scroll"]) visualViewport.addEventListener(n, dlFit);
+  addEventListener("focus", () => { if (S.page === "deep") dlLoad(); });
 }
 /* The Trips page (Junyan, 2026-11-13), look A (d3: "3A"): the plane's own page in the calendar. Its trips are the ones
    Day Quest's Trips view shows: still-api /quest/trips merged with Day Quest's saved Montreal copy, split by Day
@@ -2378,6 +2723,7 @@ function showPage(k) {
   if (S.page === "cal" && $("#strip")) S.top = $("#view").scrollTop;
   if (k === "cards" && window.Cards) window.Cards.refresh(cardsCtx);
   S.page = k; document.body.classList.toggle("onpage", k !== "cal"); document.body.classList.toggle("onpk", k === "packing"); document.body.classList.toggle("oncards", k === "cards"); document.body.classList.remove("popen", "month");
+  if (k === "deep") dlOpen(); else dlLeave();
   $("#page").hidden = k === "cal"; render();
   if (k !== "cal") $("#page").scrollTop = 0;
 }
@@ -3633,7 +3979,7 @@ function setup() {
   document.addEventListener("keydown", function keyRouter(e) {
     if (e.target.matches?.("input,select,textarea") || e.metaKey || e.ctrlKey || e.altKey || $(".modal")) return;
     const k = e.key.toLowerCase();
-    if (k === "escape") { if (S.page === "cards" && window.Cards && window.Cards.onKey(e, cardsCtx)) return; if (S.page !== "cal") showPage("cal"); else { panel("now"); document.body.classList.remove("popen", "month"); } }
+    if (k === "escape") { if (S.page === "cards" && window.Cards && window.Cards.onKey(e, cardsCtx)) return; if (dlEsc()) return; if (S.page !== "cal") showPage("cal"); else { panel("now"); document.body.classList.remove("popen", "month"); } }
     else if (S.page !== "cal") return;
     else if (k === "arrowleft") step(-1, false); else if (k === "arrowright") step(1, false);   // a key jumps at once; the slide made it feel slow (2026-11-21)
     else if (k === "t") goToday(false); else if (k === "1" || k === "d") setN(1); else if (k === "3") setN(3); else if (k === "7" || k === "w") setN(7); else if (k === "m") setN("m");
@@ -3641,7 +3987,7 @@ function setup() {
     else return;
     e.preventDefault();
   });
-  wireSwipe($("#view")); wirePinch($("#view")); wirePacking(); tripWire();
+  wireSwipe($("#view")); wirePinch($("#view")); wirePacking(); tripWire(); dlWire();
   addEventListener("resize", function onResize() { size(); });
   addEventListener("focus", () => { if (S.tab !== "event" && authed()) { refresh(); loadSide(); } });
   setInterval(() => { showLook(); tickNow(); if (S.tab === "now" && S.page === "cal" && !dragging) paintPanel(); renderRail(); }, 30000);
