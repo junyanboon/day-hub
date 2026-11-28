@@ -59,13 +59,13 @@ try {
     const { ctx, page, errors } = await open(desktop, "7", look === "studio-day" ? "studio" : "ink");
     /* the look: "studio" follows the sun, so force the face by hand for the picture */
     await page.evaluate((look) => { document.documentElement.dataset.look = look === "studio-day" ? "studio-day" : "ink"; }, look); await sleep(400);
-    const her = await probe(page, "Prep focaccia"), mine = await probe(page, "Close Scotia account"), past = await probe(page, "Caney past plan", "2026-11-25");
+    const her = await probe(page, "Prep focaccia"), mine = await probe(page, "Close Scotia account"), past = await probe(page, "Caney past plan", "2026-11-25"), done = await probe(page, "Zouk Training", "2026-11-25");
     check(`${L}: Prep focaccia on Sat Nov 28 draws with the her class`, !!her && /\bher\b/.test(her.cls), her && her.cls);
     check(`${L}: Junyan's own card beside it has no her class`, !!mine && !/\bher\b/.test(mine.cls), mine && mine.cls);
     check(`${L}: hers is hollow: its fill is far nearer the page than his`, her.fillDist < mine.fillDist / 2, `${her.fillDist} vs ${mine.fillDist}`);
     check(`${L}: not see-through, not dashed, not striped`, her.opacity === "1" && her.bgImage === "none" && !/dashed/.test(her.shadow));
     check(`${L}: her title reads at 4.5:1 or better (${her.title}:1) and so does her time (${her.time}:1)`, her.title >= 4.5 && her.time >= 4.5);
-    check(`${L}: her card differs from one that is over (a done card has no outline, hers does)`, !!past && /\bher\b/.test(past.cls) && past.shadow.split("inset").length - 1 >= 2 && her.shadow.split("inset").length - 1 >= 2, past && past.shadow);
+    check(`${L}: her card differs from one that is over (a done card has no outline, hers does)`, !!past && /\bher\b/.test(past.cls) && !!done && !/\bher\b/.test(done.cls) && done.shadow.split("inset").length - 1 === 1 && her.shadow.split("inset").length - 1 === 2, past && past.shadow);
     if (SHOTS) { await page.screenshot({ path: path.join(SHOTS, `caney-${L}-after.png`), clip: { x: 56 + 236, y: 0, width: 1280 - 56 - 236 - 324, height: 900 } }); }
 
     /* selecting hers keeps it faded */

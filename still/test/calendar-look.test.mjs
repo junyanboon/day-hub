@@ -391,6 +391,7 @@ test("Caney's card rule: hollow and solid-edged, never see-through, dashed or st
   /* it must come after the done, past and Commute rules, so it wins at equal weight */
   const at_ = (s) => rules.indexOf(s);
   for (const earlier of [".ev.done:not(.ghost),.day.past .ev:not(.ghost){", ".ev.done.k-commute:not(.ghost),.day.past .ev.k-commute:not(.ghost){"]) assert.ok(at_(earlier) >= 0 && at_(earlier) < at_(".ev.her:not(.ghost),"), earlier);
+  assert.ok(rules.includes(".ev.her.dragging:not(.ghost){"), "a dragged card of hers keeps its lift shadow");
   /* a selected card is still faded: its fill is never set to the solid colour */
   const on = rules.match(/\.ev\.her\.on:not\(\.ghost\)\{([^}]*)\}/)[1];
   assert.doesNotMatch(on, /background:/, "selecting her card leaves its fill alone");

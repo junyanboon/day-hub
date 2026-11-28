@@ -319,6 +319,7 @@ body.touch .pane{overflow-x:clip}
 .ev.her:not(.ghost),.ev.done.her:not(.ghost),.day.past .ev.her:not(.ghost),.ev.k-commute.her:not(.ghost),.ev.done.k-commute.her:not(.ghost),.day.past .ev.k-commute.her:not(.ghost){background:color-mix(in srgb,var(--c) var(--her-fill),var(--bg));color:color-mix(in srgb,var(--c) var(--her-title),var(--her-ink));box-shadow:inset 3px 0 0 color-mix(in srgb,var(--c) var(--her-bar),var(--bg)),inset 0 0 0 1px color-mix(in srgb,var(--c) var(--her-ring),transparent),0 0 0 1px var(--bg)}
 .ev.her:not(.ghost):hover,.ev.done.her:not(.ghost):hover,.day.past .ev.her:not(.ghost):hover,.ev.k-commute.her:not(.ghost):hover,.ev.done.k-commute.her:not(.ghost):hover,.day.past .ev.k-commute.her:not(.ghost):hover{background:color-mix(in srgb,var(--c) calc(var(--her-fill) + 3%),var(--bg))}
 .ev.her.on:not(.ghost){box-shadow:inset 3px 0 0 color-mix(in srgb,var(--c) var(--her-bar),var(--bg)),0 0 0 2px color-mix(in srgb,var(--c) var(--her-on),var(--bg)),0 8px 24px color-mix(in srgb,var(--lift) calc(45% * var(--lift-k)),transparent)}
+.ev.her.dragging:not(.ghost){box-shadow:inset 3px 0 0 color-mix(in srgb,var(--c) var(--her-bar),var(--bg)),0 8px 24px color-mix(in srgb,var(--lift) calc(50% * var(--lift-k)),transparent)}
 .ev.her small,.ev.her.done small,.day.past .ev.her small{color:var(--her-ink)}
 .mday .p.her{color:var(--her-ink)}.mday .p.her i{background:color-mix(in srgb,var(--c) var(--her-bar),var(--bg))}
 .row.her span{color:var(--her-ink)}.row.her i{background:color-mix(in srgb,var(--c) var(--her-bar),var(--bg))}
