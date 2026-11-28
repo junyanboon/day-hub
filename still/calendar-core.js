@@ -1240,6 +1240,12 @@
   const isCaneyCal = (cal) => !!(cal && /caney/i.test(cal.name || ""));
   /** A timed event on Caney's calendar: hers, not his to do, so the page draws it faded. A Suggested ghost and an all-day event keep their own looks. */
   const isHers = (e, cal) => !!(e && !e.ghost && !e.allDay && isCaneyCal(cal));
+  /** What he is doing now and what he does next, from a time-sorted list of his timed events (Junyan, 2026-11-28, wf2: "2 yes"): hers (isHers) are set aside, since he works while she does them. */
+  const pickNow = (events, now, calOf) => {
+    const his = events.filter((e) => !isHers(e, calOf(e.calId)));
+    return { cur: his.find((e) => e.s <= now && e.e > now), next: his.find((e) => e.s > now) };
+  };
+  root.CalCore.pickNow = pickNow;
   root.CalCore.isDisplayOnly = isDisplayOnly;
   root.CalCore.isCaneyCal = isCaneyCal;
   root.CalCore.isHers = isHers;
