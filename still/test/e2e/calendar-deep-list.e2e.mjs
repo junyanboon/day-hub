@@ -95,6 +95,11 @@ try {
     const out = { text: b.textContent, h: Math.round(r.height), inView: r.bottom <= innerHeight && r.top >= pr.top, wide: document.documentElement.scrollWidth - innerWidth, pbodyWide: document.querySelector("#pbody").scrollWidth - document.querySelector("#pbody").clientWidth };
     document.body.classList.remove("popen"); return out; });
   check("the triple bar menu has a \"🎯 Deep Work\" button, 44 high or more, in view, no sideways scroll", way.text === "🎯 Deep Work" && way.h >= 44 && way.inView && way.wide <= 0 && way.pbodyWide <= 0, JSON.stringify(way));
+  const menuH = () => page.evaluate(() => [...document.querySelectorAll('#pbody [data-page="deep"], #pbody .row, #pbody .nowcard')].map((r) => Math.round(r.getBoundingClientRect().height * 10) / 10));
+  await page.evaluate(() => document.querySelector("#panelBtn").click()); await sleep(400);
+  const mh0 = await menuH(); await page.locator('#pbody [data-page="deep"]').hover(); await sleep(150); const mh1 = await menuH();
+  check("pressing the menu's Deep Work button changes no row's height", mh0.length > 1 && JSON.stringify(mh0) === JSON.stringify(mh1), `before ${mh0} after ${mh1}`);
+  await page.evaluate(() => document.body.classList.remove("popen"));
   const drop = await page.evaluate(() => { document.body.classList.add("month"); const o = { deep: document.querySelectorAll('.left [data-page="deep"]').length, cards: document.querySelectorAll('.left [data-page="cards"]').length }; document.body.classList.remove("month"); return o; });
   check("the month drop-down no longer has \"Deep Work\" and still has Cards", drop.deep === 0 && drop.cards === 1, JSON.stringify(drop));
   await enter(page);
