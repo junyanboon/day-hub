@@ -320,7 +320,7 @@ test("the page flips Studio by itself: on its 30 s timer, when it comes back int
 });
 
 test("the Look row: Studio first with a split cream and charcoal swatch, one swatch per look, and a tap saves it", () => {
-  assert.match(html, /<p class="lbl"[^>]*>Look<\/p>/);
+  assert.match(html, /stGroup\("Look", `<div class="st-card looks" role="group" aria-label="Look">/);   // a card of its own since the Settings cards (li7)
   assert.match(html, /button\[data-look\]/, "the click handler picks up a swatch tap");
   assert.match(html, /lk-chip \$\{l\.day \? "split" : ""\}/);
   assert.match(css, /\.lk-chip\.split\{[^}]*var\(--lk-bg2\)/);

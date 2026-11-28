@@ -235,11 +235,11 @@ test("the To line shows the place's name over its address when one was picked, f
 
 test("page: the second switch, the load of places, the suggestion draw, the gym wording and the stamps", () => {
   const html = fs.readFileSync(fileURLToPath(new URL("../calendar.html", import.meta.url)), "utf8");
-  assert.match(html, /const BUILD = "2026-11-27a night float";/);
+  assert.match(html, /const BUILD = "2026-11-28a settings cards";/);
   assert.match(html, /calendar-commute\.js\?v=12/);
   assert.match(html, /calendar-core\.js\?v=\d+"/, "the core moved on (d70 Domestic)");
   assert.match(html, /id="cmSuggSw"/);
-  assert.match(html, /Suggest a Commute block before plans away from home/);
+  assert.match(html, /stSwitch\("Commute blocks", `<input type="checkbox" role="switch" id="cmSuggSw"/, "the switch reads Commute blocks since the Settings cards (Junyan, 2026-11-28, li7)");
   assert.match(html, /store\.get\("cal-commute-suggest"\) !== "0"/, "on by default, its own store key");
   assert.match(html, /store\.set\("cal-commute-suggest"/);
   assert.match(html, /CalCommute\.commuteSuggestions\(/);

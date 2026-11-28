@@ -49,31 +49,25 @@ try {
     await page.evaluate(() => document.querySelector('[data-p="set"]').click()); await page.waitForSelector("#lkBtn", { state: "attached" }); await sleep(500);
     await page.locator("#lkBtn").scrollIntoViewIfNeeded();
 
-    const row = () => page.evaluate(() => {
-      const b = [...document.querySelectorAll("#soBtn,#soAll,#lkBtn,#pwBtn")].filter((x) => x.offsetParent);
-      const tops = [...new Set(b.map((x) => Math.round(x.getBoundingClientRect().top)))];
-      return { buttons: b.length, lines: tops.length, height: Math.round(b[0].parentElement.getBoundingClientRect().height), wide: document.documentElement.scrollWidth > innerWidth };
-    });
-    // before: the row as it is without the new button
-    await page.evaluate(() => { document.querySelector("#lkBtn").style.display = "none"; });
-    const before = await row();
-    await page.evaluate(() => { document.querySelector("#lkBtn").style.display = ""; });
-    const after = await row();
-    console.log(`${label}: row before ${JSON.stringify(before)} after ${JSON.stringify(after)}`);
-    check(`${label}: the button reads Lock everything, beside Sign out other devices`, await page.evaluate(() => document.querySelector("#soAll").nextElementSibling?.textContent === "Lock everything"));
-    check(`${label}: the row has no more lines than before`, after.lines <= before.lines && !after.wide, `lines ${before.lines} to ${after.lines}`);
+    // Since the Settings cards (li7, 2026-11-28) Lock everything is a card of its own, the last thing on the home screen,
+    // and its confirm is a card on top of the page: nothing unfolds, so no row and no page height can change.
+    const size = () => page.evaluate(() => { const p = document.querySelector("#panel").getBoundingClientRect(), b = document.querySelector("#pbody");
+      return JSON.stringify({ panel: [Math.round(p.top), Math.round(p.height)], page: b.scrollHeight, rows: [...b.querySelectorAll(".st-row")].map((r) => r.getBoundingClientRect().height), wide: document.documentElement.scrollWidth > innerWidth }); });
+    const place = await page.evaluate(() => { const lk = document.querySelector("#lkBtn"), card = lk.closest(".st-card"); return { text: lk.textContent, alone: card.querySelectorAll(".st-row").length === 1, last: document.querySelector("#pbody .st").lastElementChild === card, before: card.previousElementSibling?.textContent }; });
+    check(`${label}: the button reads Lock everything, alone in the last card, under Sign out`, place.text === "Lock everything" && place.alone && place.last && place.before === "Sign out", JSON.stringify(place));
+    const before = await size();
+    check(`${label}: nothing runs off the side`, !JSON.parse(before).wide);
 
     const shot = path.join(process.env.SHOTS || "/tmp", `lock-${label.replace(/\W+/g, "")}`);
-    check(`${label}: the confirm is hidden at first`, await page.evaluate(() => document.querySelector("#lkBox").hidden));
+    check(`${label}: no confirm at first`, await page.evaluate(() => !document.querySelector(".modal")));
     await page.click("#lkBtn"); await sleep(300);
-    const box = await page.evaluate(() => ({ shown: !document.querySelector("#lkBox").hidden, text: document.querySelector("#lkBox .meta").textContent, btns: [...document.querySelectorAll("#lkBox button")].map((b) => b.textContent) }));
+    const box = await page.evaluate(() => { const m = document.querySelector(".modal .st-dlg"); return { shown: !!m, text: m?.querySelector("p").textContent, btns: [...(m?.querySelectorAll("button") || [])].map((b) => b.textContent) }; });
     check(`${label}: the confirm text, word for word`, box.shown && box.text === CONFIRM, box.text);
     check(`${label}: confirm buttons are Lock everything and Cancel`, JSON.stringify(box.btns) === JSON.stringify(["Lock everything", "Cancel"]), box.btns.join(" | "));
-    const rowDuring = await row();
-    check(`${label}: opening the confirm does not change the button row`, rowDuring.height === after.height && rowDuring.lines === after.lines, `${after.height} to ${rowDuring.height}`);
+    check(`${label}: opening the confirm changes no row and no page height`, (await size()) === before);
     await page.screenshot({ path: shot + "-confirm.png", scale: "css" }).catch(() => {});
     await page.click("#lkNo"); await sleep(300);
-    check(`${label}: Cancel closes it and nothing was sent`, await page.evaluate(() => document.querySelector("#lkBox").hidden) && !calls.includes("/auth/lock-all"));
+    check(`${label}: Cancel closes it and nothing was sent`, await page.evaluate(() => !document.querySelector(".modal")) && !calls.includes("/auth/lock-all") && (await size()) === before);
     await page.click("#lkBtn"); await sleep(200); await page.click("#lkGo"); await sleep(800);
     check(`${label}: it called /auth/lock-all once`, calls.filter((c) => c === "/auth/lock-all").length === 1);
     const si = await page.evaluate(() => ({ form: !!document.querySelector("#siForm"), h2: document.querySelector("#siForm h2")?.textContent, p: document.querySelector("#siForm p.meta")?.textContent, face: !!document.querySelector("#siPk") }));

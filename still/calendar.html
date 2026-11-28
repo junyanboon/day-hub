@@ -411,8 +411,6 @@ button.cmr{border:1px solid var(--line);background:var(--raise);border-radius:10
 .typeline{color:var(--soft)}.typeline[hidden],#typeChips[hidden]{display:none}
 .linkbtn{border:0;background:none;padding:6px 2px;color:var(--ink);text-decoration:underline;font:inherit;cursor:pointer}.linkbtn:disabled{opacity:.5;cursor:default;text-decoration:none}
 .keys-list{display:grid;grid-template-columns:1fr auto;gap:9px 10px;align-items:center;color:var(--soft)}
-.sw{display:flex;justify-content:space-between;gap:10px;align-items:center;color:var(--soft)}
-.sw input{width:16px;height:16px;accent-color:var(--accent);flex:none}.sw select{width:150px}
 /* the Look row in Settings: a tiny picture of each look (its header, stage, now line and three block colours) */
 .looks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .look{display:flex;flex-direction:column;align-items:center;gap:6px;border:0;background:none;padding:4px 0;color:var(--soft);font-size:11.5px;line-height:1.2;text-align:center;min-width:0}
@@ -422,6 +420,53 @@ button.cmr{border:1px solid var(--line);background:var(--raise);border-radius:10
 .lk-chip::after{content:"";position:absolute;left:6px;right:6px;top:calc(30% + 6px);height:2px;border-radius:1px;background:var(--lk-acc)}
 .lk-nm{display:block;min-height:2.4em}
 .look[aria-pressed=true]{color:var(--ink);font-weight:600}.look[aria-pressed=true] .lk-chip{box-shadow:0 0 0 2px var(--bar),0 0 0 4px var(--accent)}
+/* Settings as grouped cards (Junyan, 2026-11-28, li7: layout A of the mock-up he picked, after "the design is really
+   all ove rthe place"). Every row is one line and 48px high: label left, value right. A row with a chevron opens its
+   own screen in the panel ("‹ Settings" comes back), and a confirm is a card on top (.modal), so no tap changes a row's
+   height or the page's. Names start st- because .card, .row and .big already mean other things on this page.
+   Colours come from the look's variables only, so all four looks draw the same cards. */
+.st{display:flex;flex-direction:column;gap:18px;font-size:15px}.st>*{flex:none}
+/* the computer's side panel is narrower than the phone's sheet: the cards sit 4px closer to its edges, in line with the tabs */
+@media (min-width:761px){.pbody:has(.st){padding-left:12px;padding-right:12px}}
+.st-grp{display:flex;flex-direction:column;gap:7px}
+.st-h{margin:0;font-size:13px;font-weight:600;color:var(--soft);padding:0 4px}
+.st-note{margin:0;font-size:12px;line-height:1.35;color:var(--faint);padding:0 4px}
+.st-card{background:var(--raise);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.st-card>*+*{border-top:1px solid var(--line)}
+.st-row{height:48px;flex:none;display:flex;align-items:center;gap:8px;padding:0 14px;width:100%;min-width:0;margin:0;border:0;border-radius:0;box-sizing:border-box;background:none;color:var(--ink);font:inherit;font-size:15px;line-height:20px;text-align:left;white-space:nowrap}
+button.st-row,label.st-row{cursor:pointer;-webkit-tap-highlight-color:transparent}
+button.st-row:active,label.st-row:active{background:var(--raise2)}
+.st-row.mid{font-weight:500}.st-row.mid .st-lb{text-align:center}.st-row.red{color:var(--red)}
+.st-lb{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.st-lb.quiet{color:var(--faint);font-size:13px}
+.st-val{flex:none;color:var(--faint);font-size:12px;font-variant-numeric:tabular-nums}.st-faint{color:var(--faint)}.st-used[hidden]{display:none}
+.st-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent);margin-right:8px;vertical-align:middle}
+.st-chev{flex:none;width:7px;height:7px;border-right:1.5px solid var(--faint);border-top:1.5px solid var(--faint);transform:rotate(45deg);margin-left:-2px}
+.st-chev.st-dn{transform:rotate(135deg);margin:-4px 1px 0 0}
+/* a switch: the real tick box lies unseen over its picture, so a tap, the keyboard and a screen reader all still reach it */
+.st-sw{flex:none;position:relative;width:44px;height:26px}
+.st-sw input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.st-tog{display:block;width:44px;height:26px;border-radius:13px;background:color-mix(in srgb,var(--ink) 14%,var(--raise2));position:relative;transition:background .15s;pointer-events:none}
+.st-tog::after{content:"";position:absolute;left:2px;top:2px;width:22px;height:22px;border-radius:50%;background:var(--neutral);transition:transform .15s}
+.st-sw input:checked+.st-tog{background:var(--accent)}
+.st-sw input:checked+.st-tog::after{transform:translateX(18px);box-shadow:0 0 0 1px color-mix(in srgb,var(--on-accent) 55%,transparent)}
+.st-sw input:focus-visible+.st-tog{outline:2px solid var(--accent);outline-offset:2px}
+.st-row select{flex:none;max-width:58%;height:48px;appearance:none;-webkit-appearance:none;background:none;border:0;border-radius:0;padding:0;margin:0;color:var(--faint);font:inherit;font-size:16px;text-align:right;text-align-last:right;cursor:pointer}
+.st-mini{flex:none;height:30px;padding:0 8px;border:1px solid var(--line);background:var(--raise2);color:var(--ink);border-radius:9px;font-size:12.5px}.st-row:has(.st-mini){padding-right:9px}
+.st-bars{flex:none;display:flex;align-items:center;gap:3px}.st-bars i{width:4px;height:14px;border-radius:2px;background:var(--c)}
+.st-card.looks{display:grid;gap:4px;padding:14px 8px 8px}.st-card.looks>*+*,.st-kinds>*+*{border-top:0}
+.st-card .look[aria-pressed=true] .lk-chip{box-shadow:0 0 0 2px var(--raise),0 0 0 4px var(--accent)}
+.st-kinds{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));padding:6px 14px}
+.st-kind{height:36px;display:flex;align-items:center;gap:8px;font-size:14px;color:var(--soft);white-space:nowrap;min-width:0;overflow:hidden}
+.st-kind i{flex:none;width:12px;height:12px;border-radius:4px;background:var(--c)}
+.st-back{align-self:flex-start}
+.st-big{margin:-6px 0 0;font-family:var(--display);font-size:20px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
+.st-form{display:flex;flex-direction:column;gap:10px}
+.st-form input{width:100%;height:48px;box-sizing:border-box;background:var(--raise);border:1px solid var(--line);border-radius:12px;padding:0 14px;color:var(--ink);font:inherit;font-size:16px}
+.st-form input::placeholder{color:var(--faint)}
+.st-form .btn{height:48px;font-size:15px;border-radius:12px}
+.modal .st-dlg{width:100%;max-width:320px;box-sizing:border-box;padding:18px 16px 16px;gap:16px;border-radius:18px}
+.st-dlg p{margin:0;font-size:15px;line-height:1.4}
+.st-dbtns{display:flex;gap:8px}.st-dbtns .btn{flex:1;height:44px;font-size:15px;border-radius:12px;white-space:nowrap}.st-dbtns .btn:not(.pri){background:var(--raise2)}
 .grab,.scrim{display:none}
 .modal{position:fixed;inset:0;background:color-mix(in srgb,var(--lift) calc(50% * var(--lift-k)),transparent);z-index:80;display:grid;place-items:center;padding:16px}
 .modal .card{background:var(--raise);max-width:340px;display:flex;flex-direction:column;gap:10px;box-shadow:0 16px 50px color-mix(in srgb,var(--lift) calc(55% * var(--lift-k)),transparent)}
@@ -772,6 +817,10 @@ body.oncards .drop{display:none}
   .pbody{min-width:0;padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
   /* the event sheet: one-line rows (slice 02). Every box in it is 16px or more so iOS never zooms (PR 133). The time
      and day boxes lie unseen over their row text, so a tap opens the phone's own wheels and the row reads "1:45 PM". */
+  /* no Shortcuts tab where the panel is the phone's bottom sheet (Junyan, 2026-11-28, li8: it "lists keyboard keys, which
+     do nothing on a phone"); the computer keeps it. And the Settings sheet is one size on every one of its screens. */
+  .ptabs [data-p="keys"]{display:none}
+  .panel:has(.st){height:78%}
   .panel:has(.sheet) .ptabs{display:none}
   .panel:has(.sheet) .pbody{padding-top:4px;gap:12px;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
   .sheet{display:flex;flex-direction:column;gap:12px}
@@ -1128,7 +1177,7 @@ if (TOUCH) for (const g of ["gesturestart", "gesturechange"]) document.addEventL
    which shows this build, the phone's answers and a log of every day change with its cause. Until then CalHook.on is
    null and diag() does nothing. BUILD names this copy of the page, so a screenshot proves which copy ran: change it on
    every change to this page or calendar-readout.js (the date plus a letter). */
-const BUILD = "2026-11-27a night float";
+const BUILD = "2026-11-28a settings cards";
 const CalHook = window.CalHook = { BUILD, on: null };
 const diag = (kind, msg) => { if (CalHook.on) CalHook.on(kind, msg); };
 /* The iPhone home screen app's fit (2026-11-12): html.hs in a home screen app on touch, html.hsfill and --hsgap when
@@ -1860,6 +1909,7 @@ function panel(tab, ev) {
   if (tab !== "event") clearDraft();
   LOC.close();   // a Location list never carries over to another panel
   S.tab = tab; S.ev = ev || null; S.form = null;
+  S.setScr = "home"; S.setTop = 0; stAskClose();   // Settings always opens on its home screen
   cmFoldReset(tab, ev);   // a panel opens: the folds of the Commute box start over (the same block drawn again keeps them)
   paintPanel(true);
   if (tab !== "now" || ev) document.body.classList.add("popen");
@@ -1870,7 +1920,9 @@ function paintPanel(anim) {
   $$(".ptabs [data-p]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.p === S.tab)));
   const b = $("#pbody");
   if (anim) { b.classList.remove("in"); void b.offsetWidth; b.classList.add("in"); }
+  if (S.tab === "set" && !anim && S.setScr === "password" && b.querySelector("#pwCur")) return;   // a redraw never wipes a half-typed password
   b.innerHTML = S.tab === "event" ? pEvent(S.ev) : S.tab === "list" ? pList(S.ev) : S.tab === "set" ? pSet() : S.tab === "keys" ? pKeys() : pNow();
+  if (S.tab === "set") stFit();
   if (S.tab === "event" && S.ev && b.querySelector("#cmBox")) cmAfter(S.ev);
 }
 const untilText = (min) => min < 60 ? `${Math.max(1, Math.round(min))} min` : min < 1440 ? C.dur(Math.round(min)) : `${Math.round(min / 1440)} days`;
@@ -2053,17 +2105,6 @@ function pList(x) {
     <div>${x.events.map((e) => e.displayOnly ? plainRow(e) : rowHTML(e)).join("") || '<span class="meta">Nothing here.</span>'}</div>${x.foot ? `<p class="meta">${esc(x.foot)}</p>` : ""}`;
 }
 const dayLabel = (k) => `${DOW[C.dowOf(k)]} ${MON[+k.slice(5, 7) - 1]} ${+k.slice(8)}`;
-function pSet() {
-  const opts = (sel, none) => (none ? `<option value="">None</option>` : "") + ZONES.map(([id, n]) => `<option value="${esc(id)}" ${id === sel ? "selected" : ""}>${esc(n)}</option>`).join("");
-  const swatch = (l) => { const a = l.day || l, b = l.night || l;
-    return `--lk-bg:${a.bg};--lk-bar:${a.theme};--lk-bg2:${b.bg};--lk-bar2:${b.theme};--lk-acc:${a.accent};--lk-1:${a.gels[0]};--lk-2:${a.gels[1]};--lk-3:${a.gels[2]}`; };
-  return `<div class="field"><p class="lbl" style="margin:0">Look</p><div class="looks" role="group" aria-label="Look">${C.LOOKS.map((l) => `<button class="look" data-look="${l.id}" aria-pressed="${l.id === S.look}" style="${swatch(l)}"><span class="lk-chip ${l.day ? "split" : ""}" aria-hidden="true"><i></i><i></i><i></i></span><span class="lk-nm">${esc(l.name)}</span></button>`).join("")}</div><div class="meta">Tap one to try it on the whole calendar. This device remembers it. Studio is light by day and dark after sunset.</div></div>
-    <div class="field"><p class="lbl" style="margin:0">Daily blocks</p><label class="sw" for="routineSw">Suggest Domestic, meals (Super Veggie, Nutty Pudding, Dinner), Wind Down, Sleep and Morning Routine<input type="checkbox" id="routineSw" ${S.routine ? "checked" : ""}></label><label class="sw" for="bedSel">Bedtime<select id="bedSel">${C.BEDTIME.choices.map((m) => `<option value="${m % 1440}" ${m % 1440 === S.bedtime ? "selected" : ""}>${C.hm(m % 1440)}</option>`).join("")}</select></label><label class="sw" for="cmSuggSw">Suggest a Commute block before plans away from home<input type="checkbox" id="cmSuggSw" ${S.cmSuggest ? "checked" : ""}></label></div>
-    <div class="field"><p class="lbl" style="margin:0">Studio shifts</p><label class="sw" for="railSw">Show in a slim rail, not as full blocks<input type="checkbox" id="railSw" ${S.rail ? "checked" : ""}></label></div>
-    <div class="field"><p class="lbl" style="margin:0">Time zones</p><label class="sw" for="tz1">Main<select id="tz1">${opts(S.tz)}</select></label><label class="sw" for="tz2">Second<select id="tz2">${opts(S.tz2, true)}</select></label></div>
-    <div class="field"><p class="lbl" style="margin:0">Block types</p>${C.KINDS.map(([k, n]) => `<div class="r k-${k}" style="color:var(--soft)"><i style="width:12px;height:12px;border-radius:4px;background:var(--c)"></i>${KICON[k] ? KICON[k] + " " : ""}${n}</div>`).join("")}<div class="meta">Guessed from the title. Change one on its event and it sticks.</div></div>
-    ${SIGNIN ? devicesHTML() : `<div class="field"><p class="lbl" style="margin:0">This device</p><button class="btn" id="pairBtn">Change pairing code</button></div>`}`;
-}
 /** Put the chosen look on the whole page; for Studio, the half the sun says (day or night) in the calendar's zone.
     Runs on a tap, every 30 s and when the page comes back into view, so Studio flips at sunrise and sunset by itself. */
 function showLook() {
@@ -3048,59 +3089,144 @@ async function pkAdd() {
     S.auth.hasPasskey = true; toast("Face ID passkey added"); loadPasskeys();
   } catch (e) { if (e.name !== "NotAllowedError") toast(e.name === "InvalidStateError" ? "This device already has a passkey here." : e.message, { bad: true }); }
 }
-async function loadPasskeys() {
-  const box = $("#pkList"); if (!box) return;
-  try {
-    const d = await api("/auth/passkey/list");
-    box.innerHTML = d.passkeys.length ? d.passkeys.map((x) => `<div class="r" style="justify-content:space-between;gap:8px"><span>${esc(x.label)}<br><span class="meta">added ${ago(x.created)}${x.used ? ", used " + ago(x.used) : ""}</span></span><button class="btn" data-pkrm="${esc(x.id)}">Remove</button></div>`).join("") : "None yet. Add one to sign in with Face ID.";
-    S.auth.hasPasskey = d.passkeys.length > 0;
-  } catch (e) { box.textContent = "Could not load the passkeys: " + e.message; }
+/* settings:start */
+/* ---------- Settings: grouped cards (Junyan, 2026-11-28, li7: layout A of the mock-up he picked) ----------
+   A short home screen (Look, Suggestions, Calendar, Sign-in); Block types, Face ID, Devices and Change password each
+   open their own screen in the panel, with "‹ Settings" to come back (the same idiom as "‹ Now"). Every row is one line
+   and one height, and nothing unfolds in place: a confirm is a card on top (stAsk). Every control keeps the id it had,
+   so the two routers in setup() save and send exactly what they did before. S.setScr is the open screen; the devices
+   and passkeys lists live in S.auth, so a redraw (render() runs after every save) shows them at once, never "Loading…"
+   again. Wording is word for word what he approved: still/test/calendar-settings.test.mjs. */
+const ST_LOCK = "Sign out every device, this one too, and remove every Face ID passkey. You will need your user ID and password to get back in.";
+const stGroup = (title, inner, note) => `<section class="st-grp">${title ? `<h3 class="st-h">${title}</h3>` : ""}${inner}${note ? `<p class="st-note">${note}</p>` : ""}</section>`;
+const stCard = (rows, cls = "") => `<div class="st-card ${cls}">${rows}</div>`;
+const stSwitch = (label, input) => `<label class="st-row"><span class="st-lb">${label}</span><span class="st-sw">${input}<span class="st-tog" aria-hidden="true"></span></span></label>`;
+const stPick = (label, select) => `<label class="st-row"><span class="st-lb">${label}</span>${select}<i class="st-chev st-dn" aria-hidden="true"></i></label>`;
+const stOpen = (to, label, val = "") => `<button type="button" class="st-row" data-st="${to}"><span class="st-lb">${label}</span>${val}<i class="st-chev" aria-hidden="true"></i></button>`;
+const stAct = (id, label, cls = "") => `<button type="button" class="st-row mid ${cls}" id="${id}"><span class="st-lb">${label}</span></button>`;
+/** A waiting, empty or error line: one quiet row, cut with … when it is longer than the row. */
+const stLine = (text) => `<div class="st-row"><span class="st-lb quiet">${text}</span></div>`;
+const stVal = (v) => `<span class="st-val">${v}</span>`;
+const stSub = (title, inner) => `<button type="button" class="btn st-back" data-st="home">&#8249; Settings</button><h2 class="st-big">${title}</h2>${inner}`;
+const ago = (iso) => { const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 2 ? "now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " days ago"; };
+
+function stHome() {
+  const opts = (sel, none) => (none ? `<option value="">None</option>` : "") + ZONES.map(([id, n]) => `<option value="${esc(id)}" ${id === sel ? "selected" : ""}>${esc(n)}</option>`).join("");
+  const swatch = (l) => { const a = l.day || l, b = l.night || l;
+    return `--lk-bg:${a.bg};--lk-bar:${a.theme};--lk-bg2:${b.bg};--lk-bar2:${b.theme};--lk-acc:${a.accent};--lk-1:${a.gels[0]};--lk-2:${a.gels[1]};--lk-3:${a.gels[2]}`; };
+  const count = (l, none) => stVal(!l || l.err ? "" : l.length || none);
+  return stGroup("Look", `<div class="st-card looks" role="group" aria-label="Look">${C.LOOKS.map((l) => `<button type="button" class="look" data-look="${l.id}" aria-pressed="${l.id === S.look}" style="${swatch(l)}"><span class="lk-chip ${l.day ? "split" : ""}" aria-hidden="true"><i></i><i></i><i></i></span><span class="lk-nm">${esc(l.name)}</span></button>`).join("")}</div>`, "This device only. Studio goes dark after sunset.")
+    + stGroup("Suggestions", stCard(
+      stSwitch("Daily blocks", `<input type="checkbox" role="switch" id="routineSw" ${S.routine ? "checked" : ""}>`)
+      + stPick("Bedtime", `<select id="bedSel">${C.BEDTIME.choices.map((m) => `<option value="${m % 1440}" ${m % 1440 === S.bedtime ? "selected" : ""}>${C.hm(m % 1440)}</option>`).join("")}</select>`)
+      + stSwitch("Commute blocks", `<input type="checkbox" role="switch" id="cmSuggSw" ${S.cmSuggest ? "checked" : ""}>`)))
+    + stGroup("Calendar", stCard(
+      stSwitch("Studio shifts in a slim rail", `<input type="checkbox" role="switch" id="railSw" ${S.rail ? "checked" : ""}>`)
+      + stPick("Main time zone", `<select id="tz1">${opts(S.tz)}</select>`)
+      + stPick("Second time zone", `<select id="tz2">${opts(S.tz2, true)}</select>`)
+      + stOpen("kinds", "Block types", `<span class="st-bars" aria-hidden="true">${C.KINDS.map(([k]) => `<i class="k-${k}"></i>`).join("")}</span>`)))
+    + (SIGNIN
+      ? stGroup("Sign-in", stCard(stOpen("faceid", "Face ID", count(S.auth.passkeys, "None")) + stOpen("devices", "Devices", count(S.auth.sessions, 0)) + stOpen("password", "Change password")))
+        + stCard(stAct("soBtn", "Sign out")) + stCard(stAct("lkBtn", "Lock everything", "red"))
+      : stGroup("This device", stCard(stAct("pairBtn", "Change pairing code"))));
 }
-async function pkRemove(id) {
-  if (!confirm("Remove this passkey? You can still sign in with your password.")) return;
-  try { await send("/auth/passkey/remove", "POST", { id }); toast("Passkey removed"); loadPasskeys(); } catch (e) { toast(e.message, { bad: true }); }
+/** The Face ID screen's card. "used …" stays only where the row has room for it (stFit). */
+function stPasskeys() {
+  const p = S.auth.passkeys;
+  const rows = !p ? stLine("Loading…") : p.err ? stLine("Could not load the passkeys: " + esc(p.err)) : !p.length ? stLine("None yet. Add one to sign in with Face ID.")
+    : p.map((x) => `<div class="st-row"><span class="st-lb">${esc(x.label)}</span><span class="st-val">added ${ago(x.created)}${x.used ? `<span class="st-used">, used ${ago(x.used)}</span>` : ""}</span><button type="button" class="st-mini" data-pkrm="${esc(x.id)}">Remove</button></div>`).join("");
+  return stCard(rows + (PK_OK ? stAct("pkAdd", "Add Face ID passkey") : stLine("This browser cannot use passkeys.")));
 }
-/* Settings: the devices signed in, sign out, change password (d60: any device can be signed out) */
-function devicesHTML() {
-  setTimeout(() => { loadDevices(); loadPasskeys(); }, 0);
-  return `<div class="field"><p class="lbl" style="margin:0">Face ID passkeys</p><div id="pkList" class="meta">Loading…</div>
-    ${PK_OK ? `<button class="btn" id="pkAdd">Add Face ID passkey</button>` : `<div class="meta">This browser cannot use passkeys.</div>`}</div>
-    <div class="field"><p class="lbl" style="margin:0">Signed in devices</p><div id="devList" class="meta">Loading…</div>
-    <div class="r" style="gap:8px;flex-wrap:wrap"><button class="btn" id="soBtn">Sign out</button><button class="btn" id="soAll">Sign out other devices</button><button class="btn" id="lkBtn">Lock everything</button><button class="btn" id="pwBtn">Change password</button></div>
-    <div id="lkBox" hidden style="display:flex;flex-direction:column;gap:6px;margin-top:6px"><div class="meta">Sign out every device, this one too, and remove every Face ID passkey. You will need your user ID and password to get back in.</div>
-      <div class="r" style="gap:8px"><button class="btn pri" id="lkGo">Lock everything</button><button class="btn" id="lkNo">Cancel</button></div></div>
-    <div id="pwForm" hidden style="display:flex;flex-direction:column;gap:6px;margin-top:6px">
+/** The Devices screen's card (d60: any device can be signed out). */
+function stDevices() {
+  const d = S.auth.sessions;
+  const rows = !d ? stLine("Loading…") : d.err ? stLine("Could not load the devices: " + esc(d.err))
+    : d.map((x) => `<div class="st-row"><span class="st-lb">${x.current ? '<i class="st-dot" aria-hidden="true"></i>' : ""}${esc(x.device)}${x.current ? '<span class="st-faint"> (this one)</span>' : ""}</span><span class="st-val">${x.how === "passkey" ? "Face ID" : "password"}, ${ago(x.seen)}</span>${x.current ? "" : `<button type="button" class="st-mini" data-end="${esc(x.id)}">Sign out</button>`}</div>`).join("");
+  return stCard(rows + stAct("soAll", "Sign out other devices"));
+}
+function stHTML() {
+  const scr = S.setScr === "kinds" || (SIGNIN && S.setScr) ? S.setScr : "home";
+  const body = scr === "kinds" ? stSub("Block types", stGroup("", stCard(C.KINDS.map(([k, n]) => `<span class="st-kind k-${k}"><i></i>${KICON[k] ? KICON[k] + " " : ""}${n}</span>`).join(""), "st-kinds"), "Guessed from the title. Change one on its event and it sticks."))
+    : scr === "faceid" ? stSub("Face ID passkeys", stPasskeys())
+    : scr === "devices" ? stSub("Signed in devices", stDevices())
+    : scr === "password" ? stSub("Change password", `<div class="st-form" id="pwForm">
       <input type="text" name="username" autocomplete="username" value="${esc(S.auth.user || "JunyanBoon")}" style="display:none">
       <input id="pwCur" type="password" autocomplete="current-password" placeholder="Current password" aria-label="Current password">
       <input id="pwNew" type="password" autocomplete="new-password" placeholder="New password (12 or more characters)" aria-label="New password">
-      <button class="btn pri" id="pwGo">Save new password</button><div class="meta">This signs out every other device.</div></div></div>`;
+      <button type="button" class="btn pri" id="pwGo">Save new password</button><p class="st-note">This signs out every other device.</p></div>`)
+    : stHome();
+  return `<div class="st" data-scr="${scr}">${body}</div>`;
 }
-const ago = (iso) => { const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 2 ? "now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " days ago"; };
+/** The Settings tab. Each time it is drawn the two lists are asked for again, as before; what was last read shows meanwhile. */
+function pSet() {
+  if (SIGNIN) setTimeout(() => { loadDevices(); loadPasskeys(); }, 0);
+  return (S.setLast = stHTML());
+}
+/** Draw Settings again after a list comes back, without asking for the lists again. Nothing is touched when nothing
+    changed, and never the password screen while it is open (what he typed stays). */
+function stDraw() {
+  const b = $("#pbody"); if (S.tab !== "set" || (S.setScr === "password" && b.querySelector("#pwCur"))) return;
+  const h = stHTML(); if (h === S.setLast && b.querySelector(".st")) return;
+  b.innerHTML = S.setLast = h; stFit();
+}
+/** A passkey row keeps ", used …" only when its name still fits on the one line beside it. */
+function stFit() {
+  $$("#pbody .st-used").forEach((u) => { const lb = u.closest(".st-row").querySelector(".st-lb"); u.hidden = false; if (lb.scrollWidth > lb.clientWidth) u.hidden = true; });
+}
+/** Open one of the Settings screens, or go back home to where he was on it. */
+function stGo(scr) {
+  const b = $("#pbody"); if ((S.setScr || "home") === "home") S.setTop = b.scrollTop;
+  S.setScr = scr; paintPanel(true); b.scrollTop = scr === "home" ? S.setTop || 0 : 0;
+}
+/** A confirm as a card on top of everything: the text and two buttons. A tap outside, Esc or the second button closes it and does nothing. */
+function stAsk(text, ok, no, then, id) {
+  stAskClose();
+  const m = document.createElement("div"); m.className = "modal"; m.id = "stAsk";
+  m.innerHTML = `<div class="card st-dlg" role="alertdialog" aria-modal="true" aria-describedby="stAskText"><p id="stAskText">${esc(text)}</p><div class="st-dbtns"><button type="button" class="btn pri" id="${id}Go">${esc(ok)}</button><button type="button" class="btn" id="${id}No">${esc(no)}</button></div></div>`;
+  m.onclick = (e) => { const b = e.target.closest("button"); if (!b && e.target !== m) return; stAskClose(); if (b && b.id === id + "Go") then(); };
+  document.body.appendChild(m); m.querySelector(`#${id}No`).focus();
+}
+function stAskClose() { const m = $("#stAsk"); if (m) m.remove(); }
+const lockAsk = () => stAsk(ST_LOCK, "Lock everything", "Cancel", lockEverything, "lk");
+
+async function loadPasskeys() {
+  if (S.tab !== "set") return;
+  try { const d = await api("/auth/passkey/list"); S.auth.passkeys = d.passkeys; S.auth.hasPasskey = d.passkeys.length > 0; }
+  catch (e) { S.auth.passkeys = { err: e.message }; }
+  stDraw();
+}
+function pkRemove(id) {
+  stAsk("Remove this passkey? You can still sign in with your password.", "Remove", "Cancel", async () => {
+    try { await send("/auth/passkey/remove", "POST", { id }); toast("Passkey removed"); loadPasskeys(); } catch (e) { toast(e.message, { bad: true }); }
+  }, "pkRm");
+}
 async function loadDevices() {
-  const box = $("#devList"); if (!box) return;
-  try {
-    const d = await api("/auth/sessions");
-    box.innerHTML = d.sessions.map((x) => `<div class="r" style="justify-content:space-between;gap:8px"><span>${esc(x.device)}${x.current ? " (this one)" : ""}<br><span class="meta">${x.how === "passkey" ? "Face ID" : "password"}, used ${ago(x.seen)}</span></span>${x.current ? "" : `<button class="btn" data-end="${esc(x.id)}">Sign out</button>`}</div>`).join("");
-  } catch (e) { box.textContent = "Could not load the devices: " + e.message; }
+  if (S.tab !== "set") return;
+  try { S.auth.sessions = (await api("/auth/sessions")).sessions; }
+  catch (e) { S.auth.sessions = { err: e.message }; }
+  stDraw();
 }
 async function endDevices(body) {
   try { const r = await send("/auth/sessions/end", "POST", body); toast(r.ended === 1 ? "Signed out 1 device" : `Signed out ${r.ended} devices`); loadDevices(); }
   catch (e) { toast(e.message, { bad: true }); }
 }
+/** Signed out (or locked): the lists are forgotten and Settings starts at its home screen next time. */
+function stReset() { Object.assign(S.auth, { sessions: null, passkeys: null }); S.setScr = "home"; S.setTop = 0; stAskClose(); }
 async function signOut() {
   try { await send("/auth/logout", "POST", {}); } catch (e) {}
-  Object.assign(S.auth, { signedIn: false, known: false }); document.body.classList.remove("popen"); render();
+  Object.assign(S.auth, { signedIn: false, known: false }); stReset(); document.body.classList.remove("popen"); render();
 }
 async function lockEverything() {
   try { await send("/auth/lock-all", "POST", {}); }
   catch (e) { toast(e.message, { bad: true }); return; }
   Object.assign(S.auth, { signedIn: false, known: false, hasPasskey: false, notice: "Locked. Every device is signed out." });
-  document.body.classList.remove("popen"); render();
+  stReset(); document.body.classList.remove("popen"); render();
 }
 async function changePassword() {
-  try { await send("/auth/password", "POST", { current: $("#pwCur").value, password: $("#pwNew").value }); toast("Password changed. Other devices are signed out."); $("#pwForm").hidden = true; loadDevices(); }
+  try { await send("/auth/password", "POST", { current: $("#pwCur").value, password: $("#pwNew").value }); toast("Password changed. Other devices are signed out."); stGo("home"); }
   catch (e) { toast(e.message, { bad: true }); }
 }
+/* settings:end */
 
 /* ---------- pairing ---------- */
 /* On a phone the box shows the code as plain text, offers no autofill or autocorrect, and a paste drops spaces and line
@@ -3872,7 +3998,7 @@ function commuteWire() {
 /* commute:end */
 function setup() {
   document.addEventListener("click", function clickRouter(e) {
-    const t = e.target.closest("[data-railtog],[data-pkday],[data-page],[data-n],[data-p],[data-key],[data-staff],[data-bday],[data-allday],[data-open],[data-acc],[data-skip],[data-go],[data-lenstep],[data-typechange],[data-kind],[data-sheet],[data-triptab],button[data-look],#pSave,#pDel,#pAcc,#pSkip,#pGrab,#pairBtn,[data-end],[data-pkrm],#pkAdd,#soBtn,#soAll,#lkBtn,#lkGo,#lkNo,#pwBtn,#pwGo");
+    const t = e.target.closest("[data-railtog],[data-pkday],[data-page],[data-n],[data-p],[data-key],[data-staff],[data-bday],[data-allday],[data-open],[data-acc],[data-skip],[data-go],[data-lenstep],[data-typechange],[data-kind],[data-sheet],[data-triptab],button[data-look],#pSave,#pDel,#pAcc,#pSkip,#pGrab,#pairBtn,[data-end],[data-pkrm],#pkAdd,#soBtn,#soAll,#lkBtn,#pwGo,[data-st]");
     if (!t || t.closest(".ev")) return;
     const d = t.dataset;
     if (t.matches("button[data-look]")) setLook(d.look);
@@ -3915,10 +4041,8 @@ function setup() {
     else if (d.pkrm) pkRemove(d.pkrm);
     else if (t.id === "soAll") endDevices({ all: true });
     else if (d.end) endDevices({ id: d.end });
-    else if (t.id === "lkBtn") { const f = $("#lkBox"); f.hidden = !f.hidden; }
-    else if (t.id === "lkNo") $("#lkBox").hidden = true;
-    else if (t.id === "lkGo") lockEverything();
-    else if (t.id === "pwBtn") { const f = $("#pwForm"); f.hidden = !f.hidden; if (!f.hidden) $("#pwCur").focus(); }
+    else if (t.id === "lkBtn") lockAsk();
+    else if (d.st) stGo(d.st);
     else if (t.id === "pwGo") changePassword();
     else if (t.id === "pairBtn") { document.body.classList.remove("popen"); const v = $("#view"); v.classList.remove("snap"); v.innerHTML = pairHTML(); wirePair(); }
   });
@@ -3977,6 +4101,10 @@ function setup() {
     inp.disabled = false; inp.focus();
   };
   document.addEventListener("keydown", function keyRouter(e) {
+    if (e.key === "Escape" && $("#stAsk")) { stAskClose(); e.preventDefault(); return; }   // Esc is Cancel on a Settings confirm
+    // Change password: the phone's keyboard can cover Save, so return in the first box moves to the second and return there saves
+    if (e.key === "Enter" && e.target.id === "pwCur") { $("#pwNew").focus(); e.preventDefault(); return; }
+    if (e.key === "Enter" && e.target.id === "pwNew") { changePassword(); e.preventDefault(); return; }
     if (e.target.matches?.("input,select,textarea") || e.metaKey || e.ctrlKey || e.altKey || $(".modal")) return;
     const k = e.key.toLowerCase();
     if (k === "escape") { if (S.page === "cards" && window.Cards && window.Cards.onKey(e, cardsCtx)) return; if (dlEsc()) return; if (S.page !== "cal") showPage("cal"); else { panel("now"); document.body.classList.remove("popen", "month"); } }

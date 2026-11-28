@@ -119,7 +119,8 @@ try {
       if (phone && await page.evaluate(() => document.body.classList.contains("popen"))) { await page.evaluate(() => document.querySelector("#scrim").click()); await sleep(400); }
       if (phone) await page.evaluate(() => document.querySelector("#panelBtn").click());
       await tap('[data-p="set"]'); await sleep(300);
-      check(`${label}: the Daily blocks switch names the meals`, /Super Veggie, Nutty Pudding, Dinner/.test(await page.evaluate(() => document.querySelector('label[for="routineSw"]').textContent)));
+      // the switch is one short line since the Settings cards (Junyan, 2026-11-28, li7); it no longer lists the meals
+      check(`${label}: the switch reads Daily blocks, under Suggestions`, await page.evaluate(() => { const r = document.querySelector("#routineSw").closest(".st-row"); return r.textContent.trim() === "Daily blocks" && r.closest(".st-grp").querySelector(".st-h").textContent === "Suggestions"; }));
       await page.evaluate(() => document.querySelector("#routineSw").click()); await sleep(600); await closeSheet(); await dayView(FRI);
       check(`${label}: with Daily blocks off, no meal suggestion is drawn`, (await geo(FRI, "Super Veggie")) === null && (await geo(FRI, "Nutty Pudding")) === null && !(await page.evaluate(() => S.autoG.length)));
       check(`${label}: no page errors`, errors.length === 0, errors.join(" | "));

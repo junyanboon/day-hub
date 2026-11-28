@@ -197,8 +197,9 @@ try {
 
       // 5. the Settings switch
       await openSettings();
-      const sw = await page.evaluate(() => { const r = document.querySelector("#cmSuggSw"), o = document.querySelector("#routineSw"); return r ? { on: r.checked, text: r.parentElement.innerText.trim(), below: !!(o.compareDocumentPosition(r) & Node.DOCUMENT_POSITION_FOLLOWING), same: o.closest(".field") === r.closest(".field") } : null; });
-      check(`${label}: Settings under Daily blocks: "Suggest a Commute block before plans away from home", on by default, below the first switch`, !!sw && sw.on && sw.text === "Suggest a Commute block before plans away from home" && sw.below && sw.same, JSON.stringify(sw));
+      const sw = await page.evaluate(() => { const r = document.querySelector("#cmSuggSw"), o = document.querySelector("#routineSw"); return r ? { on: r.checked, text: r.closest(".st-row").textContent.trim(), group: r.closest(".st-grp").querySelector(".st-h").textContent, below: !!(o.compareDocumentPosition(r) & Node.DOCUMENT_POSITION_FOLLOWING), same: o.closest(".st-card") === r.closest(".st-card") } : null; });
+      // the wording since the Settings cards (Junyan, 2026-11-28, li7): the group is "Suggestions", the switch "Commute blocks"
+      check(`${label}: Settings under Suggestions: "Commute blocks", on by default, below the Daily blocks switch in the same card`, !!sw && sw.on && sw.text === "Commute blocks" && sw.group === "Suggestions" && sw.below && sw.same, JSON.stringify(sw));
       const routineBefore = await page.evaluate(() => S.autoG.filter((g) => g.kind !== "commute").length);
       await tap("#cmSuggSw"); await sleep(500);
       const off = await page.evaluate(() => ({ commute: S.autoG.filter((g) => g.kind === "commute").length, others: S.autoG.filter((g) => g.kind !== "commute").length, dom: document.querySelectorAll('.ev.ghost[data-key*="auto:cm"]').length, key: localStorage.getItem("cal-commute-suggest") }));
