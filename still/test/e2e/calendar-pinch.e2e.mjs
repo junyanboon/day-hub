@@ -207,6 +207,7 @@ try {
   /* ---- desktop: unchanged at 56, mouse drag lands on the right time ---- */
   const dctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, timezoneId: "America/Toronto" });
   const dp = await dctx.newPage();
+  await dp.clock.install({ time: new Date(NOW) });   // the same pinned clock as the phone: the fake backend dates its events from NOW, and on the real date the page's late scroll to the day moved the card after it was measured
   const derr = []; dp.on("pageerror", (e) => derr.push(e.message));
   await dp.addInitScript(() => { localStorage.setItem("quest-key", "test"); localStorage.setItem("cal-n", "3"); localStorage.setItem("cal-hour", "120"); });
   await dp.goto(URL_); await dp.waitForSelector(".ev"); await sleep(600);
