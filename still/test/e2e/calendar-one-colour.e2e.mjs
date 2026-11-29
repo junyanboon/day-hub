@@ -101,7 +101,9 @@ function helpers() {
   };
   /* his saved cards on screen that a pointer can reach at their top left corner (nothing lies over them) */
   const reach = () => [...document.querySelectorAll(".col .ev:not(.ghost):not(.her)")].filter((e) => { const b = e.querySelector("b").getBoundingClientRect(), top = b.width > 0 && document.elementFromPoint(b.left + 6, b.top + 8); return shown(e) && !!top && top.closest(".ev") === e; });
-  window.OC = { num, hex, ratio, same, share, rgb, css, paint, v, raw, behind, colours, face, kind, shown, title, card, probe, far, ring, reach };
+  /* Caney's one thin line down the left: a single 1 px inset shadow with none of the blue in it */
+  const herLine = (p, blue) => { const sh = css(p, "boxShadow"); return sh.split("inset").length - 1 === 1 && / 1px 0px 0px 0px inset$/.test(sh) && colours(sh).every((c) => !same(c, blue)); };
+  window.OC = { num, hex, ratio, same, share, rgb, css, paint, v, raw, behind, colours, face, kind, shown, title, card, probe, far, ring, reach, herLine };
   addEventListener("DOMContentLoaded", () => { const s = document.createElement("style"); s.textContent = "*,*::before,*::after{transition:none!important;animation:none!important}"; document.head.appendChild(s); });
 }
 /* the week is drawn once one thing from each source is on the page (his cards, a Suggested block, Caney's card, and whatever else is named) and the fonts are in */
@@ -226,7 +228,7 @@ try {
     const pill = await page.evaluate(([face, blueHex, , , greyHex]) => {
       OC.face(face);
       const blue = OC.hex(blueHex), grey = OC.hex(greyHex), chip = OC.probe("var(--chip)"), pills = [...document.querySelectorAll(".pill:not(.more):not(.ghost):not(.her)")].filter(OC.shown), hers = [...document.querySelectorAll(".pill.her")].filter(OC.shown);
-      const line = (p) => { const sh = OC.css(p, "boxShadow"); return sh.split("inset").length - 1 === 1 && / 1px 0px 0px 0px inset$/.test(sh) && OC.colours(sh).every((c) => !OC.same(c, blue)); };
+      const line = (p) => OC.herLine(p, blue);
       return { n: pills.length, kinds: [...new Set(pills.map(OC.kind))], noBar: pills.every((p) => OC.css(p, "boxShadow") === "none"), fill: pills.every((p) => OC.share(OC.paint(p, "backgroundColor"), chip, blue) > 0), corners: [...new Set(pills.map((p) => OC.css(p, "borderTopLeftRadius")))].join(" "),
         reads: Math.min(...pills.map((p) => OC.ratio(OC.paint(p, "color"), OC.paint(p, "backgroundColor")))),
         hers: hers.length, herTitles: hers.map((p) => p.textContent).join(" | "), herGrey: hers.every((p) => OC.same(OC.paint(p, "color"), grey, 0.6)), herHollow: hers.every((p) => OC.paint(p, "backgroundColor")[3] === 0 && OC.css(p, "backgroundImage") === "none" && OC.css(p, "opacity") === "1"),
@@ -324,7 +326,7 @@ try {
     const month = await page.evaluate(([face, blueHex, , , greyHex]) => {
       OC.face(face);
       const blue = OC.hex(blueHex), grey = OC.hex(greyHex), chip = OC.probe("var(--chip)"), dots = [...document.querySelectorAll(".mday .p:not(.ad):not(.her)")], ad = [...document.querySelectorAll(".mday .p.ad:not(.her)")], adHer = [...document.querySelectorAll(".mday .p.ad.her")], hers = [...document.querySelectorAll(".mday .p.her i")];
-      const line = (p) => { const sh = OC.css(p, "boxShadow"); return sh.split("inset").length - 1 === 1 && / 1px 0px 0px 0px inset$/.test(sh) && OC.colours(sh).every((c) => !OC.same(c, blue)); };
+      const line = (p) => OC.herLine(p, blue);
       return { dots: dots.length, kinds: [...new Set(dots.map(OC.kind))], dotCols: [...new Set(dots.map((d) => OC.rgb(OC.paint(d.querySelector("i"), "backgroundColor"))))], blue: OC.rgb(blue),
         ad: ad.length, adKinds: [...new Set(ad.map(OC.kind))], adFills: [...new Set(ad.map((a) => OC.rgb(OC.paint(a, "backgroundColor"))))], adBlue: ad.every((a) => OC.share(OC.paint(a, "backgroundColor"), chip, blue) > 0 && OC.css(a, "boxShadow") === "none"),
         adReads: Math.min(...ad.map((a) => OC.ratio(OC.paint(a, "color"), OC.paint(a, "backgroundColor")))),
@@ -409,14 +411,41 @@ try {
     check(`${look}, 3 days: a click on the ring opens the event, as a click anywhere else on the card does`, hit.ring && hit.inCard && !hit.on && sel.title === "Visit Mom" && sel.open === "Visit Mom", `the click landed on a <${hit.tag.toLowerCase()}> of the card`);
     check(`${look}, 3 days: the selected card wears one ring in the look's accent ${accentHex}, not the blue, keeps its own small ring, and still reads (${sel.reads})`, sel.accent && !sel.blue && sel.ring && sel.reads >= 4.5, sel.sh);
 
+    /* a Suggested block that is selected wears the accent ring too, round its dashed outline (code review, 2026-11-29) */
+    const gAt = await wp.evaluate(() => { const el = [...document.querySelectorAll(".col .ev.ghost")].find((e) => { const r = e.getBoundingClientRect(), top = OC.shown(e) && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!top && top.closest(".ev") === e; }), r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+    await wp.mouse.click(gAt[0], gAt[1]); await has(wp, [".col .ev.ghost.on"]); await wp.mouse.move(5, 5);
+    const gSel = await wp.evaluate(([face, , , , , accentHex]) => {
+      OC.face(face);
+      const on = document.querySelector(".col .ev.ghost.on"), sh = OC.css(on, "boxShadow"), cs = getComputedStyle(on);
+      return { sh, accent: sh !== "none" && OC.same(OC.colours(sh)[0], OC.hex(accentHex)) && /\) 0px 0px 0px 2px/.test(sh) && !/inset/.test(sh), dashed: cs.borderTopStyle === "dashed", hollow: cs.backgroundImage === "none" && OC.same(OC.paint(on, "backgroundColor"), OC.v("--bg"), 0.6), ring: OC.ring(on).shown };
+    }, args);
+    check(`${look}, 3 days: a selected Suggested block wears the ring in the look's accent ${accentHex} too, and stays a dashed outline with no fill and no small ring`, gSel.accent && gSel.dashed && gSel.hollow && !gSel.ring, gSel.sh);
+
     /* a past day on screen: its strip is faint */
     await clickIn(wp, "#prev"); await wp.waitForFunction(() => [...document.querySelectorAll(".day.past .shape i")].some((i) => OC.shown(i)));
     const past = await wp.evaluate(([face]) => {
       OC.face(face);
-      const far = (sel) => { const all = [...document.querySelectorAll(sel)].filter((i) => i.getBoundingClientRect().width > 0), on = all.filter(OC.shown), i = on[0] || all[0]; return { n: on.length, reads: i ? OC.ratio(OC.paint(i, "backgroundColor"), OC.behind(i.closest(".shape").parentElement)) : 0, seeThrough: i ? OC.paint(i, "backgroundColor")[3] < 1 || OC.css(i, "opacity") !== "1" : true }; };
-      return { past: far(".day.past .shape i"), coming: far(".day:not(.past):not(.today) .shape i") };
+      const bars = (sel) => { const all = [...document.querySelectorAll(sel)].filter((i) => i.getBoundingClientRect().width > 0), on = all.filter(OC.shown), i = on[0] || all[0]; return { n: on.length, reads: i ? OC.ratio(OC.paint(i, "backgroundColor"), OC.behind(i.closest(".shape").parentElement)) : 0, seeThrough: i ? OC.paint(i, "backgroundColor")[3] < 1 || OC.css(i, "opacity") !== "1" : true }; };
+      return { past: bars(".day.past .shape i"), coming: bars(".day:not(.past):not(.today) .shape i") };
     }, args);
     check(`${look}, 3 days, a past day on screen: its strip is faint: its bars stand out much less than a coming day's (${past.past.reads} against ${past.coming.reads}), by colour, not by being see-through`, past.past.n >= 2 && past.past.reads >= 1.1 && past.past.reads - 1 <= (past.coming.reads - 1) * 0.6 && !past.past.seeThrough, JSON.stringify(past));
+
+    /* a new event drawn on that past day, not saved yet: a dashed outline with no fill, and still so under the pointer (code review, 2026-11-29) */
+    const freeSpot = () => {
+      for (const col of document.querySelectorAll(".day.past .col")) {
+        const r = col.getBoundingClientRect(), x = r.left + r.width / 2; if (r.width < 40 || x < 0 || x > innerWidth) continue;
+        for (let y = Math.max(r.top, 0) + 200; y < innerHeight - 80; y += 12) { const top = document.elementFromPoint(x, y); if (top === col && [...col.querySelectorAll(".ev")].every((e) => { const b = e.getBoundingClientRect(); return b.bottom < y - 70 || b.top > y + 70; })) return [x, y]; }
+      }
+      return null;
+    };
+    await wp.waitForTimeout(700);   // the strip is still sliding to the earlier days
+    const free = await wp.evaluate(freeSpot);
+    if (free) { await wp.mouse.click(free[0], free[1]); await has(wp, [".day.past .col .ev.draft"]); }
+    const dAt = free && await wp.evaluate(() => { const r = document.querySelector(".day.past .col .ev.draft").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+    const dRead = () => wp.evaluate(([face]) => { OC.face(face); const d = document.querySelector(".day.past .col .ev.draft"), cs = getComputedStyle(d); return { under: d.matches(":hover"), dashed: cs.borderTopStyle === "dashed", hollow: cs.backgroundImage === "none" && OC.same(OC.paint(d, "backgroundColor"), OC.v("--bg"), 0.6), ring: OC.ring(d).shown, fill: cs.backgroundColor }; }, args);
+    let dOff = null, dOn = null;
+    if (dAt) { await wp.mouse.move(5, 5); dOff = await dRead(); await wp.mouse.move(dAt[0], dAt[1]); await wp.waitForFunction(() => document.querySelector(".day.past .col .ev.draft").matches(":hover")); dOn = await dRead(); await wp.mouse.move(5, 5); }
+    check(`${look}, 3 days, a new event drawn on a past day and not saved yet: a dashed outline with no fill and no ring, and the same under the pointer`, !!dOff && !!dOn && !dOff.under && dOff.dashed && dOff.hollow && !dOff.ring && dOn.under && dOn.dashed && dOn.hollow && !dOn.ring, dOn ? `under the pointer its fill is ${dOn.fill}` : "no free spot on a past day to draw one");
     check(`${look}, 3 days: no page errors`, wide.errors.length === 0, wide.errors.join(" | "));
     await wide.ctx.close();
 

@@ -98,7 +98,7 @@ const bandsOf = (sel, vars, c) => {
   return [one.replace(/ 0 6px$/, ""), two.replace(/ 6px 12px$/, "")].map((x) => paint(x, vars, c));
 };
 const DONE = ".ev.done:not(.ghost),.day.past .ev:not(.ghost)", DONE_HOVER = ".ev.done:not(.ghost):hover,.day.past .ev:not(.ghost):hover";
-const DASH = ".ev.draft,.day.past .ev.draft,.ev.ghost";
+const DASH = ".ev.draft,.day.past .ev.draft,.day.past .ev.draft:hover,.ev.ghost";
 const STRIPES = [["coming", ".ev.k-commute:not(.ghost)"], ["coming, hovered", ".ev.k-commute:not(.ghost):hover"],
   ["finished", ".ev.done.k-commute:not(.ghost),.day.past .ev.k-commute:not(.ghost)"], ["finished, hovered", ".ev.done.k-commute:not(.ghost):hover,.day.past .ev.k-commute:not(.ghost):hover"]];
 
@@ -575,6 +575,9 @@ test("a Suggested block and a new, unsaved event are a dashed outline in the car
   assert.equal(decl(".ev.ghost b,.ev.draft b", "font-weight"), "500");
   assert.ok(RING.includes(":not(.ghost):not(.draft)") && TICK.includes(":not(.ghost):not(.draft)"), "the ring and the tick skip both");
   assert.ok(css.indexOf(DASH + "{") > css.indexOf(DONE + "{"), "after the finished rule, so a new event on a past day is dashed");
+  assert.ok(css.indexOf(DASH + "{") > css.indexOf(DONE_HOVER + "{") && DASH.includes(".day.past .ev.draft:hover"), "and after the finished rule for a card under the pointer, which it must outweigh");
+  assert.equal(rule(".ev.ghost.on"), "box-shadow:0 0 0 2px var(--accent)", "a selected Suggested block wears the accent ring");
+  assert.ok(css.indexOf(".ev.ghost.on{") > css.indexOf(DASH + "{"), "after the dashed rule, which clears every shadow");
 });
 
 test("the strip under each date: quieter bars in the card colour, a past day's faint by colour, and on today the hours gone washed out with a small accent mark at now", () => {
