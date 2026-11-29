@@ -336,7 +336,8 @@ try {
   check("no page errors", errors.length === 0, errors.join(" | "));
 
   /* ---- Studio follows the sun (Junyan, 2026-11-11: "the calendar mode with the night mode for when it's night") ----
-     A phone that saved Stage Lights while he tried looks, with a fixed Toronto clock on 2026-11-11 (sunset 4:56 pm). */
+     A phone that saved Stage Lights while he tried looks (a look since dropped, wf23), with a fixed Toronto clock on
+     2026-11-11 (sunset 4:56 pm). */
   const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, timezoneId: "America/Toronto",
     storageState: { cookies: [], origins: [{ origin: BASE, localStorage: [{ name: "cal-look", value: "stage" }, { name: "quest-key", value: "test" }] }] } });
   const p2 = await ctx2.newPage();
@@ -356,16 +357,41 @@ try {
   await p2.clock.fastForward("00:02:00");   // 4:57 pm: the 30 s timer fires with the page open
   l = await look();
   check("crossing sunset with the page open flips to the night half, no reload", l.face === "studio-night" && l.theme === "#262626", JSON.stringify(l));
-  await p2.evaluate(() => { document.querySelector('button[data-look="velvet"]') || (document.querySelector("#panelBtn").click(), document.querySelector('[data-p="set"]').click()); });
+  await p2.evaluate(() => { document.querySelector('button[data-look="ink"]') || (document.querySelector("#panelBtn").click(), document.querySelector('[data-p="set"]').click()); });
   await sleep(300);
-  await p2.click('button[data-look="velvet"]');
+  const tiles = await p2.evaluate(() => [...document.querySelectorAll("button[data-look]")].map((b) => b.dataset.look));
+  check("Settings shows two looks, Studio and Ink", tiles.join() === "studio,ink", tiles.join());
+  await p2.click('button[data-look="ink"]');
   l = await look();
-  check("a tap on Velvet & Brass puts it on and saves it", l.face === "velvet" && l.saved === "velvet", JSON.stringify(l));
+  check("a tap on Ink puts it on and saves it", l.face === null && l.saved === "ink" && l.theme === "#14171e", JSON.stringify(l));
   await p2.reload(); await sleep(600);
   l = await look();
-  check("after the one reset his tap is kept on the next load", l.face === "velvet" && l.saved === "velvet", JSON.stringify(l));
+  check("after the one reset his tap is kept on the next load", l.face === null && l.saved === "ink" && l.first === undefined && l.firstBg === "rgb(20, 23, 30)", JSON.stringify(l));
   check("no page errors in the Studio checks", errors2.length === 0, errors2.join(" | "));
   await ctx2.close();
+
+  /* ---- a dropped look saved on the phone (Junyan, 2026-11-29, wf23: "Drop the velget and brass and stage lightsas I don't like
+     them at all.") ---- The hard case: the one-time reset already ran on this phone and he tapped Stage Lights or Velvet & Brass
+     after it, so nothing wipes the saved word. The phone still opens in Studio, on the first paint too. */
+  for (const [old, when, face, bar, theme] of [["stage", "2026-11-11T11:30:00-05:00", "studio-day", "rgb(255, 253, 249)", "#fffdf9"], ["velvet", "2026-11-11T21:00:00-05:00", "studio-night", "rgb(38, 38, 38)", "#262626"]]) {
+    const ctx3 = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, timezoneId: "America/Toronto",
+      storageState: { cookies: [], origins: [{ origin: BASE, localStorage: [{ name: "cal-look", value: old }, { name: "cal-look-reset", value: "2026-11-11-studio" }, { name: "quest-key", value: "test" }] }] } });
+    const p3 = await ctx3.newPage();
+    const errors3 = []; p3.on("pageerror", (e) => errors3.push(e.message));
+    await p3.addInitScript(() => { requestAnimationFrame(() => { window.__firstLook = document.documentElement.dataset.look; window.__firstBg = getComputedStyle(document.body).backgroundColor; }); });
+    await p3.clock.install({ time: new Date(when) });
+    await p3.goto(URL_); await sleep(800);
+    const l3 = await p3.evaluate(() => ({ face: document.documentElement.dataset.look || null, theme: document.querySelector('meta[name="theme-color"]').content, first: window.__firstLook, firstBg: window.__firstBg,
+      bar: getComputedStyle(document.querySelector(".bar")).backgroundColor }));
+    check(`a phone that saved the dropped look "${old}" opens in Studio (${face})`, l3.face === face && l3.theme === theme && l3.bar === bar, JSON.stringify(l3));
+    check(`"${old}": Studio is on before the first paint, the old look never flashes`, l3.first === face && l3.firstBg === bar, `${l3.first} ${l3.firstBg}`);
+    await p3.evaluate(() => { document.querySelector("#panelBtn").click(); document.querySelector('[data-p="set"]').click(); });
+    await sleep(300);
+    const pressed = await p3.evaluate(() => [...document.querySelectorAll("button[data-look]")].map((b) => b.dataset.look + ":" + b.getAttribute("aria-pressed")));
+    check(`"${old}": Settings shows two looks with Studio chosen`, pressed.join() === "studio:true,ink:false", pressed.join());
+    check(`"${old}": no page errors`, errors3.length === 0, errors3.join(" | "));
+    await ctx3.close();
+  }
 
   /* ---- desktop is unchanged: no touch, so the days still scroll sideways natively with snapping, and a sideways
      trackpad scroll still changes the day ---- */

@@ -160,6 +160,48 @@
   }
   /** An all-day event {start, end: "YYYY-MM-DD", end exclusive} covers day? */
   const coversDay = (ev, day) => ev.start <= day && day < ev.end;
+  /** An all-day event that covers two or more days: the kind drawn as one bar across its days (wf22). */
+  const manyDays = (ev) => ev.end > addDays(ev.start, 1);
+  /** The all-day events of a run of days, laid out as bars (Junyan, 2026-11-29, wf22: "for the all day thigns taht are multiple day
+      they should be merged across the dates"). days: day keys in order, one per column. events: all-day events ({start, end}, end
+      exclusive), in the order the page lists them. max: the most rows a day may show (none when left out).
+      Gives { bars, rows, more }. A bar is { ev, row, col, span, cutL, cutR }: the event, its row from the top (0 first), its first
+      column, how many columns it runs, and whether the event carries on to the left of the bar's first column or to the right of
+      its last. rows[c] is how many rows column c needs and more[c] how many events column c hides (0 when none).
+      An event keeps one row on every day it covers: the one that starts first takes the top row, then the longer one, then the
+      order given, each in the highest row free on all its days. A day with more events than max shows its top max - 1 rows and
+      hides the rest behind "N more" in its last row; a bar in that last row is cut around such a day (two bars, each marked as
+      carrying on), and an event below the last row is not drawn at all. */
+  function allDayRows(days, events, max = Infinity) {
+    const taken = [];   // taken[row][col] = the event there
+    const order = events.map((ev, i) => ({ ev, i })).sort((a, b) => (a.ev.start < b.ev.start ? -1 : a.ev.start > b.ev.start ? 1 : a.ev.end > b.ev.end ? -1 : a.ev.end < b.ev.end ? 1 : a.i - b.i));
+    const placed = [];
+    for (const { ev } of order) {
+      const cols = days.map((d, c) => (coversDay(ev, d) ? c : -1)).filter((c) => c >= 0);
+      if (!cols.length) continue;
+      let row = 0;
+      while (taken[row] && cols.some((c) => taken[row][c])) row++;
+      taken[row] = taken[row] || [];
+      for (const c of cols) taken[row][c] = ev;
+      placed.push({ ev, row, cols });
+    }
+    const count = (c, from) => taken.filter((r, i) => i >= from && r[c]).length;
+    const over = days.map((_, c) => count(c, max) > 0);
+    const more = days.map((_, c) => (over[c] ? count(c, max - 1) : 0));
+    const rows = days.map((_, c) => (over[c] ? max : taken.reduce((n, r, i) => (r[c] ? i + 1 : n), 0)));
+    const bars = [];
+    for (const { ev, row, cols } of placed) {
+      if (row >= max) continue;
+      const shown = row === max - 1 ? cols.filter((c) => !over[c]) : cols;
+      for (let i = 0; i < shown.length;) {
+        let j = i;
+        while (j + 1 < shown.length && shown[j + 1] === shown[j] + 1) j++;
+        bars.push({ ev, row, col: shown[i], span: j - i + 1, cutL: ev.start < days[shown[i]], cutR: addDays(days[shown[j]], 1) < ev.end });
+        i = j + 1;
+      }
+    }
+    return { bars, rows, more };
+  }
 
   /* ---- the day's own blocks: Domestic, and Wind Down, Sleep, Morning Routine back to back ----
      (Junyan, 2026-11-21: "suggestions in the day for a Domestic block (1 hr if possible but less if necessary) a Wind
@@ -386,22 +428,21 @@
     return v > 0 ? clamp(v, 8, HOUR.max) : HOUR.start;
   }
 
-  /* ---- looks (Junyan, 2026-11-11: "Can you give me three more colour schemes. Make it really inspirational for a
-     dancer and business owner"). Ink is the plain :root palette in calendar.html; each other look (or half of a
-     look) is one :root[data-look="<face>"] block of variables there. This table only feeds the swatches in the menu
-     sheet and the theme-color tag (theme is the header bar colour); still/test/calendar-look.test.mjs checks it
-     matches the CSS. The choice is kept per device in localStorage "cal-look" and put on in the page head, before
+  /* ---- looks. Ink is the plain :root palette in calendar.html; each half of Studio is one
+     :root[data-look="<face>"] block of variables there. This table only feeds the tiles in Settings > Look (blue is
+     the look's own blue, the one colour of his events) and the theme-color tag (theme is the header bar colour);
+     still/test/calendar-look.test.mjs checks it matches the CSS. Two more looks, "stage" and "velvet", were dropped
+     on 2026-11-29 (Junyan, wf23: "Drop the velget and brass and stage lightsas I don't like them at all."): a device
+     that saved one opens in Studio, because lookId sends every name that is not in this table to Studio. The choice is kept per device in localStorage "cal-look" and put on in the page head, before
      the first paint. ---- */
   /* Studio (Junyan, 2026-11-11: "Let's go wtih the calendar mode with the night mode for when it's night") is the
      default since then: the light Studio Morning look from sunrise to sunset and a charcoal night look from sunset
      to sunrise. Its two halves are two CSS blocks, data-look="studio-day" and "studio-night"; lookFace picks one. */
   const LOOKS = [
     { id: "studio", name: "Studio",
-      day: { face: "studio-day", bg: "#faf6ef", theme: "#fffdf9", accent: "#d24a22", ink: "#1f1b16", gels: ["#9a7d00", "#0e8fa3", "#c7317f"], scheme: "light" },
-      night: { face: "studio-night", bg: "#1c1c1c", theme: "#262626", accent: "#ff7a59", ink: "#e6e6e6", gels: ["#fbbf24", "#22d3ee", "#f472b6"], scheme: "dark" } },
-    { id: "ink", name: "Ink", bg: "#0e1015", theme: "#14171e", accent: "#ff4f5e", ink: "#f2f4f8", gels: ["#fbbf24", "#22d3ee", "#f472b6"], scheme: "dark" },
-    { id: "stage", name: "Stage Lights", bg: "#120d1a", theme: "#1d1529", accent: "#ffc857", ink: "#f7f1fb", gels: ["#e08000", "#2ee0e8", "#ff4fae"], scheme: "dark" },
-    { id: "velvet", name: "Velvet & Brass", bg: "#0b1a17", theme: "#11251f", accent: "#c8a46a", ink: "#f3ead8", gels: ["#f5cc1f", "#3cc6c0", "#d9668f"], scheme: "dark" },
+      day: { face: "studio-day", bg: "#faf6ef", theme: "#fffdf9", accent: "#d24a22", ink: "#1f1b16", blue: "#2563c8", scheme: "light" },
+      night: { face: "studio-night", bg: "#1c1c1c", theme: "#262626", accent: "#ff7a59", ink: "#e6e6e6", blue: "#60a5fa", scheme: "dark" } },
+    { id: "ink", name: "Ink", bg: "#0e1015", theme: "#14171e", accent: "#ff4f5e", ink: "#f2f4f8", blue: "#60a5fa", scheme: "dark" },
   ];
   const DEFAULT_LOOK = "studio";
   /** Looks that were replaced, by the look that took their place: Studio Morning (light) and Studio Evening (dark)
@@ -618,7 +659,7 @@
   const clock = (min) => { const h = Math.floor(min / 60) % 24; return `${h % 12 || 12}:${String(min % 60).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 
   root.CalCore = { wall, instant, offset, addDays, dowOf, weekStart, isoWeek, addMonths, monthKey, monthsFor,
-    KINDS, MODES, modeOf, guessKind, kindOf, layout, pieces, coversDay, routineBlocks, mealBlocks, mealIcon, MEALS, ROUTINE, BEDTIME, bedtimeOf, nightIcon, floats, floatPiece, tailHours, orderBetween, groupOf, dropTask, blockMinutes, hm, dur, SWIPE, swipeLock, swipeCommit, HOUR, pinchHeight, hourMin, pinchMinute, pinchScroll, cardFit, cardTime, startHour, LOOKS, lookId, startLook, LOOK_RESET, placeOf, sunTimes, sunHalf, lookFace, tripCards, tripLinks, homeFit, homeShift,
+    KINDS, MODES, modeOf, guessKind, kindOf, layout, pieces, coversDay, manyDays, allDayRows, routineBlocks, mealBlocks, mealIcon, MEALS, ROUTINE, BEDTIME, bedtimeOf, nightIcon, floats, floatPiece, tailHours, orderBetween, groupOf, dropTask, blockMinutes, hm, dur, SWIPE, swipeLock, swipeCommit, HOUR, pinchHeight, hourMin, pinchMinute, pinchScroll, cardFit, cardTime, startHour, LOOKS, lookId, startLook, LOOK_RESET, placeOf, sunTimes, sunHalf, lookFace, tripCards, tripLinks, homeFit, homeShift,
     sheetForm, sheetWhen, sheetPatch, locationPatch, sheetLength, sheetLen, sheetStart, sheetEnd, sheetDay, sheetEndDay, sheetAllDay, notesRich, notesText, dayText, clock, toMin };
 })(typeof window !== "undefined" ? window : globalThis);
 
@@ -1238,8 +1279,8 @@
   const birthdayChip = (n) => (n > 0 ? (n > 1 ? "🎂 " + n : "🎂") : "");
   /** Caney's calendar, found by its name the way the page finds the staff one. The server names it "Caney" (still-api PLANNER_CALS). */
   const isCaneyCal = (cal) => !!(cal && /caney/i.test(cal.name || ""));
-  /** A timed event on Caney's calendar: hers, not his to do, so the page draws it faded. A Suggested ghost and an all-day event keep their own looks. */
-  const isHers = (e, cal) => !!(e && !e.ghost && !e.allDay && isCaneyCal(cal));
+  /** An event on Caney's calendar, timed or all-day: hers, not his to do, so the page draws it in her grey (her all-day events too since Junyan, 2026-11-29, oc2: "change her all-day event s to match the way her calendar events are on the cal"). A Suggested ghost keeps its own look. */
+  const isHers = (e, cal) => !!(e && !e.ghost && isCaneyCal(cal));
   /** What he is doing now and what he does next, from a time-sorted list of his timed events (Junyan, 2026-11-28, wf2: "2 yes"): hers (isHers) are set aside, since he works while she does them. */
   const pickNow = (events, now, calOf) => {
     const his = events.filter((e) => !isHers(e, calOf(e.calId)));
