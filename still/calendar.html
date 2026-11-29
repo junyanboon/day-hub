@@ -1266,9 +1266,19 @@ S.n = S.n === "m" ? "m" : +S.n || 3;
   Object.defineProperty(S, "cur", { enumerable: true, get: () => cur,
     set(v) { if (CalHook.on && v !== cur) CalHook.on("day", { from: cur, to: v, stack: new Error().stack }); cur = v; } }); }
 try { const c = JSON.parse(store.get(CACHE_KEY) || "{}"); S.cals = c.cals || []; S.months = c.months || {}; S.sugg = c.sugg || []; } catch {}
-/* A server suggestion he cancelled: id -> the timer that will send the skip (0 once it is sent). It is hidden from the moment he presses
-   Cancel; the skip goes to the server only when the Undo note is gone, because the server cannot take a skip back (skipSugg). */
-const SGCUT = new Map();
+/* Server suggestions he cancelled (skipSugg), id -> where its skip stands. All four hide the block:
+     "wait"  Undo is on offer; the timer in SGT sends the skip when the note goes (the server cannot take a skip back)
+     "send"  the skip is on its way
+     "left"  cancelled on an earlier load of the page, which closed before the server had the skip: sent on this load (sgLeft)
+     "done"  the server has it
+   The ids the server does not have yet are also kept in this browser (SGKEY), so a Cancel is not lost when the phone closes the app. */
+const SGCUT = new Map(), SGT = {}, SGKEY = "cal-sugg-cut";
+try { for (const id of JSON.parse(store.get(SGKEY) || "[]")) SGCUT.set(id, "left"); } catch {}
+function sgSet(id, st) {
+  clearTimeout(SGT[id]); delete SGT[id];
+  if (st) SGCUT.set(id, st); else SGCUT.delete(id);
+  store.set(SGKEY, JSON.stringify([...SGCUT].filter(([, v]) => v !== "done").map(([k]) => k)));
+}
 function saveCache() {
   const keep = {}, now = C.monthKey(today());
   for (const [k, v] of Object.entries(S.months)) if (Math.abs(monthDiff(k, now)) <= 2) keep[k] = v;
@@ -1309,9 +1319,10 @@ async function authMe() {
 /** The note at the bottom. With undo (a function) it carries an Undo button and stays UNDO_MS; when it goes, the button goes with it. */
 const UNDO_MS = 5000;
 function toast(msg, { bad = false, undo = null } = {}) {
-  const t = $("#toast"), off = () => { t.classList.remove("on", "act"); t.querySelector("button")?.remove(); };
+  const t = $("#toast"), off = () => { clearTimeout(toast.t); t.classList.remove("on", "act"); t.querySelector("button")?.remove(); toast.undo = null; };
   t.textContent = msg; t.classList.toggle("bad", bad); t.classList.toggle("act", !!undo); t.classList.add("on");
-  if (undo) { const b = document.createElement("button"); b.textContent = "Undo"; b.onclick = () => { clearTimeout(toast.t); off(); undo(); }; t.append(b); }
+  if (undo) { const b = document.createElement("button"); b.textContent = "Undo"; b.onclick = () => { off(); undo(); }; t.append(b); }
+  toast.undo = undo; toast.off = off;   // sendSkip takes the note down when its Undo can no longer work
   clearTimeout(toast.t); toast.t = setTimeout(off, undo ? UNDO_MS : bad ? 6000 : 2200);
 }
 function status(s) { $("#status").textContent = s || ""; }
@@ -1443,7 +1454,7 @@ async function loadSide() {
   if (!authed()) return;
   await Promise.all([
     api("/planner/calendars").then((d) => { S.cals = d.calendars || []; }).catch((e) => toast("Calendars: " + e.message, { bad: true })),
-    api("/planner/suggestions").then((d) => { S.sugg = d.suggestions || []; }).catch(() => {}),
+    api("/planner/suggestions").then((d) => { S.sugg = d.suggestions || []; sgLeft(); }).catch(() => {}),
     cmLoadPlaces(),
   ]);
   saveCache(); render();
@@ -2183,7 +2194,7 @@ async function acceptSugg(g, over = {}) {
     One the calendar made is kept in this browser (RSKIP). One from the server is hidden here at once and the skip is sent when the
     Undo note is gone (the server has no way to take a skip back); a skip the server refuses brings the block back with its words. */
 function skipSugg(g) {
-  const note = (g.allDay ? g.start : C.wall(g.s, S.tz).day) === today() ? "Cancelled for today" : "Cancelled for that day";
+  const note = (g.allDay ? String(g.start).slice(0, 10) : C.wall(g.s, S.tz).day) === today() ? "Cancelled for today" : "Cancelled for that day";
   let undo;
   if (g.auto) {
     const k = routineSkips(), old = C.addDays(today(), -7);
@@ -2191,18 +2202,23 @@ function skipSugg(g) {
     k[g.id] = 1; store.set(RSKIP, JSON.stringify(k));
     undo = () => { const k = routineSkips(); delete k[g.id]; store.set(RSKIP, JSON.stringify(k)); render(); };
   } else {
-    clearTimeout(SGCUT.get(g.id)); SGCUT.set(g.id, setTimeout(() => sendSkip(g.id), UNDO_MS)); saveCache();
-    undo = () => { if (!SGCUT.get(g.id)) return; clearTimeout(SGCUT.get(g.id)); SGCUT.delete(g.id); saveCache(); render(); };   // already sent: too late
+    sgSet(g.id, "wait"); SGT[g.id] = setTimeout(() => sendSkip(g.id), UNDO_MS); saveCache();
+    undo = Object.assign(() => { if (SGCUT.get(g.id) !== "wait") return; sgSet(g.id, null); saveCache(); render(); }, { id: g.id });
   }
   suggDone(); toast(note, { undo }); render();
 }
-/** Tell the server a cancelled suggestion is skipped. leaving: the page is going away, so the request must outlive it. */
+/** Tell the server a cancelled suggestion is skipped. leaving: the page is out of sight or going away, so the request must outlive it,
+    and one that fails is kept for the next load, not shown to nobody. */
 function sendSkip(id, leaving) {
-  clearTimeout(SGCUT.get(id)); SGCUT.set(id, 0);
+  sgSet(id, "send"); if (toast.undo?.id === id) toast.off();   // too late for Undo, so its note goes
   api("/planner/suggestions/skip", { method: "POST", body: JSON.stringify({ id }), keepalive: !!leaving })
-    .then(() => { S.sugg = S.sugg.filter((x) => x.id !== id); saveCache(); })
-    .catch((e) => { SGCUT.delete(id); saveCache(); toast(e.message, { bad: true }); render(); });
+    .then(() => { sgSet(id, "done"); S.sugg = S.sugg.filter((x) => x.id !== id); saveCache(); })
+    .catch((e) => { if (leaving) return sgSet(id, "left"); sgSet(id, null); saveCache(); toast(e.message, { bad: true }); render(); });
 }
+/** The page is out of sight or going away: send every skip the server does not have yet (the phone may close the app without a word). */
+function sgFlush() { for (const [id, st] of SGCUT) if (st === "wait" || st === "left") sendSkip(id, true); }
+/** With the server's list just read: a Cancel left from an earlier load is sent now if the server still offers it, and forgotten if not. */
+function sgLeft() { for (const [id, st] of SGCUT) if (st === "left") { if (S.sugg.some((g) => g.id === id && g.status === "open")) sendSkip(id); else sgSet(id, null); } }
 
 /* ---------- a block type's own page (its real content comes in later tickets) ---------- */
 function renderPage() {
@@ -4168,8 +4184,8 @@ function setup() {
   addEventListener("focus", () => { if (S.tab !== "event" && authed()) { refresh(); loadSide(); } });
   setInterval(() => { showLook(); tickNow(); if (S.tab === "now" && S.page === "cal" && !dragging) paintPanel(); renderRail(); }, 30000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) showLook(); });
-  /* leaving the page while a cancelled server suggestion's Undo is still on offer: send its skip now, so the cancel is not lost */
-  addEventListener("pagehide", () => { for (const [id, t] of SGCUT) if (t) sendSkip(id, true); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) sgFlush(); });
+  addEventListener("pagehide", sgFlush);
 }
 /** Open or close the hidden readout; its script loads the first time only. */
 function readout() {

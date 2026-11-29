@@ -1,6 +1,6 @@
 // Accept or Cancel on the dashed block, and no Suggestions list (calendar suggestions slice 01; Junyan, 2026-11-28: "I need to accept it
 // or cancel it", "I don't want a suggestions section at all suggestions only show up on the calendar itself", "9 yes").
-// On a computer (1280 wide) and two phone sizes (375 x 812 and 375 x 667), with the clock fixed at Wed Nov 25 2026, 10:00 am Toronto:
+// On a computer (1280 wide) and two phone sizes (375 x 812 twice, and 375 x 667), with the clock fixed at Wed Nov 25 2026, 10:00 am Toronto:
 //  - with suggestions present, no "Suggestions" heading, list or count is in the page;
 //  - a click or tap on a dashed block adds nothing by itself; it opens the panel (computer) or the sheet (phone) with the line
 //    "Suggested by ...", the title, the day and time, the Calendar picker, then Cancel (left) and Accept (right). On the phone none
@@ -10,7 +10,9 @@
 //  - Accept posts the event once, the block turns solid and the note says "Added to <calendar>"; a failed post leaves it dashed
 //    with the server's words;
 //  - a server suggestion (sg_) opens the same panel; Cancel with Undo sends nothing, Cancel left alone sends one skip, a skip the
-//    server refuses brings the block back with its words, and a reload right after Cancel still sends the skip.
+//    server refuses brings the block back with its words, and a reload right after Cancel still sends the skip. When the page goes
+//    out of sight inside the Undo time the skip is sent at once; if the phone closes the app before the server has it, the cancel
+//    is kept on the device and sent the next time the page opens.
 // The stand-in server's own plans are set aside (as in calendar-meals.e2e); nothing here touches a real calendar.
 // Not covered: WebKit and a real iPhone. Needs playwright-core.
 //   PW_DIR=<folder with node_modules/playwright-core> node still/test/e2e/calendar-suggest-block.e2e.mjs
@@ -45,13 +47,14 @@ try {
     ["computer", { viewport: { width: 1280, height: 860 } }],
     ["phone", { viewport: { width: 375, height: 812 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }],
     ["small phone", { viewport: { width: 375, height: 667 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }],
+    ["phone, app closed", { viewport: { width: 375, height: 812 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }],
   ];
   for (const [label, opts] of sizes) {
     if (process.env.ONLY && process.env.ONLY !== label) continue;
     const server = spawn(process.execPath, [path.join(here, "calendar-dev.mjs"), String(PORT)], { stdio: ["ignore", "pipe", "inherit"], env: { ...process.env, DEV_NOW: NOW, TZ: "America/Toronto", DEV_NO_WIND: "1" } });
     await serverReady(server);
     try {
-      const phone = label !== "computer", small = label === "small phone";
+      const phone = label !== "computer", small = label === "small phone", closed = label === "phone, app closed";
       const baseIds = new Set((await (await fetch(BASE + "/planner/events?from=2020-01-01T00:00:00Z&to=2031-01-01T00:00:00Z", { headers: KEY })).json()).events.map((e) => e.id));
       for (const e of SEED) await fetch(BASE + "/planner/event", { method: "POST", headers: KEY, body: JSON.stringify(e) });
       const ctx = await browser.newContext({ ...opts, timezoneId: "America/Toronto" });
@@ -68,7 +71,7 @@ try {
         await route.fulfill({ response: res, json: { ...j, events: (j.events || []).filter((e) => !baseIds.has(e.id)) } });
       });
       stubOpenMeteo(page);
-      await page.addInitScript(() => { localStorage.setItem("quest-key", "test"); });
+      await page.addInitScript(() => { try { localStorage.setItem("quest-key", "test"); } catch {} });   // about:blank (the closed app, below) has no storage
       const dayView = async (d) => { await page.evaluate(() => setN(1)); await sleep(300); await page.evaluate((x) => goTo(x, false), d); await sleep(600); };
       const load = async (d) => { await page.goto(URL_); await page.waitForSelector(".ev", { state: "attached" }); await sleep(900); await dayView(d); };
       /* a block in a day's column, by its title: scrolled into view, then where its middle is */
@@ -193,6 +196,24 @@ try {
         t = await toastNow();
         const acc = sent(n0), ab = acc.length ? JSON.parse(acc[0].body || "{}") : {};
         check(`${label}: Accept posts once with the new title, the block turns solid and the note says "Added to Joint Plans"`, acc.length === 1 && acc[0].path === "/planner/suggestions/accept" && ab.id === "sg_1" && ab.title === "Pack the car" && (await find(FRI, "Pack the car", false))?.border !== "dashed" && !!(await find(FRI, "Pack the car", false)) && (await find(FRI, SG)) === null && t.text === "Added to Joint Plans", J({ acc, t }));
+      } else if (closed) {
+        // he switches apps inside the Undo time and the phone then closes the app without a word (iOS): the cancel must not be lost.
+        // Here every skip this page tries to send fails (counted in __tries), as if the app died before it left; then the page is opened again.
+        await page.evaluate(() => { const real = window.fetch; window.__tries = 0; window.fetch = (u, o) => String(u).includes("/planner/suggestions/skip") ? (window.__tries++, Promise.reject(new TypeError("Failed to fetch"))) : real(u, o); });
+        await hit("#pSkip"); await sleep(300);
+        const gone = (await find(FRI, SG)) === null && sent(n0).length === 0;
+        await page.evaluate(() => { Object.defineProperty(document, "hidden", { configurable: true, get: () => true }); document.dispatchEvent(new Event("visibilitychange")); }); await sleep(400);
+        t = await toastNow();
+        const tries = await page.evaluate(() => window.__tries);
+        check(`${label}: the page going out of sight sends the skip at once, and the Undo note goes with it`, gone && tries === 1 && !t.on && !t.undo && (await find(FRI, SG)) === null, J({ gone, t, tries }));
+        await page.goto("about:blank"); await sleep(300);
+        const held = (await serverSugg()).length;   // the server never got it
+        n0 = writes.length;
+        await load(FRI);
+        let left = 1; for (let i = 0; i < 20 && (left = (await serverSugg()).length); i++) await sleep(150);
+        check(`${label}: the skip never reached the server, yet after the page opens again the block stays gone and the skip is sent then`, held === 1 && left === 0 && (await find(FRI, SG)) === null && sent(n0, "/planner/suggestions/skip").length === 1 && !!(await find(FRI, "Super Veggie")), J({ held, left, sent: sent(n0) }));
+        await load(FRI);
+        check(`${label}: ...and one more reload sends nothing more`, (await find(FRI, SG)) === null && sent(n0, "/planner/suggestions/skip").length === 1, J(sent(n0)));
       } else if (!small) {
         // the server refuses the skip: the block comes back with its words; then a skip that works is sent once and lasts
         const busy = (route) => route.fulfill({ status: 503, contentType: "application/json", body: J({ error: "The server is busy" }) });
