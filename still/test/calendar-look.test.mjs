@@ -5,9 +5,10 @@
 // business owner". Then, on the one light look, Studio Morning: "How about a dark version instead?" (Studio Evening).
 // Then, with a screenshot of Studio Morning and a picture of a charcoal header reading "November 2026": "Let's go wtih
 // the calendar mode with the night mode for when it's night".
-// So the page has four looks (calendar-core.js LOOKS): Studio (the default; its day half is Studio Morning and its
-// night half a neutral charcoal, picked by the sun), Ink (the plain :root block), Stage Lights and Velvet & Brass,
-// each face one :root[data-look="..."] block of variables over Ink's. Every face is checked here the same way: each
+// The page had four looks. Stage Lights and Velvet & Brass were dropped on 2026-11-29 (Junyan, wf23: "Drop the velget
+// and brass and stage lightsas I don't like them at all."), so it has two (calendar-core.js LOOKS): Studio (the
+// default; its day half is Studio Morning and its night half a neutral charcoal, picked by the sun) and Ink (the plain
+// :root block), each face one :root[data-look="..."] block of variables over Ink's. Every face is checked here the same way: each
 // block type a clearly different colour in the same family as Ink, the "now" accent never mistaken for a type,
 // readable text on every event card (past ones too), solid bars, and nothing but colours changed.
 import test from "node:test";
@@ -55,6 +56,52 @@ const hueChroma = (rgb) => { const [, a, b] = lab(rgb); return [(Math.atan2(b, a
 const kinds = C.KINDS.map(([k]) => k);
 const pctOf = (vars, name) => { const v = resolver(vars)(vars[name]); assert.match(v, /^\d+%$/, `--${name}`); return parseFloat(v) / 100; };
 const colour = (vars, name) => { const v = resolver(vars)(vars[name]); assert.match(v, /^#[0-9a-f]{6}$/i, `--${name} = ${v}`); return hex(v); };
+const plain = css.replace(/:root(\[data-look="[\w-]+"\])?\{[^}]*\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
+/** Every rule's declarations, by its exact selector text (a selector written twice keeps both bodies). */
+const RULES = new Map();
+for (const m of plain.matchAll(/([^{}]+)\{([^{}]*)\}/g)) { const s = m[1].trim(); RULES.set(s, (RULES.has(s) ? RULES.get(s) + ";" : "") + m[2].trim()); }
+const rule = (sel) => { assert.ok(RULES.has(sel), `the rule ${sel}`); return RULES.get(sel); };
+/** One declaration's value from a rule, "" when the rule does not set it. */
+const decl = (sel, prop) => (new RegExp(`(?:^|;)\\s*${prop}:([^;]+)`).exec(rule(sel)) || [0, ""])[1].trim();
+const HIS = ":not(.her):not(.ghost):not(.draft)";   // a card of his that is saved: not Caney's, not a Suggested block, not a new unsaved one
+const RING = `.ev${HIS} b::before`, TICK = `.ev.done${HIS} b::before,.day.past .ev${HIS} b::before`;
+
+/** Split at the commas that are not inside brackets. */
+const parts = (str) => { const out = []; let d = 0, cur = ""; for (const ch of str) { if (ch === "(") d++; if (ch === ")") d--; if (ch === "," && !d) { out.push(cur.trim()); cur = ""; } else cur += ch; } out.push(cur.trim()); return out; };
+/** A share as the rules write it: 17%, var(--tint), calc(var(--tint) + 4%). */
+const share = (expr, vars) => {
+  const x = expr.trim(); let m;
+  if ((m = /^([\d.]+)%$/.exec(x))) return m[1] / 100;
+  if ((m = /^var\(--([\w-]+)\)$/.exec(x))) { assert.ok(m[1] in vars, `--${m[1]}`); return share(vars[m[1]], vars); }
+  if ((m = /^calc\((.+) ([+-]) ([\d.]+)%\)$/.exec(x))) return share(m[1], vars) + (m[2] === "+" ? 1 : -1) * m[3] / 100;
+  return assert.fail(`not a share: ${expr}`);
+};
+/** A colour worked out as the browser does it: a hex, a variable, or color-mix(in srgb, a share, b). `c` is the card's own colour (--c). */
+const paint = (expr, vars, c) => {
+  const x = expr.trim(); let m;
+  if (/^#[0-9a-f]{6}$/i.test(x)) return hex(x);
+  if (x === "var(--c)") { assert.ok(c, "var(--c) needs the card's colour"); return c; }
+  if ((m = /^var\(--([\w-]+)\)$/.exec(x))) { assert.ok(m[1] in vars, `--${m[1]}`); return paint(vars[m[1]], vars, c); }
+  if ((m = /^color-mix\(in srgb,(.+)\)$/.exec(x))) {
+    const [a, b] = parts(m[1]), am = /^(.*\S) +([\d.]+%|var\(--[\w-]+\)|calc\(.+\))$/.exec(a);
+    assert.ok(am && b, `a mix of two colours: ${x}`);
+    return mix(paint(am[1], vars, c), share(am[2], vars), paint(b, vars, c));
+  }
+  return assert.fail(`not a colour this file can work out: ${expr}`);
+};
+/** The two bands of a striped card: repeating-linear-gradient(135deg, one 0 6px, two 6px 12px). */
+const bandsOf = (sel, vars, c) => {
+  const m = /^repeating-linear-gradient\((.+)\)$/.exec(decl(sel, "background"));
+  assert.ok(m, `${sel} is striped`);
+  const [angle, one, two] = parts(m[1]);
+  assert.equal(angle, "135deg");
+  assert.match(one, / 0 6px$/); assert.match(two, / 6px 12px$/);
+  return [one.replace(/ 0 6px$/, ""), two.replace(/ 6px 12px$/, "")].map((x) => paint(x, vars, c));
+};
+const DONE = ".ev.done:not(.ghost),.day.past .ev:not(.ghost)", DONE_HOVER = ".ev.done:not(.ghost):hover,.day.past .ev:not(.ghost):hover";
+const DASH = ".ev.draft,.day.past .ev.draft,.day.past .ev.draft:hover,.ev.ghost";
+const STRIPES = [["coming", ".ev.k-commute:not(.ghost)"], ["coming, hovered", ".ev.k-commute:not(.ghost):hover"],
+  ["finished", ".ev.done.k-commute:not(.ghost),.day.past .ev.k-commute:not(.ghost)"], ["finished, hovered", ".ev.done.k-commute:not(.ghost):hover,.day.past .ev.k-commute:not(.ghost):hover"]];
 
 
 /** Every face the page can wear: Ink (the plain :root), the other looks, and the two halves of Studio. Each face has
@@ -66,12 +113,36 @@ const rgbaOf = (s) => { const m = /^rgba?\(([^)]*)\)$/.exec(s); assert.ok(m, s);
 const at = (iso) => Date.parse(iso);
 const TOR = "America/Toronto";
 
-test("the looks: Studio first and the default, then Ink, Stage Lights and Velvet & Brass", () => {
-  assert.deepEqual(C.LOOKS.map((l) => l.name), ["Studio", "Ink", "Stage Lights", "Velvet & Brass"]);
+test("the looks: Studio first and the default, then Ink, and no other", () => {
+  assert.deepEqual(C.LOOKS.map((l) => l.name), ["Studio", "Ink"]);
   assert.equal(C.lookId(null), "studio"); assert.equal(C.lookId("nonsense"), "studio");
-  for (const id of ["ink", "stage", "velvet", "studio"]) assert.equal(C.lookId(id), id);
-  assert.deepEqual(faceIds, ["studio-day", "studio-night", "ink", "stage", "velvet"]);
+  for (const id of ["ink", "studio"]) assert.equal(C.lookId(id), id);
+  assert.deepEqual(faceIds, ["studio-day", "studio-night", "ink"]);
   for (const id of faceIds.filter((f) => f !== "ink")) assert.ok(blockOf(id), `no :root[data-look="${id}"] block`);
+});
+
+/* Junyan, 2026-11-29 (wf23): "Drop the velget and brass and stage lightsas I don't like them at all." */
+test("Stage Lights and Velvet & Brass are gone: not in the Look row, no block of colours, no word of them on the page", () => {
+  assert.ok(!C.LOOKS.some((l) => /stage|velvet/i.test(l.id + l.name)), "still in LOOKS");
+  assert.ok(!blockOf("stage") && !blockOf("velvet"), "a block of their colours is left in the CSS");
+  assert.deepEqual([...css.matchAll(/data-look="([\w-]+)"/g)].map((m) => m[1]), ["studio-day", "studio-night"], "the only look blocks");
+  assert.doesNotMatch(html, /Stage Lights|Velvet|data-look="(stage|velvet)"/);
+});
+
+test("a device that saved a dropped look opens in Studio, on the first paint too, and the saved word is never put on the page", () => {
+  const box = (init) => { const m = new Map(Object.entries(init)); return { m, getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
+  const noon = at("2026-11-11T12:00:00-05:00"), late = at("2026-11-11T22:00:00-05:00");
+  for (const old of ["stage", "velvet"]) {
+    assert.equal(C.lookId(old), "studio", `lookId(${old})`);
+    /* the hard case: the one-time reset already ran on this device, and he tapped the look after it */
+    const s = box({ "cal-look": old, "cal-look-reset": C.LOOK_RESET });
+    assert.equal(C.startLook(s), "studio", `saved ${old} after the reset`);
+    assert.deepEqual(C.lookFace(C.startLook(s), noon, TOR), { face: "studio-day", theme: "#fffdf9", scheme: "light" }, "the head script's face by day");
+    assert.deepEqual(C.lookFace(old, late, TOR), { face: "studio-night", theme: "#262626", scheme: "dark" }, "and by night");
+  }
+  assert.match(head, /id = CalCore\.startLook\(localStorage\)[^\n]*\n[^\n]*\n\s*var f = CalCore\.lookFace\(id, Date\.now\(\), tz\);\n\s*if \(f\.face\) document\.documentElement\.dataset\.look = f\.face;/, "the head puts on the face lookFace gives, never the saved word");
+  assert.match(html, /look: C\.lookId\(store\.get\("cal-look"\)\)/, "the page's own copy of the look goes through lookId too");
+  assert.equal(C.LOOK_RESET, "2026-11-11-studio", "no new reset: a saved Ink stays Ink");
 });
 
 test("a saved Studio Morning or Studio Evening opens in Studio; Studio Evening is gone", () => {
@@ -89,9 +160,9 @@ test("once on every device, the look saved while trying them is forgotten, so it
     assert.equal(C.startLook(s), "studio", `saved ${old}`);
     assert.equal(s.getItem("cal-look"), null);
     assert.equal(s.getItem("cal-look-reset"), C.LOOK_RESET);
-    s.setItem("cal-look", "velvet");
-    assert.equal(C.startLook(s), "velvet", "his tap after the reset is kept");
-    assert.equal(C.startLook(s), "velvet", "and kept on every load after");
+    s.setItem("cal-look", "ink");
+    assert.equal(C.startLook(s), "ink", "his tap after the reset is kept");
+    assert.equal(C.startLook(s), "ink", "and kept on every load after");
   }
   const page = html.slice(html.indexOf("</head>"));
   assert.match(page, /store\.set\("cal-look", S\.look\)/, "a tap saves the look, Ink and Studio included");
@@ -125,27 +196,32 @@ test("big shadows and the pop-up dimmer go through --lift, so the light look can
   const day = varsFor("studio-day");
   assert.ok(parseFloat(day["lift-k"]) <= 0.5, "the cream look's shadows are at most half as strong");
   assert.notEqual(day.lift, "#000000", "and warm, not black");
-  for (const id of ["ink", "stage", "velvet", "studio-night"]) assert.equal(varsFor(id)["lift-k"], "1", `${id} keeps its shadows`);
+  for (const id of ["ink", "studio-night"]) assert.equal(varsFor(id)["lift-k"], "1", `${id} keeps its shadows`);
 });
 
 for (const id of faceIds) {
   const vars = varsFor(id), R = resolver(vars);
-  test(`${id}: every block type takes a palette colour, all clearly different, each in its Ink colour family`, () => {
-    const inkC = Object.fromEntries(kinds.map((k) => [k, colour(base, "k-" + k)]));
-    const cs = kinds.map((k) => { assert.match(vars["k-" + k], /^var\(--[a-z]+\)$/, `--k-${k} should name a palette colour`); return colour(vars, "k-" + k); });
-    for (let i = 0; i < kinds.length; i++) for (let j = i + 1; j < kinds.length; j++) {
-      const d = deltaE(cs[i], cs[j]);
-      assert.ok(d >= 10, `${kinds[i]} and ${kinds[j]} are too alike (deltaE ${d.toFixed(1)})`);
+  /* One colour (Junyan, 2026-11-28: "Also maybe the number of colours is just too many and a more simple design is better.", then
+     "I like the monocolour"; 2026-11-29, "18 yes" to the spec). Every block type of his is the look's own blue; the type is told by its
+     icon. The 15 --k-* variables stay (the page and its rules use them) and all point at one variable, --mine, set once in the plain
+     :root. No look overrides it, so a look can never bring a second card colour back. */
+  test(`${id}: every block type is the one colour, the look's own blue`, () => {
+    assert.equal(base.mine, "var(--blue)", "--mine is the look's blue, set once in the plain :root");
+    if (id !== "ink") assert.doesNotMatch(blockOf(id), /--mine:|--k-[a-z]+:|--key:/, `${id} overrides the one colour, a type colour or the key gold`);
+    /* the blues, as they were before the fold (spec NOTES § 6): the fold moves no palette colour */
+    const blues = { ink: "#60a5fa", "studio-day": "#2563c8", "studio-night": "#60a5fa" };
+    assert.equal(R(vars.mine).toLowerCase(), blues[id], "--mine");
+    const [h, c] = hueChroma(colour(vars, "mine"));
+    assert.ok(h > 250 && h < 300 && c > 30, `the one colour reads as blue (hue ${h.toFixed(0)}, chroma ${c.toFixed(0)})`);
+    for (const k of kinds) {
+      assert.equal(vars["k-" + k], "var(--mine)", `--k-${k} should be the one colour`);
+      assert.equal(R(vars["k-" + k]).toLowerCase(), blues[id], `--k-${k}`);
+      assert.ok(css.includes(`.k-${k}{--c:var(--k-${k})}`), `.k-${k} still hands its colour to --c (types, icons and saved data do not change)`);
     }
-    for (const [i, k] of kinds.entries()) {
-      const [h0, c0] = hueChroma(inkC[k]), [h, c] = hueChroma(cs[i]);
-      if (c0 < 20) { assert.ok(c < 30, `${k} should stay a quiet grey-ish colour (chroma ${c.toFixed(0)})`); continue; }
-      let dh = Math.abs(h - h0); if (dh > 180) dh = 360 - dh;
-      assert.ok(dh <= 30, `${k} left its Ink colour family (hue moved ${dh.toFixed(0)} degrees)`);
-    }
+    assert.equal(new Set(kinds.map((k) => R(vars["k-" + k]))).size, 1, "exactly one card colour");
   });
 
-  test(`${id}: the now accent can never be mistaken for a block type (Studio On-Site and Dance included)`, () => {
+  test(`${id}: the now accent can never be mistaken for the one colour of his events`, () => {
     const now = colour(vars, "now");
     assert.equal(R(vars.accent), R(vars.now), "--accent and --now are one colour");
     for (const k of kinds) {
@@ -158,31 +234,44 @@ for (const id of faceIds) {
     assert.ok(contrast(todayText, todayBg) >= 4.5, `Today button ${contrast(todayText, todayBg).toFixed(2)}:1`);
   });
 
-  test(`${id}: titles read at 4.5:1 or better on every card, pill and month chip, and so do the times`, () => {
-    const bg = colour(vars, "bg"), bar = colour(vars, "bar");
-    const fill = pctOf(vars, "ev-fill"), pill = pctOf(vars, "pill-fill"), tp = pctOf(vars, "ev-title"), sp = pctOf(vars, "ev-time-p");
-    const titleOn = colour(vars, "ev-ink"), timeOn = colour(vars, "ev-time");
-    for (const k of kinds) {
-      const c = colour(vars, "k-" + k), title = mix(c, tp, titleOn), time = mix(c, sp, timeOn);
-      for (const [where, bgc, ink] of [["card", mix(c, fill, bg), title], ["card time", mix(c, fill, bg), time], ["all-day pill", mix(c, pill, bar), title], ["month chip", mix(c, pill, bg), title]]) {
-        assert.ok(contrast(ink, bgc) >= 4.5, `${k} ${where}: ${contrast(ink, bgc).toFixed(2)}:1`);
-      }
-      assert.ok(contrast(c, bg) >= 3, `${k}: its colour bar ${contrast(c, bg).toFixed(2)}:1 on the background`);
+  /* The Todoist look (slice 02): the colours are read from the rules themselves and worked out as the browser mixes them, so a change
+     to a rule or to a look's variables is checked, not a copy of the numbers. */
+  test(`${id}: his titles and times read at 4.5:1 or better on every card: coming, hovered, finished, dashed`, () => {
+    const c = colour(vars, "mine"), P = (sel, prop) => paint(decl(sel, prop), vars, c), bg = colour(vars, "bg"), bar = colour(vars, "bar");
+    const title = P(".ev", "color"), time = P(".ev small", "color"), overTitle = P(DONE, "color"), overTime = P(".ev.done small,.day.past .ev small", "color");
+    const cards = [["card", P(".ev", "background"), title, time], ["hovered card", P(".ev:hover", "background"), title, time],
+      ["finished card", P(DONE, "background"), overTitle, overTime], ["finished card, hovered", P(DONE_HOVER, "background"), overTitle, overTime],
+      ["dashed block", P(DASH, "background"), P(DASH, "color"), time], ["dashed block on a past day", P(DASH, "background"), P(DASH, "color"), overTime]];
+    for (const [where, fill, t, tm] of cards) {
+      assert.ok(contrast(t, fill) >= 4.5, `${where}: title ${contrast(t, fill).toFixed(2)}:1`);
+      assert.ok(contrast(tm, fill) >= 4.5, `${where}: time ${contrast(tm, fill).toFixed(2)}:1`);
     }
+    assert.ok(contrast(c, P(".ev", "background")) >= 3, `the ring on its card ${contrast(c, P(".ev", "background")).toFixed(2)}:1`);
+    assert.ok(contrast(c, P(".ev:hover", "background")) >= 3, `the ring on a hovered card ${contrast(c, P(".ev:hover", "background")).toFixed(2)}:1`);
+    const edge = paint(/dashed (.+)$/.exec(decl(DASH, "border"))[1], vars, c);
+    assert.ok(contrast(edge, bg) >= 3, `the dashed outline on the page ${contrast(edge, bg).toFixed(2)}:1`);
     for (const t of ["ink", "soft"]) assert.ok(contrast(colour(vars, t), bg) >= 4.5, `--${t} on the background`);
     assert.ok(contrast(colour(vars, "faint"), bar) >= 3.9, "--faint on the bar");
   });
 
-  test(`${id}: an event that is over is paler but its title still reads at 4.5:1 or better`, () => {
-    const bg = colour(vars, "bg"), fill = pctOf(vars, "dim-fill"), tp = pctOf(vars, "dim-title"), ink = colour(vars, "dim-ink");
-    assert.ok(fill < pctOf(vars, "ev-fill"), "the card is paler than a coming one");
-    for (const k of kinds) {
-      const c = colour(vars, "k-" + k), card = mix(c, fill, bg), title = mix(c, tp, ink);
-      assert.ok(contrast(title, card) >= 4.5, `${k} done: ${contrast(title, card).toFixed(2)}:1`);
-      // the same card under the pointer (4% more colour), and its time line in --dim-time
-      const hover = mix(c, fill + 0.04, bg), time = colour(vars, "dim-time");
-      assert.ok(contrast(title, hover) >= 4.5, `${k} done, hovered: ${contrast(title, hover).toFixed(2)}:1`);
-      assert.ok(contrast(time, hover) >= 4.5, `${k} done, its time: ${contrast(time, hover).toFixed(2)}:1`);
+  test(`${id}: a finished card is paler than one still to come, and its tick reads on its circle`, () => {
+    const c = colour(vars, "mine"), P = (sel, prop) => paint(decl(sel, prop), vars, c), bg = colour(vars, "bg");
+    assert.ok(contrast(P(DONE, "background"), bg) < contrast(P(".ev", "background"), bg), "a finished card sits closer to the page than a coming one");
+    /* On cream the two fills sit close (a paler finished fill drew as plain grey, not blue), so the grey title carries it too. */
+    const greyer = contrast(P(DONE, "color"), bg) / contrast(P(".ev", "color"), bg);
+    assert.ok(greyer <= 0.75, `its title is clearly greyer than a coming one's (${greyer.toFixed(2)} of its contrast)`);
+    const blueLeft = deltaE(P(DONE, "background"), paint("var(--chip-done)", vars));
+    assert.ok(blueLeft >= 2, `and its fill still carries some of the blue (deltaE ${blueLeft.toFixed(1)} from the plain chip)`);
+    assert.ok(contrast(P(TICK, "color"), P(TICK, "background")) >= 3, `the tick on its circle ${contrast(P(TICK, "color"), P(TICK, "background")).toFixed(2)}:1`);
+  });
+
+  test(`${id}: the all-day pill and the Month view's all-day chip are the same quiet card, and their titles read at 4.5:1 or better`, () => {
+    const c = colour(vars, "mine"), P = (sel, prop) => paint(decl(sel, prop), vars, c);
+    for (const sel of [".pill", ".mday .p.ad"]) {
+      assert.equal(decl(sel, "background"), decl(".ev", "background"), `${sel}: the card's own fill`);
+      assert.equal(decl(sel, "color"), "var(--ink)", `${sel}: the title is the plain ink`);
+      assert.doesNotMatch(rule(sel), /inset/, `${sel}: no bar down the left`);
+      assert.ok(contrast(P(sel, "color"), P(sel, "background")) >= 4.5, `${sel}: title ${contrast(P(sel, "color"), P(sel, "background")).toFixed(2)}:1`);
     }
   });
 
@@ -214,7 +303,8 @@ test("the past-event rule dims by colour, never by see-through", () => {
   const rules = css.replace(/:root(\[data-look="[\w-]+"\])?\{[^}]*\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
   assert.doesNotMatch(rules, /\.ev\.done\{[^}]*opacity/);
   assert.doesNotMatch(rules, /\.day\.past \.ev[,{][^}]*opacity/);
-  assert.match(rules, /\.ev\.done:not\(\.ghost\),\.day\.past \.ev:not\(\.ghost\)\{background:color-mix\(in srgb,var\(--c\) var\(--dim-fill\),var\(--bg\)\);color:color-mix\(in srgb,var\(--c\) var\(--dim-title\),var\(--dim-ink\)\)\}/);
+  assert.equal(rule(DONE), "background:color-mix(in srgb,var(--c) var(--tint-done),var(--chip-done));color:var(--dim-ink)", "a paler chip with less of the colour, and a grey title");
+  for (const sel of RULES.keys()) if (/\.ev\b/.test(sel) && !/\.dragging|\.ei\b/.test(sel)) assert.doesNotMatch(RULES.get(sel), /opacity/, `${sel}: a card is never see-through`);
 });
 
 test("the top and bottom bars are solid: no blur, no see-through backgrounds, no sky gradient", () => {
@@ -257,14 +347,14 @@ test("Studio's night half is a neutral charcoal like his picture, with the same 
   const [hd] = hueChroma(colour(d, "now")), [hn] = hueChroma(colour(n, "now"));
   assert.ok(Math.abs(hd - hn) <= 15, `one coral family (hue ${hd.toFixed(0)} by day, ${hn.toFixed(0)} by night)`);
   assert.ok(lab(colour(n, "now"))[0] > lab(colour(d, "now"))[0] + 10, "brighter at night");
-  for (const id of ["ink", "stage", "velvet"]) assert.ok(deltaE(colour(n, "bg"), colour(varsFor(id), "bg")) >= 4, `night apart from ${id}`);
+  assert.ok(deltaE(colour(n, "bg"), colour(varsFor("ink"), "bg")) >= 4, "night apart from Ink");
 });
 
 test("Studio's day half is Studio Morning exactly as PR 125 shipped it", () => {
   const was = { amber: "#9a7d00", orange: "#a35a0a", lime: "#4f9418", emerald: "#14946a", cyan: "#0e8fa3", blue: "#2563c8", indigo: "#6358d0",
     purple: "#9a46c8", pink: "#c7317f", slate: "#5f6f86", sand: "#a1865a", stone: "#857d77", red: "#c42b3c", bg: "#faf6ef", bar: "#fffdf9",
     raise: "#f4eee4", raise2: "#e8dfd1", ink: "#1f1b16", soft: "#5e554a", faint: "#736a5e", now: "#d24a22", "on-accent": "#ffffff",
-    "accent-ink": "#b23a17", "ev-fill": "14%", "pill-fill": "16%", "ev-title": "50%", "ev-ink": "#1f1b16", "ev-time": "#4a4239", status: "#fffdf9" };
+    "accent-ink": "#b23a17", status: "#fffdf9" };
   const d = varsFor("studio-day");
   for (const [k, v] of Object.entries(was)) assert.equal(resolver(d)(d[k]), v, `--${k}`);
 });
@@ -298,7 +388,7 @@ test("the city comes from the calendar's time zone, Toronto when unknown; the sa
   assert.equal(C.sunHalf(t, TOR), "day");
 });
 
-test("lookFace: Studio wears its day or night half, the others always the same face, Ink the plain page", () => {
+test("lookFace: Studio wears its day or night half, Ink always the plain page", () => {
   const noon = at("2026-11-11T12:00:00-05:00"), late = at("2026-11-11T22:00:00-05:00");
   assert.deepEqual(C.lookFace("studio", noon, TOR), { face: "studio-day", theme: "#fffdf9", scheme: "light" });
   assert.deepEqual(C.lookFace("studio", late, TOR), { face: "studio-night", theme: "#262626", scheme: "dark" });
@@ -306,8 +396,6 @@ test("lookFace: Studio wears its day or night half, the others always the same f
   assert.deepEqual(C.lookFace("evening", noon, TOR), C.lookFace("studio", noon, TOR));
   for (const t of [noon, late]) {
     assert.deepEqual(C.lookFace("ink", t, TOR), { face: null, theme: "#14171e", scheme: "dark" });
-    assert.equal(C.lookFace("stage", t, TOR).face, "stage");
-    assert.equal(C.lookFace("velvet", t, TOR).face, "velvet");
   }
 });
 
@@ -326,29 +414,195 @@ test("the Look row: Studio first with a split cream and charcoal swatch, one swa
   assert.match(css, /\.lk-chip\.split\{[^}]*var\(--lk-bg2\)/);
 });
 
-test("the title: month bold and the year light where there is room; a phone shows the month alone", () => {
+/* The tiles drew three bars in three block colours (amber, cyan, pink), from the days when each block type had its own colour.
+   Every event of his is the look's blue now, so a tile shows that blue (slice 03, with wf23). */
+test("a look tile shows that look's own blue: the tile's blue is the look's --blue, and the old three block colours are gone", () => {
+  for (const [id, d] of FACES) {
+    const vars = varsFor(id);
+    assert.equal(d.blue, resolver(vars)(vars.mine).toLowerCase(), `${id}: the tile's blue is the blue of his events`);
+    assert.ok(!("gels" in d), `${id}: the three old block colours are still in LOOKS`);
+  }
+  assert.doesNotMatch(html, /gels/);
+  assert.match(html, /--lk-blue:\$\{a\.blue\};--lk-blue2:\$\{b\.blue\}/, "the tile is handed its day and night blue");
+  const bars = css.match(/\.lk-chip i\{[^}]*\}[^\n]*/)[0];
+  assert.doesNotMatch(bars, /--lk-[123]\b/, "a bar still takes one of the three old colours");
+  assert.match(bars, /var\(--lk-blue\)/); assert.match(bars, /var\(--lk-blue2\)/);
+});
+
+test("the page title is heavy and plain: 22 point, weight 700 in the page's own letters, the year as heavy as the month; a phone shows the month alone", () => {
   assert.match(html, /\$\("#title"\)\.innerHTML = `\$\{MON\[mo - 1\]\} <span>\$\{y\}<\/span>`/);
-  assert.match(css, /\.bar h1\{[^}]*font-weight:700/);
-  assert.match(css, /\.bar h1 span\{font-weight:300;color:var\(--ink\)\}/);
+  for (const [prop, want] of [["font-family", "var(--font)"], ["font-size", "22px"], ["font-weight", "700"]]) assert.equal(decl(".bar h1", prop), want, `.bar h1 ${prop}`);
+  assert.equal(decl(".bar h1 span", "font-weight"), "700", "the year");
   const phone = css.slice(css.indexOf("@media (max-width:760px)"));
   assert.match(phone, /\.bar h1 span,\.status\{display:none\}/);
 });
 
-/* Commute blocks (Junyan, 2026-11-24, d3 "3 yes", mockups Main.dc.html): the Commute card is the striped blue one. */
-test("Commute is an azure blue of its own in every look, and its card is drawn in stripes from look variables only", () => {
+test("panel labels are in sentence case: 12 point, weight 600, no capitals and no spaced-out letters", () => {
+  assert.doesNotMatch(rule(".lbl"), /text-transform|letter-spacing/);
+  for (const [prop, want] of [["font-size", "12px"], ["font-weight", "600"], ["color", "var(--soft)"]]) assert.equal(decl(".lbl", prop), want, `.lbl ${prop}`);
+  const labels = [...html.matchAll(/class="lbl"[^>]*>([^<$]+)</g)].map((m) => m[1].trim()).filter(Boolean);
+  assert.ok(labels.length >= 10, `the page's own labels (${labels.length})`);
+  for (const l of labels) assert.ok(/^[A-Z0-9][^A-Z]*([A-Z][a-z]+[^A-Z]*)*$/.test(l) || !/[A-Z]{3,}/.test(l), `"${l}" is written in sentence case`);
+});
+
+test("the rest of the page takes the same quieter shapes: corners of 6 on buttons and the view switch, a 13 point day name", () => {
+  for (const [sel, prop, want] of [[".seg", "border-radius", "8px"], [".seg button", "border-radius", "6px"], [".seg button[aria-pressed=true]", "font-weight", "600"],
+    [".btn", "border-radius", "6px"], ["button.cmr", "border-radius", "6px"], [".dn", "font-size", "13px"], [".day.today .dn b", "border-radius", "5px"], [".wk", "font-size", "12px"]]) assert.equal(decl(sel, prop), want, `${sel} ${prop}`);
+});
+
+/* The gold key marks (the studio shift pips beside each day and the keys chip in the day header) were drawn in Studio On-Site's
+   colour. The fold would have turned them blue, so they have a variable of their own, --key, holding the same palette colour as
+   before (spec: "Key marks keep their gold"). */
+test("the gold key marks keep their gold: a variable of their own, the same colour as before the fold in every look, and no other rule takes a single type's colour by name", () => {
+  assert.equal(base.key, "var(--orange)", "--key is the palette orange Studio On-Site had");
+  const was = { ink: "#fb923c", "studio-day": "#a35a0a", "studio-night": "#fc980c" };   // --k-studio at day-hub main a80b139
   for (const id of faceIds) {
     const vars = varsFor(id);
-    assert.match(vars["k-commute"], /^var\(--azure\)$/, `${id}: --k-commute`);
-    assert.match(resolver(vars)(vars.azure), /^#[0-9a-f]{6}$/i, `${id}: --azure`);
-    const [h] = hueChroma(colour(vars, "k-commute"));
-    assert.ok(h > 235 && h < 280, `${id}: Commute should read as blue (hue ${h.toFixed(0)})`);
+    assert.equal(resolver(vars)(vars.key).toLowerCase(), was[id], `${id}: the key gold`);
+    assert.ok(deltaE(colour(vars, "key"), colour(vars, "mine")) >= 15, `${id}: the key gold is nowhere near the blue`);
   }
-  const rule = css.match(/\.ev\.k-commute:not\(\.ghost\)\{([^}]*)\}/);
-  assert.ok(rule, "a stripe rule for .ev.k-commute");
-  assert.match(rule[1], /repeating-linear-gradient\(135deg/);
-  assert.match(rule[1], /var\(--c\)/);
-  assert.doesNotMatch(rule[1], /#[0-9a-f]{3,8}\b|rgba?\(/i, "no fixed colours in the stripes");
-  for (const sel of [".ev.k-commute:not(.ghost):hover{", ".ev.done.k-commute:not(.ghost)", ".day.past .ev.k-commute:not(.ghost)"]) assert.ok(css.includes(sel), sel);
+  const rules = css.replace(/:root(\[data-look="[\w-]+"\])?\{[^}]*\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.ok(rules.includes(".dn .keys{font-size:10.5px;font-weight:600;background:color-mix(in srgb,var(--key) 18%,var(--bar));color:var(--key);"), "the keys chip");
+  assert.ok(rules.includes(".pip{position:absolute;right:2px;width:17px;border:0;padding:0;border-radius:5px;background:color-mix(in srgb,var(--key) 26%,var(--bg));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--key) 45%,transparent);"), "the pip");
+  assert.ok(rules.includes(".pip:hover{background:color-mix(in srgb,var(--key) 45%,var(--bg))}"), "the pip, hovered");
+  /* every use of a single type's variable, sorted: key marks use --key; what is left is the type's own class, the second time
+     zone label (--k-travel) and the commute box (--k-commute), which are blue with the rest */
+  const uses = (k) => (rules.match(new RegExp(`[^{}]*\\{[^{}]*var\\(--k-${k}\\)[^{}]*\\}`, "g")) || []).map((r) => r.slice(0, r.indexOf("{")).trim());
+  assert.deepEqual(uses("studio"), [".k-studio"], "--k-studio is the type colour only");
+  for (const k of kinds.filter((k) => !["studio", "travel", "commute"].includes(k))) assert.deepEqual(uses(k), [".k-" + k], `--k-${k}`);
+});
+
+/* Two marks used a type's colour by name and are blue like the rest now: the second time zone's label and the commute box in the side panel.
+   On a card the label is blue ink on a blue card, so on his cards it is mixed toward the card's own ink until it reads; the plain rule stays as it
+   was, so Caney's card (blue label on the page background today) computes the same as before. */
+test("every card variable is used: the old ones (fill, pill, title and time shares, the card glow) went with the old look", () => {
+  const used = new Set([...html.matchAll(/var\(--([\w-]+)[,)]/g)].map((m) => m[1]));
+  const card = Object.keys(base).filter((n) => /^(ev-|pill-|dim-|chip|tint|card-)/.test(n));
+  assert.deepEqual(card.sort(), ["card-time", "chip", "chip-done", "dim-ink", "dim-time", "tint", "tint-done"]);
+  for (const name of card) assert.ok(used.has(name), `--${name} is set but nothing reads it`);
+  for (const id of faceIds) if (id !== "ink") assert.doesNotMatch(blockOf(id), /--(ev-|pill-|dim-fill|dim-title)/, `${id}: no old card variable`);
+});
+
+test("the second time zone label is blue and reads at 4.5:1 or better: in the hour gutter, and on every card of his, coming, hovered, finished, dashed or striped", () => {
+  assert.ok(css.includes(".second .hours span{color:var(--k-travel)}"), "the gutter label");
+  assert.ok(css.includes(".ev small .z2{display:block;color:var(--k-travel)}"), "the plain card rule is untouched, so Caney's card is too");
+  const m = /^color-mix\(in srgb,var\(--k-travel\) (\d+)%,var\(--ink\)\)$/.exec(decl(".ev:not(.her) small .z2", "color"));
+  assert.ok(m, "on his cards the label is the blue mixed toward the card's ink");
+  assert.ok(m[1] >= 50, `still mostly blue (${m[1]}%)`);
+  for (const id of faceIds) {
+    const vars = varsFor(id), bg = colour(vars, "bg"), bar = colour(vars, "bar"), blue = colour(vars, "k-travel"), P = (sel, prop) => paint(decl(sel, prop), vars, blue);
+    assert.equal(vars["k-travel"], "var(--mine)", `${id}: --k-travel`);
+    for (const [where, on] of [["page", bg], ["bar", bar]]) assert.ok(contrast(blue, on) >= 4.5, `${id}: the gutter label on the ${where} ${contrast(blue, on).toFixed(2)}:1`);
+    const label = P(".ev:not(.her) small .z2", "color");
+    const stripes = STRIPES.flatMap(([name, sel]) => bandsOf(sel, vars, blue).map((col, i) => [`Commute, ${name}, band ${i + 1}`, col]));
+    for (const [where, card] of [["card", P(".ev", "background")], ["hovered card", P(".ev:hover", "background")], ["finished card", P(DONE, "background")], ["finished card, hovered", P(DONE_HOVER, "background")], ["dashed block", P(DASH, "background")], ...stripes]) {
+      assert.ok(contrast(label, card) >= 4.5, `${id}: the label on a ${where} ${contrast(label, card).toFixed(2)}:1`);
+    }
+  }
+});
+
+test("the commute box in the side panel is blue and reads: the best way badge at 4.5:1, and the box's text on its tint", () => {
+  assert.ok(css.includes("padding:10px;background:color-mix(in srgb,var(--k-commute) 8%,var(--bg))}"), "the box tint");
+  assert.ok(css.includes("font-weight:700;background:var(--k-commute);color:var(--bg)}"), "the best way badge");
+  assert.ok(css.includes(".cmquick{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;border:1px solid var(--k-commute);"), "the quicker way box");
+  assert.ok(css.includes("\n.cmbox .lbl,.cmbox .meta{color:var(--soft)}"), "the small labels in the box are --soft: the page's faintest grey does not read on the blue tint");
+  for (const id of faceIds) {
+    const vars = varsFor(id), bg = colour(vars, "bg"), blue = colour(vars, "k-commute"), tint = mix(blue, 0.08, bg);
+    assert.ok(contrast(bg, blue) >= 4.5, `${id}: best way badge ${contrast(bg, blue).toFixed(2)}:1`);
+    for (const t of ["ink", "soft"]) assert.ok(contrast(colour(vars, t), tint) >= 4.5, `${id}: --${t} on the box ${contrast(colour(vars, t), tint).toFixed(2)}:1`);
+    assert.ok(contrast(blue, bg) >= 3, `${id}: the quicker way outline ${contrast(blue, bg).toFixed(2)}:1`);
+  }
+});
+
+/* Commute blocks (Junyan, 2026-11-24, d3 "3 yes", mockups Main.dc.html): the Commute card is the striped one.
+   Commute is the one colour too (2026-11-29), so its stripes are the only thing that tells it from the card beside it. The two bands of a stripe
+   are a step of the card's own colour apart; the step is read from the rule and judged here: 5 deltaE or more on a coming card, 3.5 or more on a
+   finished one (paler on purpose). At the old steps (5% and 3%) the blue bands were 2.5 to 3.1 and 1.8 to 2.0 apart: hard to see. */
+test("Commute is the one colour and is told by its stripes: the two bands are clearly apart in every look, coming or finished, and his title and time read on both", () => {
+  for (const id of faceIds) {
+    const vars = varsFor(id), c = colour(vars, "k-commute"), P = (sel, prop) => paint(decl(sel, prop), vars, c);
+    assert.equal(vars["k-commute"], "var(--mine)", `${id}: --k-commute`);
+    for (const [name, sel] of STRIPES) {
+      const [one, two] = bandsOf(sel, vars, c), done = name.startsWith("finished"), apart = done ? 3.5 : 5;
+      assert.ok(deltaE(one, two) >= apart, `${id} ${name}: the bands are ${deltaE(one, two).toFixed(1)} deltaE apart, want ${apart}`);
+      const title = done ? P(DONE, "color") : P(".ev", "color"), time = done ? P(".ev.done small,.day.past .ev small", "color") : P(".ev small", "color");
+      for (const [band, col] of [["darker band", one], ["lighter band", two]]) {
+        assert.ok(contrast(title, col) >= 4.5, `${id} ${name}: title on the ${band} ${contrast(title, col).toFixed(2)}:1`);
+        assert.ok(contrast(time, col) >= 4.5, `${id} ${name}: time on the ${band} ${contrast(time, col).toFixed(2)}:1`);
+      }
+    }
+    assert.deepEqual(bandsOf(STRIPES[0][1], vars, c)[0], P(".ev", "background"), `${id}: the stronger band is the card's own fill`);
+    assert.deepEqual(bandsOf(STRIPES[2][1], vars, c)[0], P(DONE, "background"), `${id}: and a finished Commute's is the finished fill`);
+  }
+  for (const [, sel] of STRIPES) assert.doesNotMatch(rule(sel), /#[0-9a-f]{3,8}\b|rgba?\(/i, "no fixed colours in the stripes");
+});
+
+/* ---------- The Todoist look (one colour, slice 02; Junyan, 2026-11-28: "okay let's continue use todoist as a design inspiration. I love
+   it's fonts and design aesthetics"; 2026-11-29: "I like 1 and 2 (dark and cream)") ----------
+   His cards are quiet: a soft blue fill on a grey chip, no bar down the left, a small ring before the title. A finished event has a ticked
+   circle, a paler fill and a grey title. The ring is only a mark (wf14, "14 A"): the title draws it itself, so there is nothing to press
+   or to land on with the keyboard, and a click on it is a click on the card. */
+
+test("his cards have no bar down the left: the card, selected or dragged, draws no inset bar in the card colour", () => {
+  for (const sel of [".ev", ".ev.on", ".ev.dragging"]) assert.doesNotMatch(decl(sel, "box-shadow"), /inset/, sel);
+});
+
+test("a small ring sits before each title of his: drawn by the title itself in the card colour, so it is a mark and never a button", () => {
+  const ring = rule(RING);
+  assert.equal(decl(RING, "content"), '""', "an empty mark, drawn by the title's own ::before: not an element, so nothing to focus or press");
+  assert.equal(decl(RING, "border-radius"), "50%");
+  assert.equal(decl(RING, "border"), "1.5px solid var(--c)", "a ring in the card's own colour");
+  assert.equal(decl(RING, "width"), "var(--ring)"); assert.equal(decl(RING, "height"), "var(--ring)");
+  assert.equal(decl(`.ev${HIS}`, "--ring"), "13px", "13 wide on a card");
+  assert.doesNotMatch(ring, /pointer-events|cursor/, "a click on it falls to the card, like the rest of the title");
+  /* the card's markup gains nothing: no ring element, no second button, no tab stop */
+  const card = html.slice(html.indexOf('h += `<div class="ev k-${e.k}'), html.indexOf("'<span class=\"h\"></span>'}</div>`;"));
+  assert.ok(card.length > 200, "the card's markup in strip()");
+  assert.equal((card.match(/tabindex|role="button"/g) || []).length, 2, "one tab stop and one button role: the card");
+  assert.doesNotMatch(card, /<button|<input|class="ring/);
+});
+
+test("a finished event of his has a ticked circle in place of the ring: filled with the card colour, the tick in the page colour", () => {
+  assert.equal(decl(TICK, "content"), '"\\2713\\FE0E"', "a plain text tick (FE0E keeps an iPhone from drawing it as an emoji)");
+  assert.equal(decl(TICK, "border"), "0");
+  assert.equal(decl(TICK, "background"), "color-mix(in srgb,var(--c) 70%,var(--bg))");
+  assert.equal(decl(TICK, "color"), "var(--bg)");
+  assert.ok(plain.indexOf(RING + "{") < plain.indexOf(TICK + "{"), "the tick comes after the ring");
+});
+
+test("his letter sizes: 13 and 11.5 where a day column is 160 wide or more, today's 12 and 11 where it is closer, and hers never moves", () => {
+  assert.equal(decl(".strip:not(.snug) .ev:not(.her)", "font-size"), "13px");
+  assert.equal(decl(".strip:not(.snug) .ev:not(.her) small", "font-size"), "11.5px");
+  assert.equal(decl(".ev", "font-size"), "12px", "the plain card, which is hers and his close columns, keeps today's size");
+  assert.equal(decl(".ev small", "font-size"), "11px");
+  assert.equal(decl(".ev b", "font-weight"), "600");
+  assert.equal(decl(".ev", "padding"), "4px 7px 4px 9px", "her card keeps the room it has today");
+  assert.equal(decl(".ev:not(.her)", "padding-left"), "8px", "his card has no bar, so the same room sits evenly on both sides");
+  assert.equal(decl(".ev:not(.her)", "padding-right"), "8px");
+  assert.equal(decl(".ev:not(.her)", "border-radius"), "6px");
+  for (const sel of RULES.keys()) if (/\.strip\.snug\b/.test(sel) && /\.ev\b/.test(sel)) assert.doesNotMatch(RULES.get(sel), /font-size|padding|line-height/, `${sel}: a close column changes no size of a card, so no title loses room against today`);
+});
+
+test("wf20: on a close column a card shows its icon and title and no time line, whoever's card it is; a column with the room keeps the line", () => {
+  const off = ".strip.snug .ev small";
+  const moving = ".strip.snug .ev.dragging:not(.sm) small";
+  assert.equal(rule(moving), "display:block", "the one exception: a card the mouse is moving shows its new time or length while it moves, as on main");
+  assert.ok(plain.indexOf(moving + "{") > plain.indexOf(off + "{"), "after the rule it lifts");
+  assert.equal(rule(off), "display:none", "one rule for every card: his, Caney's, a Suggested block, a Commute");
+  assert.match(rule(".ev small"), /display:block/, "everywhere else the time line shows");
+  assert.ok(plain.indexOf(off + "{") > plain.indexOf(".ev small{"), "after the card's own time rule");
+  for (const sel of RULES.keys()) {
+    if (sel === off || sel === moving || sel === ".ev small" || !/\.ev\b.* small$/.test(sel)) continue;
+    assert.doesNotMatch(RULES.get(sel), /display:(?!none)/, `${sel}: no later rule brings a time line back`);
+    assert.doesNotMatch(sel, /\.strip\.(narrow|snug|tight)\b/, `${sel}: nothing styles a time line that a close column never shows`);
+  }
+  for (const sel of RULES.keys()) if (/\.strip\.snug\b/.test(sel) && /\.ei\b/.test(sel)) assert.doesNotMatch(RULES.get(sel), /display:none/, `${sel}: a close column keeps the type icon`);
+});
+
+test("a close column (under 160 wide: the phone, the computer's week) shows no ring and no tick: beside the type icon it cost a title its second line", () => {
+  const off = `.strip.snug .ev${HIS} b::before`;
+  assert.equal(decl(off, "display"), "none");
+  assert.ok(plain.indexOf(off + "{") > plain.indexOf(TICK + "{"), "after the ring and the tick, so it wins over both");
 });
 
 /* ---------- Caney's events, drawn faded (Junyan, 2026-11-28) ----------
@@ -360,7 +614,47 @@ test("Commute is an azure blue of its own in every look, and its card is drawn i
    icon, and one thin grey line down the left edge for the block's full height (the same grey ink at 55%), so the line still shows how
    long the block is. Never real see-through (the title would wash out), never dashed (that is a Suggested ghost), never striped (a
    Commute), never tinted (an event that is over). Her title may go down to 3:1, not lower. */
-test("the Caney calendar is found by its name, like the staff one, and a ghost, an all-day event or another calendar never is", () => {
+test("the selected card wears one ring in the look's accent, outside the card, and keeps its own fill", () => {
+  assert.match(decl(".ev.on", "box-shadow"), /^0 0 0 2px var\(--accent\),/);
+  assert.doesNotMatch(rule(".ev.on"), /inset|background|var\(--c\)/);
+  for (const id of faceIds) {
+    const vars = varsFor(id), c = colour(vars, "mine"), accent = paint("var(--accent)", vars), fill = paint(decl(".ev", "background"), vars, c);
+    assert.ok(contrast(accent, colour(vars, "bg")) >= 3, `${id}: the accent ring on the page ${contrast(accent, colour(vars, "bg")).toFixed(2)}:1`);
+    assert.ok(deltaE(accent, fill) >= 30, `${id}: and it is nothing like the card it circles (deltaE ${deltaE(accent, fill).toFixed(0)})`);
+  }
+});
+
+test("a Suggested block and a new, unsaved event are a dashed outline in the card colour on the page itself: no fill, no ring, a lighter title, on a past day too", () => {
+  assert.equal(rule(DASH), "box-shadow:none;border:1.5px dashed color-mix(in srgb,var(--c) 75%,var(--bg));background:var(--bg);color:var(--ink)");
+  assert.equal(decl(".ev.ghost b,.ev.draft b", "font-weight"), "500");
+  assert.ok(RING.includes(":not(.ghost):not(.draft)") && TICK.includes(":not(.ghost):not(.draft)"), "the ring and the tick skip both");
+  assert.ok(css.indexOf(DASH + "{") > css.indexOf(DONE + "{"), "after the finished rule, so a new event on a past day is dashed");
+  assert.ok(css.indexOf(DASH + "{") > css.indexOf(DONE_HOVER + "{") && DASH.includes(".day.past .ev.draft:hover"), "and after the finished rule for a card under the pointer, which it must outweigh");
+  assert.equal(rule(".ev.ghost.on"), "box-shadow:0 0 0 2px var(--accent)", "a selected Suggested block wears the accent ring");
+  assert.ok(css.indexOf(".ev.ghost.on{") > css.indexOf(DASH + "{"), "after the dashed rule, which clears every shadow");
+});
+
+test("the strip under each date: quieter bars in the card colour, a past day's faint by colour, and on today the hours gone washed out with a small accent mark at now", () => {
+  const BAR = ".shape i", PAST = ".day.past .shape i", GONE = ".day.today .shape::before", MARK = ".day.today .shape::after";
+  for (const sel of [".shape", BAR, PAST, ".day.today .shape", GONE, MARK]) assert.doesNotMatch(rule(sel), /opacity/, `${sel}: never see-through`);
+  assert.equal(decl(GONE, "width"), "calc(var(--nowfrac,0) * 100%)", "the wash covers the strip from 6 am to now");
+  assert.equal(decl(GONE, "left"), "0");
+  const wash = /^color-mix\(in srgb,var\(--bar\) (\d+)%,transparent\)$/.exec(decl(GONE, "background"));
+  assert.ok(wash && wash[1] >= 40 && wash[1] <= 80, "a wash of the header's own colour, so the bars under it show faint");
+  assert.equal(decl(MARK, "left"), "calc(var(--nowfrac,0) * 100%)", "the mark stands at now");
+  assert.equal(decl(MARK, "background"), "var(--accent)");
+  assert.equal(decl(MARK, "width"), "2px");
+  assert.equal(decl(".day.today .shape", "overflow"), "visible", "so the mark can stand a little taller than the strip");
+  for (const id of faceIds) {
+    const vars = varsFor(id), c = colour(vars, "mine"), bar = colour(vars, "bar"), on = paint(decl(BAR, "background"), vars, c), past = paint(decl(PAST, "background"), vars, c);
+    assert.ok(contrast(on, bar) >= 2.5, `${id}: a bar on the header ${contrast(on, bar).toFixed(2)}:1`);
+    assert.ok(contrast(past, bar) < contrast(on, bar) / 1.8, `${id}: a past day's bar is much fainter (${contrast(past, bar).toFixed(2)} against ${contrast(on, bar).toFixed(2)})`);
+    assert.ok(contrast(past, bar) >= 1.15, `${id}: and still there ${contrast(past, bar).toFixed(2)}:1`);
+    assert.ok(contrast(paint("var(--accent)", vars), bar) >= 3, `${id}: the mark on the header`);
+  }
+});
+
+test("the Caney calendar is found by its name, like the staff one; her timed and her all-day events are hers (oc2), and a ghost or another calendar never is", () => {
   assert.equal(typeof C.isCaneyCal, "function");
   for (const name of ["Caney", "caney", "Caney's plans"]) assert.equal(C.isCaneyCal({ name }), true, name);
   for (const name of ["Junyan", "Joint Plans", "Staff scheduling", "Community Birthdays", "", undefined]) assert.equal(C.isCaneyCal({ name }), false, String(name));
@@ -368,7 +662,10 @@ test("the Caney calendar is found by its name, like the staff one, and a ghost, 
   assert.equal(C.isCaneyCal({ id: "junyan.boon@gmail.com", name: "?" }), false, "an unknown calendar the page could not name is not Caney's");
   assert.equal(C.isHers({ ghost: false, allDay: false }, { name: "Caney" }), true);
   assert.equal(C.isHers({ ghost: true, allDay: false }, { name: "Caney" }), false, "a Suggested ghost keeps its dashed look");
-  assert.equal(C.isHers({ ghost: false, allDay: true }, { name: "Caney" }), false);
+  /* Junyan, 2026-11-29, 12:19 pm, oc2: "change her all-day event s to match the way her calendar events are on the cal" */
+  assert.equal(C.isHers({ ghost: false, allDay: true }, { name: "Caney" }), true, "her all-day event is hers too");
+  assert.equal(C.isHers({ ghost: true, allDay: true }, { name: "Caney" }), false, "a Suggested block is still never hers");
+  assert.equal(C.isHers({ ghost: false, allDay: true }, { name: "Joint Plans" }), false, "his all-day event is his");
   assert.equal(C.isHers({ ghost: false, allDay: false }, { name: "Junyan" }), false);
 });
 
@@ -376,6 +673,11 @@ test("the page draws a Caney card, month chip and list row with the her class, f
   assert.match(html, /\bher = C\.isHers\(e, cal\)/, "the card decides from the calendar the event is on");
   assert.match(html, /\$\{her \? "her" : ""\}/);
   assert.match(html, /<div class="p k-\$\{e\.k\}\$\{C\.isHers\(e, calOf\(e\.calId\)\) \? " her" : ""\}"/, "month chip");
+  /* slice 03 (wf22): the all-day chip, pill and bar take their classes from one helper each, and that helper still asks the calendar */
+  assert.ok(html.includes('cls = (a) => `k-${a.k}${C.isHers(a, calOf(a.calId)) ? " her" : ""}`'), "month all-day chip and bar (oc2)");
+  assert.ok(html.includes('`<div class="p ad ${cls(b.ev)}">') && html.includes('`<div class="p ad mbar ${cls(b.ev)}'), "month chip and bar use it");
+  assert.ok(html.includes('cls = (a) => `k-${a.k}${a.ghost ? " ghost" : ""}${C.isHers(a, calOf(a.calId)) ? " her" : ""}`'), "all-day pill and bar (oc2)");
+  assert.ok(html.includes('`<button class="pill ${cls(b.ev)}"') && html.includes('`<button class="pill adbar ${cls(b.ev)}'), "pill and bar use it");
   assert.match(html, /const rowHTML = \(e, withDay\) => `<button class="row k-\$\{e\.k\}\$\{C\.isHers\(e, calOf\(e\.calId\)\) \? " her" : ""\}"/, "list row");
   assert.doesNotMatch(html, /isCaney[^\n]*127|junyan\.boon@gmail/i, "no guessed id or address in the page");
 });
@@ -432,6 +734,22 @@ for (const id of faceIds) {
     for (const k of kinds) assert.ok(deltaE(ink, colour(vars, "k-" + k)) >= 8, `${k}: her ink is not any type colour`);
   });
 }
+
+test("oc2: Caney's all-day pill and Month all-day chip take her look: her grey ink, the thin grey line, no fill, no blue and no ring, in every look", () => {
+  const line = "inset 1px 0 0 color-mix(in srgb,var(--her-ink) var(--her-edge),transparent)";
+  assert.equal(decl(".ev.her:not(.ghost),.ev.done.her:not(.ghost),.day.past .ev.her:not(.ghost),.ev.k-commute.her:not(.ghost),.ev.done.k-commute.her:not(.ghost),.day.past .ev.k-commute.her:not(.ghost)", "box-shadow"), line, "her card's own line");
+  for (const [sel, his] of [[".pill.her", ".pill"], [".mday .p.ad.her", ".mday .p.ad"]]) {
+    assert.equal(decl(sel, "color"), "var(--her-ink)", `${sel}: her grey ink`);
+    assert.equal(decl(sel, "background"), "none", `${sel}: no fill`);
+    assert.equal(decl(sel, "box-shadow"), line, `${sel}: the same thin grey line as her card`);
+    assert.doesNotMatch(rule(sel), /var\(--c\)|var\(--k-|var\(--mine\)|opacity|dashed/, `${sel}: never the blue, see-through or dashed`);
+    assert.ok(css.indexOf(sel + "{") > css.indexOf(his + "{"), `${sel} comes after ${his}, so it wins`);
+  }
+  for (const id of faceIds) {
+    const vars = varsFor(id), ink = paint("var(--her-ink)", vars);
+    for (const on of ["bar", "bg"]) assert.ok(contrast(ink, colour(vars, on)) >= 3, `${id}: her all-day title on --${on} ${contrast(ink, colour(vars, on)).toFixed(2)}:1`);
+  }
+});
 
 test("Caney's month chip and list row are quiet too: title in her grey ink and a grey dot, never a type colour or see-through", () => {
   const rules = css.replace(/:root(\[data-look="[\w-]+"\])?\{[^}]*\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "");

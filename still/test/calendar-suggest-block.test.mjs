@@ -31,5 +31,5 @@ test("the notes are the approved ones: Cancelled for today / that day with Undo,
 });
 
 test("BUILD names this copy", () => {
-  assert.match(html, /const BUILD = "2026-11-29a accept or cancel";/);
+  assert.match(html, /const BUILD = "2026-11-29d accept or cancel";/);
 });

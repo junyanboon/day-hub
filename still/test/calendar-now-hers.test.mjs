@@ -40,9 +40,9 @@ test("a Caney event starting soon is not his next either (he is free until his o
   assert.equal(p.next.title, "Dinner");
 });
 
-test("an all-day Caney event, a Suggested ghost and the staff rail are left to their own rules (isHers only fades timed, non-ghost)", () => {
+test("an all-day Caney event is hers too (oc2, 2026-11-29); a Suggested ghost and the staff rail are left to their own rules", () => {
   const allDay = { title: "Caney away", calId: "caney", allDay: true, s: at(0), e: at(24) };
-  assert.equal(C.pickNow([allDay], at(12), calOf).cur, allDay, "pickNow only sets hers aside by CalCore.isHers; all-day is filtered by the page before it");
+  assert.equal(C.pickNow([allDay], at(12), calOf).cur, undefined, "hers by CalCore.isHers, so never his Right now (the page filters all-day out before this anyway)");
   const ghost = { title: "Run", calId: "caney", ghost: true, s: at(12), e: at(13), allDay: false };
   assert.equal(C.pickNow([ghost], at(12, 30), calOf).cur, ghost);
 });
