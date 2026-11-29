@@ -68,6 +68,13 @@ try {
       if (process.env.REPORT) { const seen = []; for (let d = -3; d <= 3; d++) seen.push(await pixel(x, g.t + g.h + d)); console.log(`      pixels down the card's bottom edge (inside ${inside}): ${seen.map((p) => p.join(",")).join(" | ")}`); }
     }
   }
+  /* what must not change: hover keeps its wash on today, and her card on another day keeps its page-coloured fill */
+  await page.evaluate(() => { document.documentElement.dataset.look = "studio-night"; }); await sleep(300);
+  const bgOf = () => page.evaluate(() => { const o = (d, t) => [...document.querySelectorAll(`.day${d} .ev.her`)].find((x) => x.querySelector(".t")?.textContent === t); return { rest: getComputedStyle(o(".today", "Her early plan")).backgroundColor, other: getComputedStyle(o('[data-day="2026-11-28"]', "Prep focaccia")).backgroundColor }; });
+  await page.mouse.move(5, 5); await sleep(300); const rest = await bgOf();
+  const box = await page.evaluate(() => { const el = [...document.querySelectorAll(".day.today .ev.her")].find((x) => x.querySelector(".t")?.textContent === "Her early plan"); el.scrollIntoView({ block: "center" }); const r = el.getBoundingClientRect(); return { x: r.left + 20, y: r.top + r.height / 2 }; });
+  await page.mouse.move(box.x, box.y); await sleep(400); const hov = await bgOf();
+  check("on today her card is see-through at rest and takes its grey wash on hover; another day's card keeps the page fill", /rgba\(0, 0, 0, 0\)|transparent/.test(rest.rest) && !/rgba\(0, 0, 0, 0\)|transparent/.test(hov.rest) && rest.other === "rgb(28, 28, 28)", JSON.stringify({ rest, hov }));
   check("no page errors", errors.length === 0, errors.join(" | "));
   await ctx.close();
   /* pictures (half size): today's column tall enough to show one of hers above the now line and one below it */
