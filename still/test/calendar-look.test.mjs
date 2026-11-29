@@ -369,7 +369,6 @@ test("the gold key marks keep their gold: a variable of their own, the same colo
   for (const k of kinds.filter((k) => !["studio", "travel", "commute"].includes(k))) assert.deepEqual(uses(k), [".k-" + k], `--k-${k}`);
 });
 
-/* Commute blocks (Junyan, 2026-11-24, d3 "3 yes", mockups Main.dc.html): the Commute card is the striped blue one. */
 /* Two marks used a type's colour by name and are blue like the rest now: the second time zone's label and the commute box in the side panel.
    On a card the label is blue ink on a blue card, so on his cards it is mixed toward the card's own ink until it reads; the plain rule stays as it
    was, so Caney's card (blue label on the page background today) computes the same as before. */
@@ -416,7 +415,8 @@ test("Settings, Block types: no colour square on a type and no colour bars on th
   assert.ok(html.includes('`<span class="st-kind k-${k}">${KICON[k] ? KICON[k] + " " : ""}${n}</span>`'), "each type is its icon and its name");
 });
 
-/* Commute is the one colour too (2026-11-29), so its stripes are the only thing that tells it from the card beside it. The two bands of a stripe
+/* Commute blocks (Junyan, 2026-11-24, d3 "3 yes", mockups Main.dc.html): the Commute card is the striped one.
+   Commute is the one colour too (2026-11-29), so its stripes are the only thing that tells it from the card beside it. The two bands of a stripe
    are a step of the card's own colour apart; the step is read from the rule and judged here: 5 deltaE or more on a coming card, 3.5 or more on a
    finished one (paler on purpose). At the old steps (5% and 3%) the blue bands were 2.5 to 3.1 and 1.8 to 2.0 apart: hard to see. */
 const amount = (expr, vars) => {
