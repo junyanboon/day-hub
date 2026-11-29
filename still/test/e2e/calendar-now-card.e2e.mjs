@@ -59,7 +59,7 @@ const popen = (page) => page.evaluate(() => document.body.classList.contains("po
 async function showNow(page, phone) {
   if (phone) { if (!(await popen(page))) await page.locator("#panelBtn").tap(); await page.waitForFunction(() => document.body.classList.contains("popen")); }
   else await page.locator('.ptabs [data-p="now"]').click();
-  await page.waitForSelector("#pbody .nowcard, #pbody .card"); await sleep(450);
+  await page.waitForSelector("#pbody .nowcard"); await sleep(450);
 }
 /** A tap on the dim area above the sheet closes it (the triple bar is under the dim layer while the sheet is open). */
 const closePhoneSheet = async (page) => { if (await popen(page)) { await page.evaluate(() => document.querySelector("#scrim").click()); await sleep(400); } };
