@@ -545,6 +545,19 @@ test("his letter sizes: 13 and 11.5 where a day column is 160 wide or more, toda
   for (const sel of RULES.keys()) if (/\.strip\.snug\b/.test(sel) && /\.ev\b/.test(sel)) assert.doesNotMatch(RULES.get(sel), /font-size|padding|line-height/, `${sel}: a close column changes no size of a card, so no title loses room against today`);
 });
 
+test("wf20: on a close column a card shows its icon and title and no time line, whoever's card it is; a column with the room keeps the line", () => {
+  const off = ".strip.snug .ev small";
+  assert.equal(rule(off), "display:none", "one rule for every card: his, Caney's, a Suggested block, a Commute");
+  assert.match(rule(".ev small"), /display:block/, "everywhere else the time line shows");
+  assert.ok(plain.indexOf(off + "{") > plain.indexOf(".ev small{"), "after the card's own time rule");
+  for (const sel of RULES.keys()) {
+    if (sel === off || sel === ".ev small" || !/\.ev\b.* small$/.test(sel)) continue;
+    assert.doesNotMatch(RULES.get(sel), /display:(?!none)/, `${sel}: no later rule brings a time line back`);
+    assert.doesNotMatch(sel, /\.strip\.(narrow|snug|tight)\b/, `${sel}: nothing styles a time line that a close column never shows`);
+  }
+  for (const sel of RULES.keys()) if (/\.strip\.snug\b/.test(sel) && /\.ei\b/.test(sel)) assert.doesNotMatch(RULES.get(sel), /display:none/, `${sel}: a close column keeps the type icon`);
+});
+
 test("a close column (under 160 wide: the phone, the computer's week) shows no ring and no tick: beside the type icon it cost a title its second line", () => {
   const off = `.strip.snug .ev${HIS} b::before`;
   assert.equal(decl(off, "display"), "none");

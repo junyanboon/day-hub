@@ -197,10 +197,18 @@ try {
   check("7 days: the time under the fingers stays within 3px", near(L.hoursTop + m5 / 60 * L.h, Y, 3), `${(L.hoursTop + m5 / 60 * L.h - Y).toFixed(2)}px`);
   check("7 days: same day, no zoom, same #strip, nothing opened", L.shown === L0.shown && L.scale === 1 && L.same && !L.open && !L.draft);
   await pinch(240, Y, 80, 400); await pinch(240, Y, 80, 400);
-  const z = await page.evaluate(() => { const el = [...document.querySelectorAll(".ev")].find((e) => e.textContent.includes("Isha Kriya"));
-    return { tall: el.classList.contains("tall"), t1: el.querySelector(".t1").textContent, t2: el.querySelector(".t2").innerText.replace(/\s+/g, " ").trim(), z2: getComputedStyle(el.querySelector(".z2")).display }; });
-  check("second zone: a tall card reads each zone's start and end on its own line", z.tall && z.z2 === "block" && z.t2 === "3:30 to 3:50 pm 8:30 to 8:50 pm", `${z.tall} ${z.z2} ${z.t2}`);
+  const zread = () => page.evaluate(() => { const el = [...document.querySelectorAll(".ev")].find((e) => e.textContent.includes("Isha Kriya")), z2 = el.querySelector(".z2");
+    return { tall: el.classList.contains("tall"), shown: el.querySelector("small").getClientRects().length > 0, t1: el.querySelector(".t1").textContent, own: el.querySelector(".t2").firstChild.textContent, other: z2.textContent,
+      t2: el.querySelector(".t2").innerText.replace(/\s+/g, " ").trim(), z2: getComputedStyle(z2).display }; });
+  let z = await zread();
+  /* wf20 (Junyan, 2026-11-29: "20 1"): a close day column shows no time line on a card; the times stay in the page */
+  check("second zone, 7 days: the columns are close, so a tall card shows no time line and still holds each zone's start and end", z.tall && !z.shown && z.own === "3:30 to 3:50 pm" && z.other === "8:30 to 8:50 pm", `${z.tall} ${z.shown} ${z.own} | ${z.other}`);
   check("second zone: the short text still reads both starts", z.t1 === "3:30 pm · 8:30 pm", z.t1);
+  await page.evaluate(() => localStorage.setItem("cal-n", "1"));
+  await page.reload(); await page.waitForSelector(".ev"); await sleep(700);
+  await pinch(240, Y, 100, 180); await pinch(240, Y, 80, 400); await pinch(240, Y, 80, 400);
+  z = await zread();
+  check("second zone, 1 day: with the room, a tall card reads each zone's start and end on its own line", z.tall && z.shown && z.z2 === "block" && z.t2 === "3:30 to 3:50 pm 8:30 to 8:50 pm", `${z.tall} ${z.shown} ${z.z2} ${z.t2}`);
   check("phone: no page errors", !errors.length, errors.join(" | "));
   await ctx.close();
 

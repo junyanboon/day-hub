@@ -103,7 +103,23 @@ function helpers() {
   const reach = () => [...document.querySelectorAll(".col .ev:not(.ghost):not(.her)")].filter((e) => { const b = e.querySelector("b").getBoundingClientRect(), top = b.width > 0 && document.elementFromPoint(b.left + 6, b.top + 8); return shown(e) && !!top && top.closest(".ev") === e; });
   /* Caney's one thin line down the left: a single 1 px inset shadow with none of the blue in it */
   const herLine = (p, blue) => { const sh = css(p, "boxShadow"); return sh.split("inset").length - 1 === 1 && / 1px 0px 0px 0px inset$/.test(sh) && colours(sh).every((c) => !same(c, blue)); };
-  window.OC = { num, hex, ratio, same, share, rgb, css, paint, v, raw, behind, colours, face, kind, shown, title, card, probe, far, ring, reach, herLine };
+  /* wf20: which cards on screen show their time line. On a close column none does; on a column with the room every card but a tiny one does.
+     The time itself stays in the page either way (kept). Also: which of his cards show no title, or have a type icon and do not show it. */
+  const timeLines = () => {
+    const out = { snug: document.querySelector(".strip").classList.contains("snug"), his: 0, hers: 0, dashed: 0, commute: 0, shown: [], missing: [], kept: true, noTitle: [], noIcon: [], icons: 0 };
+    for (const el of document.querySelectorAll(".col .ev")) {
+      if (!shown(el)) continue;
+      const sm = el.querySelector("small"), t = el.querySelector(".t"), ei = el.querySelector(".ei"), hers = el.classList.contains("her");
+      if (hers) out.hers++; else if (el.classList.contains("ghost")) out.dashed++; else out.his++;
+      if (kind(el) === "commute") out.commute++;
+      out.kept = out.kept && !!sm && /\d/.test(sm.textContent);
+      if (sm && sm.getClientRects().length) out.shown.push(title(el)); else if (!el.classList.contains("sm")) out.missing.push(title(el));
+      if (!t || !t.textContent.trim() || t.getBoundingClientRect().width <= 0) out.noTitle.push(title(el));
+      if (ei && !hers) { if (css(ei, "display") !== "none" && ei.getBoundingClientRect().width > 0) out.icons++; else out.noIcon.push(title(el)); }
+    }
+    return out;
+  };
+  window.OC = { num, hex, ratio, same, share, rgb, css, paint, v, raw, behind, colours, face, kind, shown, title, card, probe, far, ring, reach, herLine, timeLines };
   addEventListener("DOMContentLoaded", () => { const s = document.createElement("style"); s.textContent = "*,*::before,*::after{transition:none!important;animation:none!important}"; document.head.appendChild(s); });
 }
 /* the week is drawn once one thing from each source is on the page (his cards, a Suggested block, Caney's card, and whatever else is named) and the fonts are in */
@@ -165,7 +181,9 @@ try {
     check(`${look}: on the week's close columns no card of his shows a ring or a tick (oc10)`, cards.rings.length === 0, `a ring on: ${cards.rings.slice(0, 3).join("; ") || "none"}`);
     check(`${look}: Commute is the same blue, drawn in stripes, coming and over: a band of the card's own fill and a paler band`, cards.commute.length >= 3 && cards.commute.every((c) => c.bands === 2 && c.fill > 0 && c.pale > 0), JSON.stringify(cards.commute.slice(0, 3)));
     check(`${look}: a dashed block (Suggested) is a dashed outline in the blue on the page colour: no fill and no ring`, cards.dashed.length >= 3 && cards.dashed.every((d) => d.style === "dashed" && d.edge >= 0.7 && d.hollow && !d.ring), `${cards.dashed.length} dashed, types ${[...new Set(cards.dashed.map((d) => d.k))].join(" ")}, edge ${[...new Set(cards.dashed.map((d) => d.edge))].join(" ")} of the blue`);
-    check(`${look}: his title reads 4.5 to 1 or better on every card, coming, over, dashed or striped (${cards.minTitle}), and so does his time (${cards.minTime})`, cards.low.length === 0 && cards.minTitle >= 4.5 && cards.minTime >= 4.5, cards.low.slice(0, 3).join("; "));
+    check(`${look}: his title reads 4.5 to 1 or better on every card of the week, coming, over, dashed or striped (${cards.minTitle})`, cards.low.length === 0 && cards.minTitle >= 4.5, cards.low.slice(0, 3).join("; "));
+    const weekLines = await page.evaluate(() => OC.timeLines());
+    check(`${look}: the week's day columns are close (under 160 wide), so no card shows a time line: his, Caney's, a Suggested block or a Commute (wf20); each still shows its title, his its type icon, and the time is still in the page`, weekLines.snug && weekLines.shown.length === 0 && weekLines.his >= 20 && weekLines.hers >= 1 && weekLines.dashed >= 3 && weekLines.commute >= 3 && weekLines.kept && weekLines.noTitle.length === 0 && weekLines.noIcon.length === 0 && weekLines.icons >= 15, `a time line on: ${weekLines.shown.slice(0, 3).join("; ") || "none"}; no title: ${weekLines.noTitle.slice(0, 3).join("; ") || "none"}; icon gone: ${weekLines.noIcon.slice(0, 3).join("; ") || "none"}; ${weekLines.icons} icons`);
 
     /* ---- the gold key marks ---- */
     const keys = await page.evaluate(([face, blueHex, goldHex]) => {
@@ -377,6 +395,22 @@ try {
     check(`${look}, 3 days: his title is 13 point at weight 600 and his time 11.5 point; Caney's card keeps the 12 and 11 it has on main`, rings.sizes.join() === "13px 600 11.5px" && rings.herSizes.join() === "12px 600 11px", `his ${rings.sizes.join(" | ")}; Caney: ${rings.herSizes.join(" | ")}`);
     check(`${look}, 3 days: the ring is only a mark (wf14): nothing inside a card can be pressed or tabbed to`, rings.inside === 0, `${rings.inside} things inside cards`);
 
+    /* the time line: a column with the room keeps it (wf20 takes it only from close columns), and his reads on every kind of card */
+    const lines3 = await wp.evaluate(() => OC.timeLines());
+    check(`${look}, 3 days: a day column with the room (160 wide or more) keeps the time line on every card but the tiny ones: his, Caney's, a Suggested block and a Commute`, !lines3.snug && lines3.missing.length === 0 && lines3.shown.length >= 10 && lines3.hers >= 1 && lines3.dashed >= 2 && lines3.commute >= 1, `${lines3.shown.length} cards show it; without one: ${lines3.missing.slice(0, 3).join("; ") || "none"}`);
+    const reads3 = await wp.evaluate(([face]) => {
+      OC.face(face);
+      const out = { n: 0, over: 0, dashed: 0, striped: 0, minTitle: 99, minTime: 99, low: [] };
+      for (const el of document.querySelectorAll(".col .ev:not(.her)")) {
+        const sm = el.querySelector("small"); if (!OC.shown(el) || !sm || !sm.getClientRects().length) continue;
+        const cs = getComputedStyle(el), bands = cs.backgroundImage !== "none" ? OC.colours(cs.backgroundImage) : [OC.num(cs.backgroundColor)], ink = OC.paint(el.querySelector("b"), "color"), time = OC.paint(sm, "color");
+        out.n++; if (el.classList.contains("ghost")) out.dashed++; else if (el.classList.contains("done") || el.closest(".day.past")) out.over++; if (bands.length > 1) out.striped++;
+        for (const b of bands) { const t = OC.ratio(ink, b), m = OC.ratio(time, b); out.minTitle = Math.min(out.minTitle, t); out.minTime = Math.min(out.minTime, m); if (t < 4.5 || m < 4.5) out.low.push(`${OC.title(el)} ${t} ${m}`); }
+      }
+      return out;
+    }, args);
+    check(`${look}, 3 days: where the time line shows, his title (${reads3.minTitle}) and his time (${reads3.minTime}) read 4.5 to 1 or better on every card, coming, over, dashed or striped`, reads3.n >= 10 && reads3.over >= 1 && reads3.dashed >= 2 && reads3.striped >= 1 && reads3.low.length === 0, `${reads3.n} cards, ${reads3.over} over, ${reads3.dashed} dashed, ${reads3.striped} striped; low: ${reads3.low.slice(0, 3).join("; ") || "none"}`);
+
     /* the strip under each date */
     const strip = await wp.evaluate(([face, , , , , accentHex]) => {
       OC.face(face);
@@ -449,9 +483,57 @@ try {
     check(`${look}, 3 days: no page errors`, wide.errors.length === 0, wide.errors.join(" | "));
     await wide.ctx.close();
 
-    /* ---- the phone: the second time zone's line on a card (only a touch screen shows it) ---- */
-    const onPhone = await open(phone, "3", saved, { "cal-tz2": "Europe/London" }, [...WEEK, ".col .ev .z2"]);
-    const zone = await onPhone.page.evaluate(([face, blueHex]) => {
+    const onPhone = await open(phone, "3", saved, { "cal-tz2": "Europe/London" }, WEEK);
+
+    /* ---- the phone's close columns (3 days at 375 wide): no ring, no time line, main's title size, and a tap changes no card ---- */
+    const pp = onPhone.page;
+    const close = await pp.evaluate(([face]) => {
+      OC.face(face);
+      const out = { snug: document.querySelector(".strip").classList.contains("snug"), n: 0, rings: [], sizes: new Set(), pads: new Set(), radii: new Set(), bars: 0, hers: new Set() };
+      for (const el of document.querySelectorAll(".col .ev:not(.ghost)")) {
+        if (!OC.shown(el)) continue;
+        const cs = getComputedStyle(el), size = OC.css(el.querySelector("b"), "fontSize");
+        if (el.classList.contains("her")) { out.hers.add(size); continue; }
+        out.n++; if (OC.ring(el).shown) out.rings.push(OC.title(el)); if (/inset/.test(cs.boxShadow)) out.bars++;
+        out.sizes.add(size); out.pads.add(parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight)); out.radii.add(cs.borderTopLeftRadius);
+      }
+      for (const k of ["sizes", "pads", "radii", "hers"]) out[k] = [...out[k]];
+      return out;
+    }, args);
+    check(`${look}, phone: on its close columns (3 days at 375 wide) his cards show no ring and no tick, and keep the title size (12) and the room across (16 of padding) they have on main, so no title loses a letter (oc10)`, close.snug && close.n >= 8 && close.rings.length === 0 && close.sizes.join() === "12px" && close.pads.join() === "16", `${close.n} cards, sizes ${close.sizes.join(" | ")}, padding ${close.pads.join(" | ")}, a ring on: ${close.rings.slice(0, 3).join("; ") || "none"}`);
+    check(`${look}, phone: his cards there still take the new look (corners of 6, no bar down the left), and Caney's title keeps its 12`, close.radii.join() === "6px" && close.bars === 0 && close.hers.join() === "12px", `corners ${close.radii.join(" ")}, ${close.bars} bars; Caney: ${close.hers.join(" | ")}`);
+    const lines = await pp.evaluate(() => OC.timeLines());
+    check(`${look}, phone: on its close columns no card shows a time line: his, Caney's, a Suggested block or a Commute (wf20: "20 1")`, lines.snug && lines.shown.length === 0 && lines.his >= 8 && lines.hers >= 1 && lines.dashed >= 1 && lines.commute >= 1, `${lines.his} of his, ${lines.hers} of Caney's, ${lines.dashed} dashed, ${lines.commute} Commute; a time line on: ${lines.shown.slice(0, 3).join("; ") || "none"}`);
+    check(`${look}, phone: every card there still shows its title, each of his with a type still shows its icon, and the time is still in the page, only out of sight`, lines.noTitle.length === 0 && lines.noIcon.length === 0 && lines.icons >= 6 && lines.kept, `${lines.icons} icons; no title: ${lines.noTitle.slice(0, 3).join("; ") || "none"}; icon gone: ${lines.noIcon.slice(0, 3).join("; ") || "none"}`);
+    const shapes = () => pp.evaluate(() => [...document.querySelectorAll(".col .ev")].map((el) => { const r = el.getBoundingClientRect(), cs = getComputedStyle(el); return `${el.closest(".day").dataset.day} ${OC.title(el)}: ${Math.round(r.width * 10) / 10} by ${Math.round(r.height * 10) / 10}, corners ${cs.borderTopLeftRadius}, edge ${cs.borderTopWidth} ${cs.borderTopStyle}, padding ${cs.padding}, letters ${OC.css(el.querySelector("b"), "fontSize")}`; }));
+    const before = await shapes();
+    const spot = await pp.evaluate(() => { const el = OC.reach().find((e) => { const r = e.getBoundingClientRect(); return r.top > 220 && r.top < innerHeight - 260 && r.left >= 0 && r.right <= innerWidth; }), b = el.querySelector("b").getBoundingClientRect(); return { title: OC.title(el), at: [b.left + 6, b.top + 8] }; });
+    await pp.touchscreen.tap(spot.at[0], spot.at[1]); await pp.waitForFunction(() => S.ev && document.querySelector(".col .ev.on") && document.querySelector("#pSave"));
+    const after = await shapes(), tapped = await pp.evaluate(() => {
+      const on = document.querySelector(".col .ev.on"), from = document.querySelector('.sheet input[data-f="start"]'), to = document.querySelector('.sheet input[data-f="end"]'), words = document.querySelector('.sheet output[data-v="start"]'), m = /^(\d+)(?::(\d+))? (am|pm)/.exec(on.querySelector("small .t1").textContent);
+      return { open: S.ev.title, on: OC.title(on), cardTime: m ? `${String(+m[1] % 12 + (m[3] === "pm" ? 12 : 0)).padStart(2, "0")}:${m[2] || "00"}` : "", from: from && from.getClientRects().length ? from.value : "", to: to && to.getClientRects().length ? to.value : "", words: words && words.getClientRects().length ? words.textContent.trim() : "", lineShown: on.querySelector("small").getClientRects().length > 0 };
+    });
+    const changed = before.filter((x, i) => x !== after[i]);
+    check(`${look}, phone: a tap on a card's top left corner, where the ring sits on a wider column, opens that event's sheet`, tapped.open === spot.title && tapped.on === spot.title, `tapped "${spot.title}", opened "${tapped.open}"`);
+    check(`${look}, phone: the sheet that opens shows the event's full time, start (${tapped.words}) and end (${tapped.to}), the start being the one the card holds out of sight`, !tapped.lineShown && /^\d+:\d\d [AP]M$/.test(tapped.words) && /^\d\d:\d\d$/.test(tapped.from) && /^\d\d:\d\d$/.test(tapped.to) && tapped.from === tapped.cardTime && tapped.to !== tapped.from, `the card holds ${tapped.cardTime}`);
+    check(`${look}, phone: the tap changes no card's height or shape (${before.length} cards read before and after)`, before.length >= 20 && before.length === after.length && changed.length === 0, changed.slice(0, 2).join("; "));
+    check(`${look}, phone: no page errors`, onPhone.errors.length === 0, onPhone.errors.join(" | "));
+    await onPhone.ctx.close();
+
+    /* ---- the phone at 1 day: a column with the room, so the ring shows, and a tap on it opens the sheet ---- */
+    const one = await open(phone, "1", saved, { "cal-tz2": "Europe/London" }, [".col .ev:not(.her):not(.ghost)", ".col .ev .z2"]), op = one.page;
+    const ringAt = await op.evaluate(([face]) => {
+      OC.face(face);
+      const el = OC.reach().find((e) => { const r = e.getBoundingClientRect(); return r.top > 220 && r.top < innerHeight - 260; }), b = el.querySelector("b").getBoundingClientRect(), r = OC.ring(el);
+      return { title: OC.title(el), width: innerWidth, snug: document.querySelector(".strip").classList.contains("snug"), ring: r.shown && r.w === "13px", at: [b.left + 6, b.top + 8] };
+    }, args);
+    await op.touchscreen.tap(ringAt.at[0], ringAt.at[1]); await op.waitForFunction(() => S.ev && document.querySelector(".col .ev.on") && document.querySelector("#pSave"));
+    const ringTap = await op.evaluate(() => S.ev.title);
+    check(`${look}, phone, 1 day (375 wide): the day column has the room, so the ring shows, and a tap on the ring opens that event's sheet`, ringAt.width === 375 && !ringAt.snug && ringAt.ring && ringTap === ringAt.title, `tapped the ring on "${ringAt.title}", opened "${ringTap}"`);
+    const lines1 = await op.evaluate(() => OC.timeLines());
+    check(`${look}, phone, 1 day: the day column has the room, so every card but the tiny ones keeps its time line`, !lines1.snug && lines1.missing.length === 0 && lines1.shown.length >= 4, `${lines1.shown.length} cards show it; without one: ${lines1.missing.slice(0, 3).join("; ") || "none"}`);
+    /* the second time zone's line on a card (only a touch screen shows it, and only where the time line shows: wf20) */
+    const zone = await op.evaluate(([face, blueHex]) => {
       OC.face(face);
       const blue = OC.hex(blueHex), out = { n: 0, over: 0, low: [], min: 99, hers: 0, hersBlue: true, blueish: true };
       for (const el of document.querySelectorAll(".col .ev")) {
@@ -465,47 +547,8 @@ try {
       }
       return out;
     }, args);
-    check(`${look}, phone: the second time zone's line on his cards is still mostly blue and reads 4.5 to 1 or better on every card that shows it, the ones that are over too (${zone.min})`, zone.n >= 8 && zone.over >= 1 && zone.blueish && zone.low.length === 0, `${zone.n} cards, ${zone.over} over; low: ${zone.low.slice(0, 3).join("; ") || "none"}`);
-    check(`${look}, phone: on Caney's card that line is the same plain blue as before`, zone.hers >= 1 && zone.hersBlue, `Caney: ${zone.hers} card(s)`);
-
-    /* ---- the phone's close columns (3 days at 375 wide): no ring, main's letter sizes, and a tap changes no card ---- */
-    const pp = onPhone.page;
-    const close = await pp.evaluate(([face]) => {
-      OC.face(face);
-      const out = { snug: document.querySelector(".strip").classList.contains("snug"), n: 0, rings: [], sizes: new Set(), pads: new Set(), radii: new Set(), bars: 0, hers: new Set() };
-      for (const el of document.querySelectorAll(".col .ev:not(.ghost)")) {
-        if (!OC.shown(el)) continue;
-        const cs = getComputedStyle(el), size = `${OC.css(el.querySelector("b"), "fontSize")} ${OC.css(el.querySelector("small"), "fontSize")}`;
-        if (el.classList.contains("her")) { out.hers.add(size); continue; }
-        out.n++; if (OC.ring(el).shown) out.rings.push(OC.title(el)); if (/inset/.test(cs.boxShadow)) out.bars++;
-        out.sizes.add(size); out.pads.add(parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight)); out.radii.add(cs.borderTopLeftRadius);
-      }
-      for (const k of ["sizes", "pads", "radii", "hers"]) out[k] = [...out[k]];
-      return out;
-    }, args);
-    check(`${look}, phone: on its close columns (3 days at 375 wide) his cards show no ring and no tick, and keep the letter sizes (12 and 11) and the room across (16 of padding) they have on main, so no title loses a letter (oc10)`, close.snug && close.n >= 8 && close.rings.length === 0 && close.sizes.join() === "12px 11px" && close.pads.join() === "16", `${close.n} cards, sizes ${close.sizes.join(" | ")}, padding ${close.pads.join(" | ")}, a ring on: ${close.rings.slice(0, 3).join("; ") || "none"}`);
-    check(`${look}, phone: his cards there still take the new look (corners of 6, no bar down the left), and Caney's card keeps 12 and 11`, close.radii.join() === "6px" && close.bars === 0 && close.hers.join() === "12px 11px", `corners ${close.radii.join(" ")}, ${close.bars} bars; Caney: ${close.hers.join(" | ")}`);
-    const shapes = () => pp.evaluate(() => [...document.querySelectorAll(".col .ev")].map((el) => { const r = el.getBoundingClientRect(), cs = getComputedStyle(el); return `${el.closest(".day").dataset.day} ${OC.title(el)}: ${Math.round(r.width * 10) / 10} by ${Math.round(r.height * 10) / 10}, corners ${cs.borderTopLeftRadius}, edge ${cs.borderTopWidth} ${cs.borderTopStyle}, padding ${cs.padding}, letters ${OC.css(el.querySelector("b"), "fontSize")}`; }));
-    const before = await shapes();
-    const spot = await pp.evaluate(() => { const el = OC.reach().find((e) => { const r = e.getBoundingClientRect(); return r.top > 220 && r.top < innerHeight - 260 && r.left >= 0 && r.right <= innerWidth; }), b = el.querySelector("b").getBoundingClientRect(); return { title: OC.title(el), at: [b.left + 6, b.top + 8] }; });
-    await pp.touchscreen.tap(spot.at[0], spot.at[1]); await pp.waitForFunction(() => S.ev && document.querySelector(".col .ev.on") && document.querySelector("#pSave"));
-    const after = await shapes(), tapped = await pp.evaluate(() => ({ open: S.ev.title, on: OC.title(document.querySelector(".col .ev.on")) }));
-    const changed = before.filter((x, i) => x !== after[i]);
-    check(`${look}, phone: a tap on a card's top left corner, where the ring sits on a wider column, opens that event's sheet`, tapped.open === spot.title && tapped.on === spot.title, `tapped "${spot.title}", opened "${tapped.open}"`);
-    check(`${look}, phone: the tap changes no card's height or shape (${before.length} cards read before and after)`, before.length >= 20 && before.length === after.length && changed.length === 0, changed.slice(0, 2).join("; "));
-    check(`${look}, phone: no page errors`, onPhone.errors.length === 0, onPhone.errors.join(" | "));
-    await onPhone.ctx.close();
-
-    /* ---- the phone at 1 day: a column with the room, so the ring shows, and a tap on it opens the sheet ---- */
-    const one = await open(phone, "1", saved, {}, [".col .ev:not(.her):not(.ghost)"]), op = one.page;
-    const ringAt = await op.evaluate(([face]) => {
-      OC.face(face);
-      const el = OC.reach().find((e) => { const r = e.getBoundingClientRect(); return r.top > 220 && r.top < innerHeight - 260; }), b = el.querySelector("b").getBoundingClientRect(), r = OC.ring(el);
-      return { title: OC.title(el), width: innerWidth, snug: document.querySelector(".strip").classList.contains("snug"), ring: r.shown && r.w === "13px", at: [b.left + 6, b.top + 8] };
-    }, args);
-    await op.touchscreen.tap(ringAt.at[0], ringAt.at[1]); await op.waitForFunction(() => S.ev && document.querySelector(".col .ev.on") && document.querySelector("#pSave"));
-    const ringTap = await op.evaluate(() => S.ev.title);
-    check(`${look}, phone, 1 day (375 wide): the day column has the room, so the ring shows, and a tap on the ring opens that event's sheet`, ringAt.width === 375 && !ringAt.snug && ringAt.ring && ringTap === ringAt.title, `tapped the ring on "${ringAt.title}", opened "${ringTap}"`);
+    check(`${look}, phone, 1 day: the second time zone's line on his cards is still mostly blue and reads 4.5 to 1 or better on every card that shows it, the ones that are over too (${zone.min})`, zone.n >= 8 && zone.over >= 1 && zone.blueish && zone.low.length === 0, `${zone.n} cards, ${zone.over} over; low: ${zone.low.slice(0, 3).join("; ") || "none"}`);
+    check(`${look}, phone, 1 day: on Caney's card that line is the same plain blue as before`, zone.hers >= 1 && zone.hersBlue, `Caney: ${zone.hers} card(s)`);
     check(`${look}, phone, 1 day: no page errors`, one.errors.length === 0, one.errors.join(" | "));
     await one.ctx.close();
 
@@ -513,20 +556,20 @@ try {
     const week = await open(phone, "7", saved, {}, [".col .ev:not(.her):not(.ghost)"]);
     const narrow = await week.page.evaluate(([face]) => {
       OC.face(face);
-      const out = { narrow: document.querySelector(".strip").classList.contains("narrow"), n: 0, min: 99, rings: 0, sizes: new Set(), thin: [], icons: 0 };
+      const out = { narrow: document.querySelector(".strip").classList.contains("narrow"), n: 0, min: 99, rings: 0, sizes: new Set(), thin: [], icons: 0, lines: 0 };
       for (const el of document.querySelectorAll(".col .ev:not(.her):not(.ghost)")) {
         if (!OC.shown(el)) continue;
         const cs = getComputedStyle(el), b = el.querySelector("b"), t = el.querySelector(".t"), ink = OC.paint(b, "color"), bands = cs.backgroundImage !== "none" ? OC.colours(cs.backgroundImage) : [OC.num(cs.backgroundColor)];
         out.n++; for (const x of bands) out.min = Math.min(out.min, OC.ratio(ink, x));
         if (OC.ring(el).shown) out.rings++;
-        out.sizes.add(`${OC.css(b, "fontSize")} ${OC.css(el.querySelector("small"), "fontSize")}`);
+        out.sizes.add(OC.css(b, "fontSize")); if (el.querySelector("small").getClientRects().length) out.lines++;
         const ei = el.querySelector(".ei"); if (ei && OC.css(ei, "display") !== "none") out.icons++;
         if (t.getBoundingClientRect().width < 20) out.thin.push(`${OC.title(el)} ${Math.round(t.getBoundingClientRect().width)}`);
       }
       out.sizes = [...out.sizes];
       return out;
     }, args);
-    check(`${look}, phone, 7 days: on the narrowest columns his cards still read: every title 4.5 to 1 or better (${narrow.min}), in main's small letters (10.5 and 10), each with room for its title, no type icon and no ring`, narrow.narrow && narrow.n >= 15 && narrow.min >= 4.5 && narrow.rings === 0 && narrow.icons === 0 && narrow.sizes.join() === "10.5px 10px" && narrow.thin.length === 0, `${narrow.n} cards, sizes ${narrow.sizes.join(" | ")}, too thin: ${narrow.thin.slice(0, 3).join("; ") || "none"}`);
+    check(`${look}, phone, 7 days: on the narrowest columns his cards still read: every title 4.5 to 1 or better (${narrow.min}), in main's small letters (10.5), each with room for its title, no type icon, no ring and no time line`, narrow.narrow && narrow.n >= 15 && narrow.min >= 4.5 && narrow.rings === 0 && narrow.icons === 0 && narrow.lines === 0 && narrow.sizes.join() === "10.5px" && narrow.thin.length === 0, `${narrow.n} cards, sizes ${narrow.sizes.join(" | ")}, too thin: ${narrow.thin.slice(0, 3).join("; ") || "none"}`);
     check(`${look}, phone, 7 days: no page errors`, week.errors.length === 0, week.errors.join(" | "));
     await week.ctx.close();
 

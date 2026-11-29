@@ -329,6 +329,9 @@ body.touch .pane{overflow-x:clip}
 .ev.tall b .t{overflow:visible}
 .ev small{display:block;color:var(--card-time);font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap;margin-top:1px}
 .strip:not(.snug) .ev:not(.her) small{font-size:11.5px;line-height:1.2}
+/* wf20 (Junyan, 2026-11-29: "20 1"): on a close day column (under 160 wide: the phone at 3 and 7 days, the computer's week) a card shows its type
+   icon and its title and no time line: his, Caney's, a Suggested block and a Commute alike. The time stays in the page and in the event's sheet. */
+.strip.snug .ev small{display:none}
 .ev.sm{padding-top:0;padding-bottom:0;display:flex;align-items:center}.ev.sm small{display:none}.ev.sm b{flex:1}
 /* the card's time: the start (.t1), or on a phone's tall card start and end, "1:45 to 2:15 pm" (.t2, slice 01) */
 .ev small .t2{display:none}body.touch .ev.tall small .t1{display:none}body.touch .ev.tall small .t2{display:inline}body.touch .ev.tall small{white-space:normal}.ev small .z2{display:block;color:var(--k-travel)}
@@ -375,7 +378,7 @@ body.touch .pane{overflow-x:clip}
 .strip.narrow .dn>span{display:flex;flex-direction:column;align-items:center;gap:2px;line-height:1.1}
 .strip.narrow .ev{padding:3px 3px 3px 6px;font-size:10.5px;line-height:1.2}.strip.narrow .ev .ei{display:none}
 .strip.narrow .ev b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;white-space:normal;overflow-wrap:normal;-webkit-hyphens:auto;hyphens:auto}
-.strip.narrow .ev b .t{overflow:visible}.strip.narrow .ev small{font-size:10px}
+.strip.narrow .ev b .t{overflow:visible}
 .strip.narrow .ev.sm b{-webkit-line-clamp:1}
 .pip{position:absolute;right:2px;width:17px;border:0;padding:0;border-radius:5px;background:color-mix(in srgb,var(--key) 26%,var(--bg));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--key) 45%,transparent);font-size:9.5px;line-height:17px;text-align:center;z-index:2;overflow:hidden;display:flex;align-items:flex-start;justify-content:center;padding-top:1px}
 .pip:hover{background:color-mix(in srgb,var(--key) 45%,var(--bg))}
