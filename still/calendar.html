@@ -509,8 +509,9 @@ button.cmr{border:1px solid var(--line);background:var(--raise);border-radius:6p
 .st-h{margin:0;font-size:13px;font-weight:600;color:var(--soft);padding:0 4px}
 .st-note{margin:0;font-size:12px;line-height:1.35;color:var(--faint);padding:0 4px}
 .st-card{background:var(--raise);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
-.st-card>*+*{border-top:1px solid var(--line)}
 .st-row{height:48px;flex:none;display:flex;align-items:center;gap:8px;padding:0 14px;width:100%;min-width:0;margin:0;border:0;border-radius:0;box-sizing:border-box;background:none;color:var(--ink);font:inherit;font-size:15px;line-height:20px;text-align:left;white-space:nowrap}
+/* the thin line between the rows of a card. It must stay below .st-row: that rule's border:0 has the same weight, so the later one wins (Junyan, 2026-11-29, li13) */
+.st-card>*+*{border-top:1px solid var(--line)}
 button.st-row,label.st-row{cursor:pointer;-webkit-tap-highlight-color:transparent}
 button.st-row:active,label.st-row:active{background:var(--raise2)}
 .st-row.mid{font-weight:500}.st-row.mid .st-lb{text-align:center}.st-row.red{color:var(--red)}

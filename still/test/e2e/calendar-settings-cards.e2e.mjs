@@ -29,6 +29,8 @@ const browser = await launchTestBrowser(chromium);
 
 const LOCK = "Sign out every device, this one too, and remove every Face ID passkey. You will need your user ID and password to get back in.";
 const REMOVE = "Remove this passkey? You can still sign in with your password.";
+/* the home screen below the Look card: Suggestions (3 rows), Calendar (3), Sign-in (3), then Sign out and Lock everything, each alone in its card. So 5 cards and 2 + 2 + 2 lines between rows (li13). */
+const HOME_CARDS = 5, HOME_LINES = 6;
 const HOME_ROWS = ["Daily blocks", "Bedtime", "Commute blocks", "Studio shifts in a slim rail", "Main time zone", "Second time zone", "Face ID", "Devices", "Change password", "Sign out", "Lock everything"];
 const PHONE = { viewport: { width: 375, height: 812 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
 const COMPUTER = { viewport: { width: 1280, height: 860 } };
@@ -79,6 +81,26 @@ const head = (page) => page.evaluate(() => ({ back: document.querySelector("#pbo
 const ask = (page) => page.evaluate(() => { const m = document.querySelector(".modal .st-dlg"); return m ? { text: m.querySelector("p").textContent, btns: [...m.querySelectorAll("button")].map((b) => b.textContent), onTop: document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest(".modal") != null } : null; });
 const toastText = (page) => page.evaluate(() => document.querySelector(".toast.on")?.textContent || "");
 const shown = (page, sel) => page.evaluate((s) => { const e = document.querySelector(s); return !!e && e.getClientRects().length > 0; }, sel);
+/** The thin line between the rows of a card (Junyan, 2026-11-29, li13: "13 yes"), read as the browser draws it in each of the
+    three looks: inside every card on screen, each thing after the first has a 1px solid line on top in the look's line
+    colour, and the first has none. The Look card (two tiles side by side) has no rows and is left out. */
+const rowLines = (page) => page.evaluate(() => {
+  const root = document.documentElement, was = root.dataset.look, out = {};
+  for (const f of ["studio-day", "studio-night", ""]) {
+    if (f) root.dataset.look = f; else delete root.dataset.look;
+    const probe = document.createElement("i"); probe.style.cssText = "color:var(--line)"; document.body.appendChild(probe); const line = getComputedStyle(probe).color; probe.remove();
+    const cards = [...document.querySelectorAll("#pbody .st-card:not(.looks)")].filter((c) => c.getClientRects().length), o = { cards: cards.length, lines: 0, bad: [] };
+    for (const c of cards) [...c.children].filter((k) => k.getClientRects().length).forEach((k, i) => {
+      const s = getComputedStyle(k), top = `${s.borderTopWidth} ${s.borderTopStyle} ${s.borderTopColor}`;
+      if (i === 0 ? s.borderTopWidth === "0px" : top === `1px solid ${line}`) o.lines += i ? 1 : 0; else o.bad.push(`${i ? "no line above" : "a line above the first row"} "${k.textContent.trim().slice(0, 24)}": ${top}`);
+    });
+    out[f || "ink"] = o;
+  }
+  if (was) root.dataset.look = was; else delete root.dataset.look; return out;
+});
+/** Every look has the same count of cards and of lines, and nothing is wrong in any of them. */
+const linesOk = (L, cards, lines) => Object.values(L).length === 3 && Object.values(L).every((o) => o.cards === cards && o.lines === lines && !o.bad.length);
+const linesSay = (L) => Object.entries(L).map(([f, o]) => `${f}: ${o.cards} cards, ${o.lines} lines${o.bad.length ? ", " + o.bad.slice(0, 2).join("; ") : ""}`).join(" | ");
 const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + ".png"), scale: "css" }).catch(() => {});
 
 try {
@@ -92,6 +114,8 @@ try {
     let r = await rows(page);
     check(`${label}: the rows, word for word and in order`, same(r.map((x) => x.label), HOME_ROWS), r.map((x) => x.label).join(" | "));
     check(`${label}: every row is 48 high`, r.length === 11 && r.every((x) => x.h === 48), r.map((x) => x.h).join(","));
+    let L = await rowLines(page);
+    check(`${label}: a thin line sits between the rows of each Settings card, in all three looks, and none above a card's first row (li13)`, linesOk(L, HOME_CARDS, HOME_LINES), linesSay(L));
     check(`${label}: no label is cut short or on two lines`, r.every((x) => !x.cut && x.lines === 1), r.filter((x) => x.cut || x.lines !== 1).map((x) => x.label).join(" | "));
     check(`${label}: Face ID shows its count and Devices its count`, r[6].val === "1" && r[7].val === "3", `${r[6].val} / ${r[7].val}`);
     const look = await page.evaluate(() => ({ names: [...document.querySelectorAll("#pbody button[data-look] .lk-nm")].map((x) => x.textContent), note: document.querySelector("#pbody .st-note")?.textContent, tops: new Set([...document.querySelectorAll("#pbody button[data-look]")].map((b) => Math.round(b.getBoundingClientRect().top))).size }));
@@ -152,6 +176,8 @@ try {
     await tap(page, '[data-st="devices"]');
     let h = await head(page); r = await rows(page);
     check(`${label}: Devices opens Signed in devices`, h.back === "‹ Settings" && h.title === "Signed in devices", JSON.stringify(h));
+    L = await rowLines(page);
+    check(`${label}: Signed in devices: a thin line between its four rows, in all three looks (li13)`, linesOk(L, 1, 3), linesSay(L));
     check(`${label}: device rows: name, how and when, Sign out on the others only`, same(r.map((x) => [x.label, x.val, x.btn]), [["iPhone Safari (this one)", "password, now", ""], ["Mac Chrome", "password, 3 h ago", "Sign out"], ["iPad Safari", "Face ID, 2 days ago", "Sign out"], ["Sign out other devices", "", ""]]), JSON.stringify(r.map((x) => [x.label, x.val, x.btn])));
     check(`${label}: device rows are 48 high, one line, nothing cut`, r.every((x) => x.h === 48 && !x.cut && x.lines === 1) && !(await measure(page)).wide, r.filter((x) => x.h !== 48 || x.cut || x.lines !== 1).map((x) => x.label).join(" | "));
     check(`${label}: the panel is the same box on this screen`, same((await measure(page)).panel, m0.panel));
@@ -171,6 +197,8 @@ try {
     h = await head(page); r = await rows(page);
     check(`${label}: Face ID opens Face ID passkeys`, h.back === "‹ Settings" && h.title === "Face ID passkeys", JSON.stringify(h));
     check(`${label}: the passkey row: name, added, Remove; then Add Face ID passkey`, r.length === 2 && r[0].label === "iPhone Safari" && /^added 3 days ago(, used 2 h ago)?$/.test(r[0].val) && r[0].btn === "Remove" && r[1].label === "Add Face ID passkey" && r.every((x) => x.h === 48 && !x.cut), JSON.stringify(r));
+    L = await rowLines(page);
+    check(`${label}: Face ID passkeys: a thin line between "iPhone Safari" and "Add Face ID passkey", in all three looks (li13)`, linesOk(L, 1, 1), linesSay(L));
     const mf = await measure(page);
     await tap(page, "[data-pkrm]");
     let a = await ask(page);
@@ -202,6 +230,8 @@ try {
       for (const [w, want] of [[760, false], [761, true], [1280, true]]) { await page.setViewportSize({ width: w, height: 860 }); await sleep(200); check(`computer: at ${w} wide the Shortcuts tab is ${want ? "there" : "hidden"}`, (await shown(page, '.ptabs [data-p="keys"]')) === want); }
       await tap(page, '.ptabs [data-p="keys"]');
       check("computer: Shortcuts still lists the keys", await page.evaluate(() => document.querySelectorAll("#pbody .st-row").length === 10 && document.querySelectorAll("#pbody .st-row kbd").length === 12));   // ten rows in three cards since 2026-11-29 (li11); twelve key boxes, "two fingers" is plain text
+      L = await rowLines(page);
+      check("computer: Shortcuts: a thin line between the rows of its three cards (2 + 3 + 2), in all three looks (li13)", linesOk(L, 3, 7), linesSay(L));
       await tap(page, '.ptabs [data-p="set"]');
     }
 

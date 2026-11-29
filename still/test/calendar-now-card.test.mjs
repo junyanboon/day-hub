@@ -71,6 +71,15 @@ test("Shortcuts: three groups, the same ten rows, in order", () => {
   assert.ok(pKeys.includes("stGroup(") && pKeys.includes("st-card") && pKeys.includes("st-row"), "built from the Settings groups, cards and rows, so the rows are the same height");
 });
 
+test("the thin line between a card's rows is written below the row rule, so the row's border:0 cannot wipe it (li13)", () => {
+  // Junyan, 2026-11-29, li13: "13 yes". Both rules weigh the same, so the later one wins; what the browser draws is checked in
+  // still/test/e2e/calendar-settings-cards.e2e.mjs (Settings, Signed in devices, Face ID passkeys and the Shortcuts cards).
+  const line = css.indexOf(".st-card>*+*{border-top:1px solid var(--line)}"), row = css.indexOf(".st-row{height:48px");
+  assert.ok(row > 0 && line > row, "the line rule comes after .st-row");
+  assert.equal(css.split(".st-card>*+*{").length - 1, 1, "written once");
+  assert.ok(css.indexOf(".st-card.looks>*+*{border-top:0}") > line, "the Look card (two tiles, no rows) still switches it off, later still");
+});
+
 test("the Shortcuts tab is still hidden on a phone and the page's build name moved on", () => {
   assert.match(phone, /\.ptabs \[data-p="keys"\]\{display:none\}/);
   assert.match(html, /const BUILD = "2026-11-29f now card";/);
