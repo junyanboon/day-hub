@@ -29,8 +29,7 @@ const browser = await launchTestBrowser(chromium);
 
 const LOCK = "Sign out every device, this one too, and remove every Face ID passkey. You will need your user ID and password to get back in.";
 const REMOVE = "Remove this passkey? You can still sign in with your password.";
-const KINDS_NOTE = "Guessed from the title. Change one on its event and it sticks.";
-const HOME_ROWS = ["Daily blocks", "Bedtime", "Commute blocks", "Studio shifts in a slim rail", "Main time zone", "Second time zone", "Block types", "Face ID", "Devices", "Change password", "Sign out", "Lock everything"];
+const HOME_ROWS = ["Daily blocks", "Bedtime", "Commute blocks", "Studio shifts in a slim rail", "Main time zone", "Second time zone", "Face ID", "Devices", "Change password", "Sign out", "Lock everything"];
 const PHONE = { viewport: { width: 375, height: 812 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
 const COMPUTER = { viewport: { width: 1280, height: 860 } };
 
@@ -92,15 +91,15 @@ try {
     check(`${label}: groups are Look, Suggestions, Calendar, Sign-in`, same(titles, ["Look", "Suggestions", "Calendar", "Sign-in"]), titles.join(" | "));
     let r = await rows(page);
     check(`${label}: the rows, word for word and in order`, same(r.map((x) => x.label), HOME_ROWS), r.map((x) => x.label).join(" | "));
-    check(`${label}: every row is 48 high`, r.length === 12 && r.every((x) => x.h === 48), r.map((x) => x.h).join(","));
+    check(`${label}: every row is 48 high`, r.length === 11 && r.every((x) => x.h === 48), r.map((x) => x.h).join(","));
     check(`${label}: no label is cut short or on two lines`, r.every((x) => !x.cut && x.lines === 1), r.filter((x) => x.cut || x.lines !== 1).map((x) => x.label).join(" | "));
-    check(`${label}: Face ID shows its count and Devices its count`, r[7].val === "1" && r[8].val === "3", `${r[7].val} / ${r[8].val}`);
+    check(`${label}: Face ID shows its count and Devices its count`, r[6].val === "1" && r[7].val === "3", `${r[6].val} / ${r[7].val}`);
     const look = await page.evaluate(() => ({ names: [...document.querySelectorAll("#pbody button[data-look] .lk-nm")].map((x) => x.textContent), note: document.querySelector("#pbody .st-note")?.textContent, tops: new Set([...document.querySelectorAll("#pbody button[data-look]")].map((b) => Math.round(b.getBoundingClientRect().top))).size }));
     check(`${label}: the four looks on one line, with the new help line`, same(look.names, ["Studio", "Ink", "Stage Lights", "Velvet & Brass"]) && look.tops === 1 && look.note === "This device only. Studio goes dark after sunset.", JSON.stringify(look));
     const kinds = await page.evaluate(() => ({ sw: [...document.querySelectorAll('#pbody input[role="switch"]')].map((i) => i.id), chev: [...document.querySelectorAll("#pbody .st-row")].filter((x) => x.querySelector(".st-chev:not(.st-dn)")).map((x) => x.querySelector(".st-lb").textContent) }));
     const marks = await page.evaluate(() => [...document.querySelectorAll("#pbody .st-chev")].map((c) => { const r = c.getBoundingClientRect(); return Math.round(Math.max(r.width, r.height)); }));
-    check(`${label}: every chevron is the same small mark (no other rule on the page reaches it)`, marks.length === 7 && marks.every((m) => m === marks[0] && m <= 12), marks.join(","));
-    check(`${label}: three switches, and a chevron on the four rows that open a screen`, same(kinds.sw, ["routineSw", "cmSuggSw", "railSw"]) && same(kinds.chev, ["Block types", "Face ID", "Devices", "Change password"]), JSON.stringify(kinds));
+    check(`${label}: every chevron is the same small mark (no other rule on the page reaches it)`, marks.length === 6 && marks.every((m) => m === marks[0] && m <= 12), marks.join(","));
+    check(`${label}: three switches, and a chevron on the three rows that open a screen`, same(kinds.sw, ["routineSw", "cmSuggSw", "railSw"]) && same(kinds.chev, ["Face ID", "Devices", "Change password"]), JSON.stringify(kinds));
     const m0 = await measure(page);
     check(`${label}: nothing runs off the side`, !m0.wide);
     if (phone) await shot(page, `settings-${tag}-home-top`);
@@ -135,20 +134,18 @@ try {
     });
     check(`${label}: in all five faces the card stands off the panel, labels 7:1, titles 4.5:1, Lock everything 3:1`, Object.values(faces).every((f) => f.off && f.label >= 7 && f.title >= 4.5 && f.lock >= 3), JSON.stringify(faces));
 
-    /* ---- Block types: its own screen and back ---- */
-    await page.evaluate(() => { document.querySelector("#pbody").scrollTop = 120; }); const top0 = await page.evaluate(() => document.querySelector("#pbody").scrollTop);
-    await tap(page, '[data-st="kinds"]');
-    let h = await head(page);
-    const legend = await page.evaluate(() => [...document.querySelectorAll("#pbody .st-kind")].map((k) => ({ t: k.textContent.trim(), h: k.getBoundingClientRect().height, cut: k.scrollWidth > k.clientWidth + 0.5 })));
-    check(`${label}: Block types opens its own screen with ‹ Settings`, h.back === "‹ Settings" && h.title === "Block types" && same(h.note, [KINDS_NOTE]), JSON.stringify(h));
-    check(`${label}: all 15 block types, one line each`, legend.length === 15 && /Deep Work$/.test(legend[0].t) && legend.every((k) => k.h === legend[0].h && !k.cut), legend.map((k) => k.t).join(" | "));
-    check(`${label}: the panel is the same box on this screen`, same((await measure(page)).panel, m0.panel), JSON.stringify((await measure(page)).panel) + " vs " + JSON.stringify(m0.panel));
-    await tap(page, ".st-back");
-    check(`${label}: ‹ Settings returns to the same place on the home screen`, same((await rows(page)).map((x) => x.label), HOME_ROWS) && (await page.evaluate(() => document.querySelector("#pbody").scrollTop)) === top0);
+    /* ---- oc1 (Junyan, 2026-11-29: "we can just remove the block types altogether"): no row, and no screen behind it ---- */
+    const noKinds = await page.evaluate(() => ({ row: !!document.querySelector('[data-st="kinds"]'), words: /Block types/.test(document.querySelector("#pbody").textContent), list: document.querySelectorAll(".st-kind").length }));
+    check(`${label}: Settings has no Block types row and no list of types`, !noKinds.row && !noKinds.words && noKinds.list === 0, JSON.stringify(noKinds));
+    await page.evaluate(() => { S.setScr = "kinds"; render(); }); await sleep(300);
+    check(`${label}: a leftover "kinds" screen name draws no Block types screen`, (await head(page)).title !== "Block types" && !(await page.evaluate(() => document.querySelectorAll(".st-kind").length)), JSON.stringify(await head(page)));
+    await page.evaluate(() => { S.setScr = "home"; render(); }); await sleep(300);
+    await page.evaluate(() => { document.querySelector("#pbody").scrollTop = 120; }); await page.locator('[data-st="devices"]').scrollIntoViewIfNeeded(); await sleep(200);
+    const top0 = await page.evaluate(() => document.querySelector("#pbody").scrollTop);
 
     /* ---- Devices ---- */
     await tap(page, '[data-st="devices"]');
-    h = await head(page); r = await rows(page);
+    let h = await head(page); r = await rows(page);
     check(`${label}: Devices opens Signed in devices`, h.back === "‹ Settings" && h.title === "Signed in devices", JSON.stringify(h));
     check(`${label}: device rows: name, how and when, Sign out on the others only`, same(r.map((x) => [x.label, x.val, x.btn]), [["iPhone Safari (this one)", "password, now", ""], ["Mac Chrome", "password, 3 h ago", "Sign out"], ["iPad Safari", "Face ID, 2 days ago", "Sign out"], ["Sign out other devices", "", ""]]), JSON.stringify(r.map((x) => [x.label, x.val, x.btn])));
     check(`${label}: device rows are 48 high, one line, nothing cut`, r.every((x) => x.h === 48 && !x.cut && x.lines === 1) && !(await measure(page)).wide, r.filter((x) => x.h !== 48 || x.cut || x.lines !== 1).map((x) => x.label).join(" | "));
@@ -161,7 +158,8 @@ try {
     await tap(page, "#soAll"); await sleep(300);
     check(`${label}: Sign out other devices sends all:true`, same(sent("/auth/sessions/end").map((c) => c.body), [{ id: "bbbbbbbbbbbb" }, { all: true }]) && (await toastText(page)) === "Signed out 1 device", await toastText(page));
     await tap(page, ".st-back");
-    check(`${label}: back home, Devices now shows 1`, (await rows(page))[8].val === "1");
+    check(`${label}: back home, Devices now shows 1`, (await rows(page))[7].val === "1");
+    check(`${label}: ‹ Settings returns to the same place on the home screen`, same((await rows(page)).map((x) => x.label), HOME_ROWS) && (await page.evaluate(() => document.querySelector("#pbody").scrollTop)) === top0);
 
     /* ---- Face ID ---- */
     await tap(page, '[data-st="faceid"]');
@@ -179,7 +177,7 @@ try {
     r = await rows(page);
     check(`${label}: Remove sends the id once, says Passkey removed, and the list reads None yet`, same(sent("/auth/passkey/remove").map((c) => c.body), [{ id: "pk0123456789abcdef" }]) && (await toastText(page)) === "Passkey removed" && r[0].label === "None yet. Add one to sign in with Face ID." && r[0].h === 48 && !r[0].cut, JSON.stringify(r));
     await tap(page, ".st-back");
-    check(`${label}: back home, Face ID now shows None`, (await rows(page))[7].val === "None");
+    check(`${label}: back home, Face ID now shows None`, (await rows(page))[6].val === "None");
 
     /* ---- Change password ---- */
     await tap(page, '[data-st="password"]');
@@ -244,7 +242,7 @@ try {
   { const { ctx, page, errors, calls } = await open(PHONE, { signin: false });
     const titles = await page.evaluate(() => [...document.querySelectorAll("#pbody .st-h")].map((x) => x.textContent)), r = await rows(page);
     check("no sign-in copy: groups are Look, Suggestions, Calendar, This device", same(titles, ["Look", "Suggestions", "Calendar", "This device"]), titles.join(" | "));
-    check("no sign-in copy: the last row is Change pairing code; no Sign out, no Lock everything", same(r.map((x) => x.label), [...HOME_ROWS.slice(0, 7), "Change pairing code"]) && r.every((x) => x.h === 48 && !x.cut), r.map((x) => x.label).join(" | "));
+    check("no sign-in copy: the last row is Change pairing code; no Sign out, no Lock everything", same(r.map((x) => x.label), [...HOME_ROWS.slice(0, 6), "Change pairing code"]) && r.every((x) => x.h === 48 && !x.cut), r.map((x) => x.label).join(" | "));
     await tap(page, "#pairBtn");
     check("no sign-in copy: Change pairing code still opens the pairing box", await page.evaluate(() => !!document.querySelector("#pairIn") && !document.body.classList.contains("popen")));
     check("no sign-in copy: no /auth call and no page errors", !calls.length && !errors.length, errors.join(" | "));

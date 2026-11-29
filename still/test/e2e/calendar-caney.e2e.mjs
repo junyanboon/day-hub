@@ -68,7 +68,13 @@ try {
     check(`${L}: not see-through, not dashed, not striped`, her.opacity === "1" && her.bgImage === "none" && !/dashed/.test(her.shadow));
     check(`${L}: her title reads at 3:1 or better (${her.title}:1) and so does her time (${her.time}:1)`, her.title >= 3 && her.time >= 3);
     check(`${L}: no colour on her card: title and time are the same grey, the fill is the page's own, there is one thin grey line on the left edge and no box, no icon`, her.titleRgb === her.timeRgb && her.fillDist === 0 && her.shadow.split("inset").length - 1 === 1 && / 1px 0px 0px 0px inset$/.test(her.shadow) && !her.icon, `${her.titleRgb} ${her.shadow}`);
-    check(`${L}: her card differs from one that is over (a done card is tinted with its colour and has a bar, hers is hollow and grey)`, !!past && /\bher\b/.test(past.cls) && !!done && !/\bher\b/.test(done.cls) && done.fillDist > 0 && her.fillDist === 0 && past.fillDist === 0 && done.shadow.split("inset").length - 1 === 1, past && past.shadow);
+    /* one colour, slice 02 (2026-11-29): his cards have no bar down the left any more, so a finished card of his is told from hers by its fill and, where the columns have the room, its ticked circle */
+    check(`${L}: her card differs from one of his that is over: his is tinted with the blue and has no line down the left, hers is hollow and grey with her one thin line`, !!past && /\bher\b/.test(past.cls) && !!done && !/\bher\b/.test(done.cls) && done.fillDist > 0 && !/inset/.test(done.shadow) && her.fillDist === 0 && past.fillDist === 0 && / 1px 0px 0px 0px inset$/.test(past.shadow), `his: ${done && done.shadow}; hers: ${past && past.shadow}`);
+    { const wide = await open(desktop, "3", look === "studio-day" ? "studio" : "ink");
+      await wide.page.evaluate((look) => { document.documentElement.dataset.look = look === "studio-day" ? "studio-day" : "ink"; }, look); await sleep(400);
+      const marks = await wide.page.evaluate(() => { const f = (t) => { const el = [...document.querySelectorAll('.day[data-day="2026-11-25"] .ev')].find((x) => x.querySelector(".t")?.textContent === t); if (!el) return null; const m = getComputedStyle(el.querySelector("b"), "::before"); return { content: m.content, shown: m.content !== "none" && m.display !== "none", w: m.width }; }; return { his: f("Zouk Training"), hers: f("Caney past plan") }; });
+      check(`${L}, 3 days: his finished card shows a ticked circle before its title; her finished card shows no circle at all`, !!marks.his && marks.his.shown && /\u2713/.test(marks.his.content) && marks.his.w === "13px" && !!marks.hers && !marks.hers.shown, JSON.stringify(marks));
+      await wide.ctx.close(); }
     if (SHOTS) { await page.screenshot({ path: path.join(SHOTS, `caney-${L}-after.png`), clip: { x: 56 + 236, y: 0, width: 1280 - 56 - 236 - 324, height: 900 } }); }
 
     /* selecting hers keeps it faded */

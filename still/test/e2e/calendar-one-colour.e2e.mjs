@@ -1,17 +1,24 @@
 // One colour (Junyan, 2026-11-28: "Also maybe the number of colours is just too many and a more simple design is better.", "I like the
 // monocolour"; 2026-11-29: "18 yes"). Every event of his is the look's own blue; the block type is told by its icon. This reads the
 // page as the browser painted it, in each of the five looks (Ink, Studio day, Studio night, Stage Lights, Velvet & Brass):
-//   - his cards in the week on screen, of many different types, show exactly 1 colour: one bar colour, one fill while coming, one when over;
-//   - Commute is the same blue, in two bands; a dashed block (Suggested) is the same blue;
+//   - his cards in the week on screen, of many different types, show exactly 1 colour: one soft fill while coming, a paler one when over,
+//     each a share of the blue on the look's grey chip; no bar down the left, corners of 6 (the Todoist look, slice 02);
+//   - Commute is the same blue, in stripes; a dashed block (Suggested) is a dashed blue outline on the page colour;
 //   - his titles and times read 4.5 to 1 or better on every card: coming, over, under the pointer, selected, dashed, striped;
 //   - the gold key marks (the shift pips, the keys chip) are still gold, and Caney's card is still hollow and grey;
 //   - Month dots and chips, the all-day pill, the list rows, the Type buttons, the left rail, the "Right now" ring and the
 //     "Open the X page" button are blue; so are the second time zone label and the commute box, and they read 4.5 to 1;
+//   - Caney's all-day pill and Month chip take her look (oc2): her grey, no fill, her thin grey line, no blue;
 //   - the Deep Work page and the Trips page draw in blue and their titles read;
-//   - Settings, "Block types": one line per type, icon and name, no colour square and no colour bars.
-// The blues and golds below are written out by hand from each look's palette as it was before the fold (the gold is the orange that
-// Studio On-Site had), so the test does not ask the page what its own blue is.
-// The clock is pinned: the dev server runs with DEV_TODAY=2026-11-26 and DEV_CANEY=1, the page with page.clock (Thu 10:00 Toronto).
+//   - Settings has no "Block types" row and no list of types (oc1);
+//   - where a day column has the room (3 days on the computer, 1 day on the phone): a ring before each title of his, a ticked circle on a
+//     finished card, none on Caney's card or a Suggested block; the ring is only a mark (wf14), so a click or tap on it opens the event
+//     and a drag from it moves the card; the selected card wears a ring in the look's accent;
+//   - on close columns (the computer's week, the phone at 3 and 7 days) no ring, and his letters keep the sizes they have on main (oc10);
+//   - the strip under each date: an accent mark at "now" on today, the hours gone washed faint, a past day's bars faint.
+// The blues, golds and accents below are written out by hand from each look's palette as it was before the fold (the gold is the orange
+// that Studio On-Site had), so the test does not ask the page what its own blue is.
+// The clock is pinned: the dev server runs with DEV_TODAY=2026-11-26, DEV_CANEY=1 and DEV_CANEY_ALLDAY=1, the page with page.clock (Thu 10:00 Toronto).
 // A look is put on by hand and read in the same step (the page's own 30 s look timer would put Studio back), with transitions off.
 // Caney's page colour and grey are written out by hand too, read once from the page as it was before the fold.
 // Not part of `node --test`: it needs playwright-core and the test browser (`sh scripts/install-test-browser.sh`).
@@ -34,16 +41,16 @@ const NOW = new Date("2026-11-26T15:00:00Z");   // Thu 10:00 in Toronto
 const results = [];
 const check = (name, ok, detail = "") => { results.push({ name, ok }); console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? "  (" + detail + ")" : ""}`); };
 
-/* face (what the page wears), the look saved for it, its name, its blue, its key gold, and Caney's card: the page colour and her grey */
+/* face (what the page wears), the look saved for it, its name, its blue, its key gold, Caney's card (the page colour and her grey), and the look's accent */
 const FACES = [
-  ["ink", "ink", "Ink", "#60a5fa", "#fb923c", "#0e1015", "#6e7686"],
-  ["studio-day", "studio", "Studio day", "#2563c8", "#a35a0a", "#faf6ef", "#736a5e"],
-  ["studio-night", "studio", "Studio night", "#60a5fa", "#fc980c", "#1c1c1c", "#8c8c8c"],
-  ["stage", "stage", "Stage", "#3d8bff", "#ff5c3a", "#120d1a", "#8a7d9e"],
-  ["velvet", "velvet", "Velvet", "#4f88e0", "#d0603e", "#0b1a17", "#82907f"],
+  ["ink", "ink", "Ink", "#60a5fa", "#fb923c", "#0e1015", "#6e7686", "#ff4f5e"],
+  ["studio-day", "studio", "Studio day", "#2563c8", "#a35a0a", "#faf6ef", "#736a5e", "#d24a22"],
+  ["studio-night", "studio", "Studio night", "#60a5fa", "#fc980c", "#1c1c1c", "#8c8c8c", "#ff7a59"],
+  ["stage", "stage", "Stage", "#3d8bff", "#ff5c3a", "#120d1a", "#8a7d9e", "#ffc857"],
+  ["velvet", "velvet", "Velvet", "#4f88e0", "#d0603e", "#0b1a17", "#82907f", "#c8a46a"],
 ].filter(([f]) => !process.env.LOOK || process.env.LOOK === f);
 
-const server = spawn(process.execPath, [path.join(here, "calendar-dev.mjs"), String(PORT)], { stdio: ["ignore", "pipe", "inherit"], env: { ...process.env, DEV_TODAY: "2026-11-26", DEV_CANEY: "1", TZ: "America/Toronto" } });
+const server = spawn(process.execPath, [path.join(here, "calendar-dev.mjs"), String(PORT)], { stdio: ["ignore", "pipe", "inherit"], env: { ...process.env, DEV_TODAY: "2026-11-26", DEV_CANEY: "1", DEV_CANEY_ALLDAY: "1", TZ: "America/Toronto" } });
 await serverReady(server);
 const browser = await launchTestBrowser(chromium);
 const desktop = { viewport: { width: 1280, height: 900 }, timezoneId: "America/Toronto" };
@@ -83,7 +90,18 @@ function helpers() {
   const title = (el) => el.querySelector(".t")?.textContent || "";
   /* a saved card of his on screen, by its title */
   const card = (name) => [...document.querySelectorAll(".col .ev:not(.ghost):not(.her)")].find((e) => shown(e) && title(e) === name);
-  window.OC = { num, hex, ratio, same, share, rgb, css, paint, v, raw, behind, colours, face, kind, shown, title, card };
+  /* a colour the page's own variables work out to, as numbers (the grey chip under his cards) */
+  const probe = (expr) => { const x = document.createElement("i"); x.style.color = expr; document.body.appendChild(x); const c = num(getComputedStyle(x).color); x.remove(); return c; };
+  const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  /* the mark the title draws before itself: the ring, or the ticked circle */
+  const ring = (el) => {
+    const cs = getComputedStyle(el.querySelector("b"), "::before"), on = cs.content !== "none" && cs.content !== "normal" && cs.display !== "none";
+    return { shown: on, content: cs.content, w: cs.width, h: cs.height, round: cs.borderTopLeftRadius === "50%", line: parseFloat(cs.borderTopWidth) || 0, edge: num(cs.borderTopColor), bg: num(cs.backgroundColor), ink: num(cs.color),
+      read: `${cs.content} ${cs.display} ${cs.width}x${cs.height} line ${cs.borderTopWidth} ${cs.borderTopColor} fill ${cs.backgroundColor}` };
+  };
+  /* his saved cards on screen that a pointer can reach at their top left corner (nothing lies over them) */
+  const reach = () => [...document.querySelectorAll(".col .ev:not(.ghost):not(.her)")].filter((e) => { const b = e.querySelector("b").getBoundingClientRect(), top = b.width > 0 && document.elementFromPoint(b.left + 6, b.top + 8); return shown(e) && !!top && top.closest(".ev") === e; });
+  window.OC = { num, hex, ratio, same, share, rgb, css, paint, v, raw, behind, colours, face, kind, shown, title, card, probe, far, ring, reach };
   addEventListener("DOMContentLoaded", () => { const s = document.createElement("style"); s.textContent = "*,*::before,*::after{transition:none!important;animation:none!important}"; document.head.appendChild(s); });
 }
 /* the week is drawn once one thing from each source is on the page (his cards, a Suggested block, Caney's card, and whatever else is named) and the fonts are in */
@@ -103,9 +121,9 @@ const clickCard = (page, re) => page.evaluate((src) => [...document.querySelecto
 const has = (page, sels) => page.waitForFunction((sels) => sels.every((s) => document.querySelector(s)), sels);
 
 try {
-  for (const [face, saved, look, blueHex, goldHex, pageHex, greyHex] of FACES) {
+  for (const [face, saved, look, blueHex, goldHex, pageHex, greyHex, accentHex] of FACES) {
     const { ctx, page, errors } = await open(desktop, "7", saved, { "cal-tz2": "Europe/London" }, DESK);
-    const args = [face, blueHex, goldHex, pageHex, greyHex];
+    const args = [face, blueHex, goldHex, pageHex, greyHex, accentHex];
 
     /* ---- the look's variables ---- */
     const vars = await page.evaluate(([face]) => { OC.face(face); return { mine: OC.raw("--mine"), key: OC.raw("--key"), kinds: [...new Set(["deep", "studio", "yoga", "gym", "dance", "cook", "travel", "commute", "pack", "social", "errand", "wind", "rest", "home", "other"].map((k) => OC.raw("--k-" + k)))] }; }, args);
@@ -114,8 +132,8 @@ try {
     /* ---- his cards in the week on screen ---- */
     const cards = await page.evaluate(([face, blueHex]) => {
       OC.face(face);
-      const blue = OC.hex(blueHex), bg = OC.v("--bg");
-      const out = { kinds: new Set(), bars: new Set(), coming: new Set(), over: new Set(), notBlue: [], low: [], n: 0, nOver: 0, minTitle: 99, minTime: 99, commute: [], dashed: [] };
+      const blue = OC.hex(blueHex), bg = OC.v("--bg"), chip = OC.probe("var(--chip)"), chipDone = OC.probe("var(--chip-done)");
+      const out = { kinds: new Set(), radii: new Set(), coming: new Set(), over: new Set(), bars: [], rings: [], notBlue: [], low: [], n: 0, nOver: 0, minTitle: 99, minTime: 99, commute: [], dashed: [], comingFar: 0, overFar: 0 };
       for (const el of document.querySelectorAll(".col .ev:not(.her)")) {
         if (!OC.shown(el)) continue;
         const cs = getComputedStyle(el), k = OC.kind(el), ghost = el.classList.contains("ghost"), over = el.classList.contains("done") || !!el.closest(".day.past");
@@ -125,23 +143,26 @@ try {
           const t = OC.ratio(ink, b), s = time ? OC.ratio(time, b) : 99;
           out.minTitle = Math.min(out.minTitle, t); out.minTime = Math.min(out.minTime, s);
           if (t < 4.5 || s < 4.5) out.low.push(`${OC.title(el)} ${t} ${s}`);
-          if (OC.share(b, bg, blue) < 0) out.notBlue.push(`${k} ${OC.title(el)} ${OC.rgb(b)}`);
         }
-        if (ghost) { out.dashed.push({ k, style: cs.borderTopStyle, edge: OC.same(OC.num(cs.borderTopColor), blue), fill: OC.share(bands[0], bg, blue) }); continue; }
+        if (ghost) { out.dashed.push({ k, style: cs.borderTopStyle, edge: OC.share(OC.num(cs.borderTopColor), bg, blue), hollow: cs.backgroundImage === "none" && OC.same(bands[0], bg, 0.6), ring: OC.ring(el).shown }); continue; }
         out.n++; out.kinds.add(k); if (over) out.nOver++;
-        out.bars.add(OC.rgb(OC.colours(cs.boxShadow)[0]));
-        if (k === "commute") out.commute.push({ over, bands: [...new Set(bands.map(OC.rgb))].length, shares: [...new Set(bands.map((b) => OC.share(b, bg, blue)))] });
-        else (over ? out.over : out.coming).add(OC.rgb(bands[0]));
+        out.radii.add(cs.borderTopLeftRadius);
+        if (/inset/.test(cs.boxShadow)) out.bars.push(OC.title(el));
+        if (OC.ring(el).shown) out.rings.push(OC.title(el));
+        const base = over ? chipDone : chip, uniq = [...new Map(bands.map((b) => [OC.rgb(b), b])).values()];
+        if (k === "commute") { out.commute.push({ over, bands: uniq.length, fill: OC.share(uniq[0], base, blue), pale: uniq[1] ? OC.share(uniq[1], bg, blue) : -1 }); continue; }
+        (over ? out.over : out.coming).add(OC.rgb(bands[0])); out[over ? "overFar" : "comingFar"] = Math.round(OC.far(bands[0], bg) * 10) / 10;
+        if (OC.share(bands[0], base, blue) < 0) out.notBlue.push(`${k} ${OC.title(el)} ${OC.rgb(bands[0])}`);
       }
-      for (const key of ["kinds", "bars", "coming", "over"]) out[key] = [...out[key]];
-      out.blue = OC.rgb(blue);
+      for (const key of ["kinds", "radii", "coming", "over"]) out[key] = [...out[key]];
       return out;
     }, args);
     check(`${look}: the week on screen holds his cards of many different types`, cards.n >= 20 && cards.kinds.length >= 9 && cards.nOver >= 2, `${cards.n} cards, ${cards.kinds.length} types: ${cards.kinds.join(" ")}`);
-    check(`${look}: his cards show exactly 1 colour: one bar colour, the look's blue`, cards.bars.length === 1 && cards.bars[0] === cards.blue, `${cards.bars.length} bar colours: ${cards.bars.join(" | ")}`);
-    check(`${look}: one fill on every coming card of his and one on every card that is over, each a share of the blue`, cards.coming.length === 1 && cards.over.length === 1 && cards.notBlue.length === 0, `coming ${cards.coming.length}, over ${cards.over.length}; not blue: ${cards.notBlue.slice(0, 4).join("; ") || "none"}`);
-    check(`${look}: Commute is the same blue, drawn in two bands, coming and over`, cards.commute.length >= 3 && cards.commute.every((c) => c.bands === 2 && c.shares.every((s) => s >= 0)), JSON.stringify(cards.commute.slice(0, 3)));
-    check(`${look}: a dashed block (Suggested) is dashed in the blue with a pale blue fill`, cards.dashed.length >= 3 && cards.dashed.every((d) => d.style === "dashed" && d.edge && d.fill > 0), `${cards.dashed.length} dashed, types ${[...new Set(cards.dashed.map((d) => d.k))].join(" ")}`);
+    check(`${look}: his cards have no bar down the left, and corners of 6`, cards.bars.length === 0 && cards.radii.length === 1 && cards.radii[0] === "6px", `a bar on: ${cards.bars.slice(0, 3).join("; ") || "none"}; corners ${cards.radii.join(" ")}`);
+    check(`${look}: his cards show exactly 1 colour: one fill on every coming card and one on every card that is over, each a share of the blue on the look's grey chip, the finished one paler`, cards.coming.length === 1 && cards.over.length === 1 && cards.notBlue.length === 0 && cards.overFar > 0 && cards.overFar < cards.comingFar, `coming ${cards.coming.join(" | ")} (${cards.comingFar} from the page), over ${cards.over.join(" | ")} (${cards.overFar}); not blue: ${cards.notBlue.slice(0, 4).join("; ") || "none"}`);
+    check(`${look}: on the week's close columns no card of his shows a ring or a tick (oc10)`, cards.rings.length === 0, `a ring on: ${cards.rings.slice(0, 3).join("; ") || "none"}`);
+    check(`${look}: Commute is the same blue, drawn in stripes, coming and over: a band of the card's own fill and a paler band`, cards.commute.length >= 3 && cards.commute.every((c) => c.bands === 2 && c.fill > 0 && c.pale > 0), JSON.stringify(cards.commute.slice(0, 3)));
+    check(`${look}: a dashed block (Suggested) is a dashed outline in the blue on the page colour: no fill and no ring`, cards.dashed.length >= 3 && cards.dashed.every((d) => d.style === "dashed" && d.edge >= 0.7 && d.hollow && !d.ring), `${cards.dashed.length} dashed, types ${[...new Set(cards.dashed.map((d) => d.k))].join(" ")}, edge ${[...new Set(cards.dashed.map((d) => d.edge))].join(" ")} of the blue`);
     check(`${look}: his title reads 4.5 to 1 or better on every card, coming, over, dashed or striped (${cards.minTitle}), and so does his time (${cards.minTime})`, cards.low.length === 0 && cards.minTitle >= 4.5 && cards.minTime >= 4.5, cards.low.slice(0, 3).join("; "));
 
     /* ---- the gold key marks ---- */
@@ -172,13 +193,13 @@ try {
     const rest = await page.evaluate(([face, blueHex]) => {
       OC.face(face);
       const el = OC.card("Visit Mom"), r = el.getBoundingClientRect();
-      return { at: [r.left + r.width / 2, r.top + Math.min(r.height / 2, 30)], hovered: el.matches(":hover"), share: OC.share(OC.paint(el, "backgroundColor"), OC.v("--bg"), OC.hex(blueHex)) };
+      return { at: [r.left + r.width / 2, r.top + Math.min(r.height / 2, 30)], hovered: el.matches(":hover"), share: OC.share(OC.paint(el, "backgroundColor"), OC.probe("var(--chip)"), OC.hex(blueHex)) };
     }, args);
     await page.mouse.move(rest.at[0], rest.at[1]); await page.waitForFunction(() => OC.card("Visit Mom").matches(":hover"));
     const hov = await page.evaluate(([face, blueHex]) => {
       OC.face(face);
       const el = OC.card("Visit Mom"), fill = OC.paint(el, "backgroundColor");
-      return { share: OC.share(fill, OC.v("--bg"), OC.hex(blueHex)), title: OC.ratio(OC.paint(el.querySelector("b"), "color"), fill), time: OC.ratio(OC.paint(el.querySelector("small"), "color"), fill) };
+      return { share: OC.share(fill, OC.probe("var(--chip)"), OC.hex(blueHex)), title: OC.ratio(OC.paint(el.querySelector("b"), "color"), fill), time: OC.ratio(OC.paint(el.querySelector("small"), "color"), fill) };
     }, args);
     check(`${look}: under the pointer his card takes a little more of the blue than it had (${rest.share} to ${hov.share}) and still reads: title ${hov.title}, time ${hov.time}`, !rest.hovered && rest.share > 0 && hov.share > rest.share && hov.title >= 4.5 && hov.time >= 4.5);
     await page.mouse.move(5, 5); await page.waitForFunction(() => !OC.card("Visit Mom").matches(":hover"));
@@ -201,27 +222,31 @@ try {
     check(`${look}: the "Right now" ring is blue`, now.lbl === "Right now" && now.ring, now.ringRead);
     check(`${look}: every list row's dot is the blue, whatever its type`, now.rows >= 5 && now.kinds.length >= 4 && now.dots.length === 1 && now.dots[0] === now.blue, `${now.rows} rows, types ${now.kinds.join(" ")}, dots ${now.dots.join(" | ")}`);
 
-    /* ---- the all-day pill ---- */
-    const pill = await page.evaluate(([face, blueHex]) => {
+    /* ---- the all-day pill: his, and Caney's (oc2) ---- */
+    const pill = await page.evaluate(([face, blueHex, , , greyHex]) => {
       OC.face(face);
-      const blue = OC.hex(blueHex), bar = OC.v("--bar"), pills = [...document.querySelectorAll(".pill:not(.more):not(.ghost)")].filter(OC.shown);
-      return { n: pills.length, kinds: [...new Set(pills.map(OC.kind))], bar: pills.every((p) => OC.same(OC.colours(OC.css(p, "boxShadow"))[0], blue)), fill: pills.every((p) => OC.share(OC.paint(p, "backgroundColor"), bar, blue) > 0),
-        reads: Math.min(...pills.map((p) => OC.ratio(OC.paint(p, "color"), OC.paint(p, "backgroundColor")))) };
+      const blue = OC.hex(blueHex), grey = OC.hex(greyHex), chip = OC.probe("var(--chip)"), pills = [...document.querySelectorAll(".pill:not(.more):not(.ghost):not(.her)")].filter(OC.shown), hers = [...document.querySelectorAll(".pill.her")].filter(OC.shown);
+      const line = (p) => { const sh = OC.css(p, "boxShadow"); return sh.split("inset").length - 1 === 1 && / 1px 0px 0px 0px inset$/.test(sh) && OC.colours(sh).every((c) => !OC.same(c, blue)); };
+      return { n: pills.length, kinds: [...new Set(pills.map(OC.kind))], noBar: pills.every((p) => OC.css(p, "boxShadow") === "none"), fill: pills.every((p) => OC.share(OC.paint(p, "backgroundColor"), chip, blue) > 0), corners: [...new Set(pills.map((p) => OC.css(p, "borderTopLeftRadius")))].join(" "),
+        reads: Math.min(...pills.map((p) => OC.ratio(OC.paint(p, "color"), OC.paint(p, "backgroundColor")))),
+        hers: hers.length, herTitles: hers.map((p) => p.textContent).join(" | "), herGrey: hers.every((p) => OC.same(OC.paint(p, "color"), grey, 0.6)), herHollow: hers.every((p) => OC.paint(p, "backgroundColor")[3] === 0 && OC.css(p, "backgroundImage") === "none" && OC.css(p, "opacity") === "1"),
+        herLine: hers.every(line), herReads: Math.min(...hers.map((p) => OC.ratio(OC.paint(p, "color"), OC.behind(p)))), herRead: hers[0] ? `ink ${OC.rgb(OC.paint(hers[0], "color"))} fill ${OC.css(hers[0], "backgroundColor")} shadow ${OC.css(hers[0], "boxShadow")}` : "no pill of hers on screen" };
     }, args);
-    check(`${look}: the all-day pill is blue (bar and fill) and its title reads 4.5 to 1 or better (${pill.reads})`, pill.n >= 1 && pill.bar && pill.fill && pill.reads >= 4.5, `${pill.n} pills, types ${pill.kinds.join(" ")}`);
+    check(`${look}: his all-day pill is the same quiet card: a soft blue fill, no bar, corners of 6, and its title reads 4.5 to 1 or better (${pill.reads})`, pill.n >= 1 && pill.noBar && pill.fill && pill.corners === "6px" && pill.reads >= 4.5, `${pill.n} pills, types ${pill.kinds.join(" ")}, corners ${pill.corners}`);
+    check(`${look}: Caney's all-day pill takes her look (oc2): her grey ${greyHex}, no fill, her one thin grey line on the left, no blue, and it reads 3 to 1 or better (${pill.herReads})`, pill.hers >= 1 && pill.herGrey && pill.herHollow && pill.herLine && pill.herReads >= 3, `Caney: ${pill.herTitles}: ${pill.herRead}`);
 
     /* ---- an event's page in the panel: selected card, the Type buttons, the "Open the X page" button ---- */
     await clickCard(page, /^Work block · /); await has(page, [".col .ev.on", "#pbody [data-typechange]", "#pbody .btn[data-page]"]);
     await clickIn(page, "#pbody [data-typechange]"); await page.waitForSelector('#typeChips .chip[aria-pressed="true"]', { state: "visible" });
-    const panel = await page.evaluate(([face, blueHex]) => {
+    const panel = await page.evaluate(([face, blueHex, , , , accentHex]) => {
       OC.face(face);
-      const blue = OC.hex(blueHex), bar = OC.v("--bar"), on = document.querySelector(".col .ev.on"), chip = document.querySelector('#typeChips .chip[aria-pressed="true"]'), go = document.querySelector("#pbody .btn[data-page]");
+      const blue = OC.hex(blueHex), accent = OC.hex(accentHex), bar = OC.v("--bar"), on = document.querySelector(".col .ev.on"), chip = document.querySelector('#typeChips .chip[aria-pressed="true"]'), go = document.querySelector("#pbody .btn[data-page]");
       const fill = OC.paint(on, "backgroundColor"), chips = [...document.querySelectorAll("#typeChips .chip")];
-      return { on: !!on && OC.colours(OC.css(on, "boxShadow")).slice(0, 2).every((c) => OC.same(c, blue)), title: OC.ratio(OC.paint(on.querySelector("b"), "color"), fill), time: OC.ratio(OC.paint(on.querySelector("small"), "color"), fill),
+      return { on: !!on && OC.same(OC.colours(OC.css(on, "boxShadow"))[0], accent) && /\) 0px 0px 0px 2px/.test(OC.css(on, "boxShadow")) && !/inset/.test(OC.css(on, "boxShadow")) && !OC.colours(OC.css(on, "boxShadow")).some((c) => OC.same(c, blue)), onRead: on ? OC.css(on, "boxShadow") : "", title: OC.ratio(OC.paint(on.querySelector("b"), "color"), fill), time: OC.ratio(OC.paint(on.querySelector("small"), "color"), fill),
         chips: chips.length, chipEdge: OC.same(OC.paint(chip, "borderTopColor"), blue), chipFill: OC.share(OC.paint(chip, "backgroundColor"), bar, blue), chipText: chip.textContent, chipReads: OC.ratio(OC.paint(chip, "color"), OC.paint(chip, "backgroundColor")),
         go: go && go.textContent.trim(), goKind: go && OC.kind(go), goEdge: go && OC.same(OC.paint(go, "borderTopColor"), blue), goRead: go && OC.css(go, "borderTopColor") };
     }, args);
-    check(`${look}: the selected card keeps the blue (bar and outline) and reads: title ${panel.title}, time ${panel.time}`, panel.on && panel.title >= 4.5 && panel.time >= 4.5);
+    check(`${look}: the selected card wears one ring in the look's accent ${accentHex}, 2 wide, with no bar and none of the blue in it, and reads: title ${panel.title}, time ${panel.time}`, panel.on && panel.title >= 4.5 && panel.time >= 4.5, panel.onRead);
     check(`${look}: the chosen Type button is blue: blue edge, pale blue fill, and its name reads (${panel.chipReads})`, panel.chips === 16 && panel.chipEdge && panel.chipFill > 0 && panel.chipReads >= 4.5, `"${panel.chipText}", ${panel.chips} buttons`);
     check(`${look}: the "Open the Deep Work page" button has a blue edge`, /^Open the Deep Work page/.test(panel.go || "") && panel.goKind === "deep" && panel.goEdge, `${panel.go}: ${panel.goRead}`);
 
@@ -295,35 +320,105 @@ try {
     await clickIn(page, '#rail [data-page="cal"]'); await has(page, ['#rail [data-page="cal"][aria-pressed="true"]', ".col .ev"]);
 
     /* ---- Month ---- */
-    await page.keyboard.press("m"); await has(page, [".mday .p.ad", ".mday .p.her i", ".mday .p:not(.ad):not(.her) i"]);
-    const month = await page.evaluate(([face, blueHex]) => {
+    await page.keyboard.press("m"); await has(page, [".mday .p.ad:not(.her)", ".mday .p.ad.her", ".mday .p.her i", ".mday .p:not(.ad):not(.her) i"]);
+    const month = await page.evaluate(([face, blueHex, , , greyHex]) => {
       OC.face(face);
-      const blue = OC.hex(blueHex), bg = OC.v("--bg"), dots = [...document.querySelectorAll(".mday .p:not(.ad):not(.her)")], ad = [...document.querySelectorAll(".mday .p.ad")], hers = [...document.querySelectorAll(".mday .p.her i")];
+      const blue = OC.hex(blueHex), grey = OC.hex(greyHex), chip = OC.probe("var(--chip)"), dots = [...document.querySelectorAll(".mday .p:not(.ad):not(.her)")], ad = [...document.querySelectorAll(".mday .p.ad:not(.her)")], adHer = [...document.querySelectorAll(".mday .p.ad.her")], hers = [...document.querySelectorAll(".mday .p.her i")];
+      const line = (p) => { const sh = OC.css(p, "boxShadow"); return sh.split("inset").length - 1 === 1 && / 1px 0px 0px 0px inset$/.test(sh) && OC.colours(sh).every((c) => !OC.same(c, blue)); };
       return { dots: dots.length, kinds: [...new Set(dots.map(OC.kind))], dotCols: [...new Set(dots.map((d) => OC.rgb(OC.paint(d.querySelector("i"), "backgroundColor"))))], blue: OC.rgb(blue),
-        ad: ad.length, adKinds: [...new Set(ad.map(OC.kind))], adFills: [...new Set(ad.map((a) => OC.rgb(OC.paint(a, "backgroundColor"))))], adBlue: ad.every((a) => OC.share(OC.paint(a, "backgroundColor"), bg, blue) > 0 && OC.same(OC.colours(OC.css(a, "boxShadow"))[0], blue)),
-        adReads: Math.min(...ad.map((a) => OC.ratio(OC.paint(a, "color"), OC.paint(a, "backgroundColor")))), hers: hers.length, hersBlue: hers.some((h) => OC.same(OC.paint(h, "backgroundColor"), blue)), hersRead: [...new Set(hers.map((h) => OC.rgb(OC.paint(h, "backgroundColor"))))].join(" | ") };
+        ad: ad.length, adKinds: [...new Set(ad.map(OC.kind))], adFills: [...new Set(ad.map((a) => OC.rgb(OC.paint(a, "backgroundColor"))))], adBlue: ad.every((a) => OC.share(OC.paint(a, "backgroundColor"), chip, blue) > 0 && OC.css(a, "boxShadow") === "none"),
+        adReads: Math.min(...ad.map((a) => OC.ratio(OC.paint(a, "color"), OC.paint(a, "backgroundColor")))),
+        adHer: adHer.length, adHerTitles: [...new Set(adHer.map((a) => a.textContent))].join(" | "), adHerOk: adHer.every((a) => OC.same(OC.paint(a, "color"), grey, 0.6) && OC.paint(a, "backgroundColor")[3] === 0 && line(a)), adHerReads: Math.min(...adHer.map((a) => OC.ratio(OC.paint(a, "color"), OC.behind(a)))),
+        adHerRead: adHer[0] ? `ink ${OC.rgb(OC.paint(adHer[0], "color"))} fill ${OC.css(adHer[0], "backgroundColor")} shadow ${OC.css(adHer[0], "boxShadow")}` : "none",
+        hers: hers.length, hersBlue: hers.some((h) => OC.same(OC.paint(h, "backgroundColor"), blue)), hersRead: [...new Set(hers.map((h) => OC.rgb(OC.paint(h, "backgroundColor"))))].join(" | ") };
     }, args);
     check(`${look}: Month: every dot of his is the blue, whatever the type`, month.dots >= 40 && month.kinds.length >= 6 && month.dotCols.length === 1 && month.dotCols[0] === month.blue, `${month.dots} dots, ${month.kinds.length} types, colours ${month.dotCols.join(" | ")}`);
-    check(`${look}: Month: an all-day chip is blue (one fill, blue edge) and reads 4.5 to 1 or better (${month.adReads})`, month.ad >= 2 && month.adFills.length === 1 && month.adBlue && month.adReads >= 4.5, `${month.ad} chips, types ${month.adKinds.join(" ")}, fills ${month.adFills.join(" | ")}`);
+    check(`${look}: Month: his all-day chip is the same quiet card (one soft blue fill, no bar) and reads 4.5 to 1 or better (${month.adReads})`, month.ad >= 2 && month.adFills.length === 1 && month.adBlue && month.adReads >= 4.5, `${month.ad} chips, types ${month.adKinds.join(" ")}, fills ${month.adFills.join(" | ")}`);
+    check(`${look}: Month: Caney's all-day chip takes her look (oc2): her grey ${greyHex}, no fill, her thin grey line, no blue, and it reads 3 to 1 or better (${month.adHerReads})`, month.adHer >= 2 && month.adHerOk && month.adHerReads >= 3, `Caney: ${month.adHer} chips (${month.adHerTitles}): ${month.adHerRead}`);
     check(`${look}: Month: Caney's dot is still grey, not blue`, month.hers >= 2 && !month.hersBlue, `Caney: month dot ${month.hersRead}`);
 
-    /* ---- Settings, Block types ---- */
-    await clickIn(page, '.ptabs [data-p="set"]'); await has(page, ['#pbody [data-st="kinds"]']);
-    const home = await page.evaluate(() => { const row = document.querySelector('#pbody [data-st="kinds"]'); return { text: row.textContent.trim(), kids: [...row.children].map((c) => c.className).join(" "), bars: document.querySelectorAll("#pbody .st-bars").length }; });
-    await clickIn(page, '#pbody [data-st="kinds"]'); await has(page, ["#pbody .st-kind"]);
-    const st = await page.evaluate(([face]) => {
-      OC.face(face);
-      const ks = [...document.querySelectorAll("#pbody .st-kind")];
-      return { n: ks.length, squares: document.querySelectorAll("#pbody .st-kind i, #pbody .st-bars").length, oneLine: ks.every((k) => k.getBoundingClientRect().height === 36 && k.scrollWidth <= k.clientWidth + 0.5),
-        text: ks.map((k) => k.textContent.trim()), painted: ks.filter((k) => OC.paint(k, "backgroundColor")[3] > 0 || k.children.length > 0).length, inks: [...new Set(ks.map((k) => OC.css(k, "color")))].length,
-        reads: Math.min(...ks.map((k) => OC.ratio(OC.paint(k, "color"), OC.behind(k)))) };
-    }, args);
-    check(`${look}: Settings: the "Block types" row is its name and an arrow, no colour bars`, home.text === "Block types" && home.bars === 0 && home.kids === "st-lb st-chev", `${home.text} [${home.kids}]`);
-    check(`${look}: Settings, Block types: 15 types, icon and name on one line each, no colour square, all in one ink that reads (${st.reads})`, st.n === 15 && st.squares === 0 && st.painted === 0 && st.oneLine && st.inks === 1 && st.reads >= 4.5 && st.text[0] === "🎯 Deep Work" && st.text[1] === "🔑 Studio On-Site" && st.text[14] === "Other", st.text.slice(0, 4).join(" | "));
-    if (SHOTS && /^studio-/.test(face)) { await page.evaluate(([face]) => OC.face(face), args); await page.screenshot({ path: path.join(SHOTS, `settings-block-types-${face}.png`), scale: "css" }); }
+    /* ---- Settings: no Block types (oc1) ---- */
+    await clickIn(page, '.ptabs [data-p="set"]'); await has(page, ["#pbody .st-card", "#pbody button[data-look]"]);
+    const st = await page.evaluate(() => ({ cards: document.querySelectorAll("#pbody .st-card").length, kinds: document.querySelectorAll('#pbody [data-st="kinds"], #pbody .st-kind, #pbody .st-kinds, #pbody .st-bars').length, named: /Block types/.test(document.querySelector("#pbody").textContent) }));
+    check(`${look}: Settings has no "Block types" row and no list of types (oc1)`, st.cards >= 3 && st.kinds === 0 && !st.named, `${st.cards} cards of settings`);
 
     check(`${look}: no page errors`, errors.length === 0, errors.join(" | "));
     await ctx.close();
+
+    /* ---- 3 days on the computer, where a day column has the room: the ring, the tick, the letter sizes, the strip, a drag, a click on the ring ---- */
+    const wide = await open(desktop, "3", saved, {}, WEEK), wp = wide.page;
+    const rings = await wp.evaluate(([face, blueHex]) => {
+      OC.face(face);
+      const blue = OC.hex(blueHex), bg = OC.v("--bg"), out = { snug: document.querySelector(".strip").classList.contains("snug"), coming: 0, over: 0, bad: [], sizes: new Set(), hers: 0, herRing: 0, herSizes: new Set(), ghosts: 0, ghostRing: 0, tickReads: 99, inside: 0 };
+      for (const el of document.querySelectorAll(".col .ev")) {
+        if (!OC.shown(el)) continue;
+        const r = OC.ring(el), b = el.querySelector("b"), size = `${OC.css(b, "fontSize")} ${OC.css(b, "fontWeight")} ${OC.css(el.querySelector("small"), "fontSize")}`;
+        out.inside += el.querySelectorAll("button,a,input,select,[tabindex],[role]").length;
+        if (el.classList.contains("her")) { out.hers++; if (r.shown) out.herRing++; out.herSizes.add(size); continue; }
+        if (el.classList.contains("ghost")) { out.ghosts++; if (r.shown) out.ghostRing++; continue; }
+        out.sizes.add(size);
+        const circle = r.shown && r.w === "13px" && r.h === "13px" && r.round;
+        if (el.classList.contains("done") || el.closest(".day.past")) {
+          out.over++; out.tickReads = Math.min(out.tickReads, OC.ratio(r.ink, r.bg));
+          if (!(circle && /\u2713/.test(r.content) && r.line === 0 && OC.share(r.bg, bg, blue) >= 0.6)) out.bad.push(`over, ${OC.title(el)}: ${r.read}`);
+        } else {
+          out.coming++;
+          if (!(circle && r.content === '""' && r.line >= 1 && OC.same(r.edge, blue) && r.bg[3] === 0)) out.bad.push(`coming, ${OC.title(el)}: ${r.read}`);
+        }
+      }
+      out.sizes = [...out.sizes]; out.herSizes = [...out.herSizes];
+      return out;
+    }, args);
+    check(`${look}, 3 days: a ring sits before each title of his still to come (13 across, a line in the blue, nothing inside), and a finished card shows a ticked circle in the blue instead`, !rings.snug && rings.coming >= 6 && rings.over >= 2 && rings.bad.length === 0, `${rings.coming} to come, ${rings.over} over; wrong: ${rings.bad.slice(0, 3).join("; ") || "none"}`);
+    check(`${look}, 3 days: the tick reads on its circle, 3 to 1 or better (${rings.tickReads})`, rings.over >= 2 && rings.tickReads >= 3);
+    check(`${look}, 3 days: no ring on Caney's card and none on a Suggested block`, rings.hers >= 1 && rings.herRing === 0 && rings.ghosts >= 2 && rings.ghostRing === 0, `Caney: ${rings.hers} card(s), ${rings.herRing} with a ring; ${rings.ghosts} dashed, ${rings.ghostRing} with a ring`);
+    check(`${look}, 3 days: his title is 13 point at weight 600 and his time 11.5 point; Caney's card keeps the 12 and 11 it has on main`, rings.sizes.join() === "13px 600 11.5px" && rings.herSizes.join() === "12px 600 11px", `his ${rings.sizes.join(" | ")}; Caney: ${rings.herSizes.join(" | ")}`);
+    check(`${look}, 3 days: the ring is only a mark (wf14): nothing inside a card can be pressed or tabbed to`, rings.inside === 0, `${rings.inside} things inside cards`);
+
+    /* the strip under each date */
+    const strip = await wp.evaluate(([face, , , , , accentHex]) => {
+      OC.face(face);
+      const sh = document.querySelector("#nowshape"), w = sh.getBoundingClientRect().width, a = getComputedStyle(sh, "::after"), b = getComputedStyle(sh, "::before");
+      return { today: !!sh.closest(".day.today") && document.querySelectorAll("#nowshape").length === 1, mark: Math.round(parseFloat(a.left) / w * 1000) / 1000, gone: Math.round(parseFloat(b.width) / w * 1000) / 1000, wash: OC.num(b.backgroundColor)[3], accent: OC.same(OC.num(a.backgroundColor), OC.hex(accentHex)), markW: a.width,
+        others: [...document.querySelectorAll(".day:not(.today) .shape")].every((s) => getComputedStyle(s, "::after").content === "none" && getComputedStyle(s, "::before").content === "none") };
+    }, args);
+    check(`${look}, 3 days: the strip under today's date has a small mark in the accent ${accentHex} at "now" (10:00 is a quarter of the way from 6 am to 10 pm), the hours gone are washed faint, and no other day has the mark`, strip.today && Math.abs(strip.mark - 0.25) <= 0.01 && Math.abs(strip.gone - 0.25) <= 0.01 && strip.accent && strip.markW === "2px" && strip.wash >= 0.4 && strip.wash < 1 && strip.others, JSON.stringify(strip));
+
+    /* a drag from the ring moves the card (once: the look does not change how a drag works), then back, so the next look sees the same day */
+    if (face === FACES[0][0]) {
+      const grab = () => wp.evaluate(() => { const el = OC.card("Visit Mom"), b = el.querySelector("b").getBoundingClientRect(); return { x: b.left + 6, y: b.top + 8, top: el.getBoundingClientRect().top, hour: S.h, start: findByKey(el.dataset.key).s }; });
+      const drag = async (g, dy) => { await wp.mouse.move(g.x, g.y); await wp.mouse.down(); await wp.mouse.move(g.x, g.y + dy / 2, { steps: 4 }); await wp.mouse.move(g.x, g.y + dy, { steps: 4 }); await wp.mouse.up(); };
+      const g0 = await grab();
+      await drag(g0, g0.hour); await wp.waitForFunction((s) => { const el = OC.card("Visit Mom"); return el && !el.classList.contains("dragging") && findByKey(el.dataset.key).s !== s; }, g0.start);
+      const g1 = await grab();
+      await drag(g1, -g1.hour); await wp.waitForFunction((s) => { const el = OC.card("Visit Mom"); return el && !el.classList.contains("dragging") && findByKey(el.dataset.key).s !== s; }, g1.start);
+      const g2 = await grab(), open1 = await wp.evaluate(() => !!S.ev);
+      check(`${look}, 3 days: a drag that starts on the ring moves the card: down an hour (12:30 to 1:30), and back up again; it does not open the event`, g1.start - g0.start === 3600000 && Math.abs(g1.top - g0.top - g0.hour) <= 1 && g2.start === g0.start && !open1, `moved ${(g1.start - g0.start) / 60000} min and ${Math.round(g1.top - g0.top)} px, then ${(g2.start - g1.start) / 60000} min`);
+      await wp.mouse.move(5, 5);
+    }
+
+    /* a click on the ring opens the event, and the selected card wears the accent */
+    const hit = await wp.evaluate(() => { const el = OC.card("Visit Mom"), b = el.querySelector("b").getBoundingClientRect(), at = [b.left + 6, b.top + 8], top = document.elementFromPoint(at[0], at[1]); return { at, inCard: !!top && top.closest(".ev") === el, tag: top ? top.tagName : "", ring: OC.ring(el).shown, on: el.classList.contains("on") }; });
+    await wp.mouse.click(hit.at[0], hit.at[1]); await has(wp, [".col .ev.on", "#pbody [data-typechange]"]); await wp.mouse.move(5, 5);
+    const sel = await wp.evaluate(([face, blueHex, , , , accentHex]) => {
+      OC.face(face);
+      const on = document.querySelector(".col .ev.on"), sh = OC.css(on, "boxShadow"), fill = OC.paint(on, "backgroundColor");
+      return { title: OC.title(on), open: S.ev ? S.ev.title : "", sh, accent: OC.same(OC.colours(sh)[0], OC.hex(accentHex)) && /\) 0px 0px 0px 2px/.test(sh) && !/inset/.test(sh), blue: OC.colours(sh).some((c) => OC.same(c, OC.hex(blueHex))), ring: OC.ring(on).shown,
+        reads: Math.min(OC.ratio(OC.paint(on.querySelector("b"), "color"), fill), OC.ratio(OC.paint(on.querySelector("small"), "color"), fill)) };
+    }, args);
+    check(`${look}, 3 days: a click on the ring opens the event, as a click anywhere else on the card does`, hit.ring && hit.inCard && !hit.on && sel.title === "Visit Mom" && sel.open === "Visit Mom", `the click landed on a <${hit.tag.toLowerCase()}> of the card`);
+    check(`${look}, 3 days: the selected card wears one ring in the look's accent ${accentHex}, not the blue, keeps its own small ring, and still reads (${sel.reads})`, sel.accent && !sel.blue && sel.ring && sel.reads >= 4.5, sel.sh);
+
+    /* a past day on screen: its strip is faint */
+    await clickIn(wp, "#prev"); await wp.waitForFunction(() => [...document.querySelectorAll(".day.past .shape i")].some((i) => OC.shown(i)));
+    const past = await wp.evaluate(([face]) => {
+      OC.face(face);
+      const far = (sel) => { const all = [...document.querySelectorAll(sel)].filter((i) => i.getBoundingClientRect().width > 0), on = all.filter(OC.shown), i = on[0] || all[0]; return { n: on.length, reads: i ? OC.ratio(OC.paint(i, "backgroundColor"), OC.behind(i.closest(".shape").parentElement)) : 0, seeThrough: i ? OC.paint(i, "backgroundColor")[3] < 1 || OC.css(i, "opacity") !== "1" : true }; };
+      return { past: far(".day.past .shape i"), coming: far(".day:not(.past):not(.today) .shape i") };
+    }, args);
+    check(`${look}, 3 days, a past day on screen: its strip is faint: its bars stand out much less than a coming day's (${past.past.reads} against ${past.coming.reads}), by colour, not by being see-through`, past.past.n >= 2 && past.past.reads >= 1.1 && past.past.reads - 1 <= (past.coming.reads - 1) * 0.6 && !past.past.seeThrough, JSON.stringify(past));
+    check(`${look}, 3 days: no page errors`, wide.errors.length === 0, wide.errors.join(" | "));
+    await wide.ctx.close();
 
     /* ---- the phone: the second time zone's line on a card (only a touch screen shows it) ---- */
     const onPhone = await open(phone, "3", saved, { "cal-tz2": "Europe/London" }, [...WEEK, ".col .ev .z2"]);
@@ -336,15 +431,75 @@ try {
         if (el.classList.contains("her")) { out.hers++; out.hersBlue = out.hersBlue && OC.same(ink, blue); continue; }
         const cs = getComputedStyle(el), bands = cs.backgroundImage !== "none" ? OC.colours(cs.backgroundImage) : [OC.num(cs.backgroundColor)];
         out.n++; if (el.classList.contains("done") || el.closest(".day.past")) out.over++;
-        out.blueish = out.blueish && OC.share(ink, OC.v("--ev-ink"), blue) >= 0.5;
+        out.blueish = out.blueish && OC.share(ink, OC.v("--ink"), blue) >= 0.5;
         for (const b of bands) { const r = OC.ratio(ink, b); out.min = Math.min(out.min, r); if (r < 4.5) out.low.push(`${OC.title(el)} ${r}`); }
       }
       return out;
     }, args);
     check(`${look}, phone: the second time zone's line on his cards is still mostly blue and reads 4.5 to 1 or better on every card that shows it, the ones that are over too (${zone.min})`, zone.n >= 8 && zone.over >= 1 && zone.blueish && zone.low.length === 0, `${zone.n} cards, ${zone.over} over; low: ${zone.low.slice(0, 3).join("; ") || "none"}`);
     check(`${look}, phone: on Caney's card that line is the same plain blue as before`, zone.hers >= 1 && zone.hersBlue, `Caney: ${zone.hers} card(s)`);
+
+    /* ---- the phone's close columns (3 days at 375 wide): no ring, main's letter sizes, and a tap changes no card ---- */
+    const pp = onPhone.page;
+    const close = await pp.evaluate(([face]) => {
+      OC.face(face);
+      const out = { snug: document.querySelector(".strip").classList.contains("snug"), n: 0, rings: [], sizes: new Set(), pads: new Set(), radii: new Set(), bars: 0, hers: new Set() };
+      for (const el of document.querySelectorAll(".col .ev:not(.ghost)")) {
+        if (!OC.shown(el)) continue;
+        const cs = getComputedStyle(el), size = `${OC.css(el.querySelector("b"), "fontSize")} ${OC.css(el.querySelector("small"), "fontSize")}`;
+        if (el.classList.contains("her")) { out.hers.add(size); continue; }
+        out.n++; if (OC.ring(el).shown) out.rings.push(OC.title(el)); if (/inset/.test(cs.boxShadow)) out.bars++;
+        out.sizes.add(size); out.pads.add(parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight)); out.radii.add(cs.borderTopLeftRadius);
+      }
+      for (const k of ["sizes", "pads", "radii", "hers"]) out[k] = [...out[k]];
+      return out;
+    }, args);
+    check(`${look}, phone: on its close columns (3 days at 375 wide) his cards show no ring and no tick, and keep the letter sizes (12 and 11) and the room across (16 of padding) they have on main, so no title loses a letter (oc10)`, close.snug && close.n >= 8 && close.rings.length === 0 && close.sizes.join() === "12px 11px" && close.pads.join() === "16", `${close.n} cards, sizes ${close.sizes.join(" | ")}, padding ${close.pads.join(" | ")}, a ring on: ${close.rings.slice(0, 3).join("; ") || "none"}`);
+    check(`${look}, phone: his cards there still take the new look (corners of 6, no bar down the left), and Caney's card keeps 12 and 11`, close.radii.join() === "6px" && close.bars === 0 && close.hers.join() === "12px 11px", `corners ${close.radii.join(" ")}, ${close.bars} bars; Caney: ${close.hers.join(" | ")}`);
+    const shapes = () => pp.evaluate(() => [...document.querySelectorAll(".col .ev")].map((el) => { const r = el.getBoundingClientRect(), cs = getComputedStyle(el); return `${el.closest(".day").dataset.day} ${OC.title(el)}: ${Math.round(r.width * 10) / 10} by ${Math.round(r.height * 10) / 10}, corners ${cs.borderTopLeftRadius}, edge ${cs.borderTopWidth} ${cs.borderTopStyle}, padding ${cs.padding}, letters ${OC.css(el.querySelector("b"), "fontSize")}`; }));
+    const before = await shapes();
+    const spot = await pp.evaluate(() => { const el = OC.reach().find((e) => { const r = e.getBoundingClientRect(); return r.top > 220 && r.top < innerHeight - 260 && r.left >= 0 && r.right <= innerWidth; }), b = el.querySelector("b").getBoundingClientRect(); return { title: OC.title(el), at: [b.left + 6, b.top + 8] }; });
+    await pp.touchscreen.tap(spot.at[0], spot.at[1]); await pp.waitForFunction(() => S.ev && document.querySelector(".col .ev.on") && document.querySelector("#pSave"));
+    const after = await shapes(), tapped = await pp.evaluate(() => ({ open: S.ev.title, on: OC.title(document.querySelector(".col .ev.on")) }));
+    const changed = before.filter((x, i) => x !== after[i]);
+    check(`${look}, phone: a tap on a card's top left corner, where the ring sits on a wider column, opens that event's sheet`, tapped.open === spot.title && tapped.on === spot.title, `tapped "${spot.title}", opened "${tapped.open}"`);
+    check(`${look}, phone: the tap changes no card's height or shape (${before.length} cards read before and after)`, before.length >= 20 && before.length === after.length && changed.length === 0, changed.slice(0, 2).join("; "));
     check(`${look}, phone: no page errors`, onPhone.errors.length === 0, onPhone.errors.join(" | "));
     await onPhone.ctx.close();
+
+    /* ---- the phone at 1 day: a column with the room, so the ring shows, and a tap on it opens the sheet ---- */
+    const one = await open(phone, "1", saved, {}, [".col .ev:not(.her):not(.ghost)"]), op = one.page;
+    const ringAt = await op.evaluate(([face]) => {
+      OC.face(face);
+      const el = OC.reach().find((e) => { const r = e.getBoundingClientRect(); return r.top > 220 && r.top < innerHeight - 260; }), b = el.querySelector("b").getBoundingClientRect(), r = OC.ring(el);
+      return { title: OC.title(el), width: innerWidth, snug: document.querySelector(".strip").classList.contains("snug"), ring: r.shown && r.w === "13px", at: [b.left + 6, b.top + 8] };
+    }, args);
+    await op.touchscreen.tap(ringAt.at[0], ringAt.at[1]); await op.waitForFunction(() => S.ev && document.querySelector(".col .ev.on") && document.querySelector("#pSave"));
+    const ringTap = await op.evaluate(() => S.ev.title);
+    check(`${look}, phone, 1 day (375 wide): the day column has the room, so the ring shows, and a tap on the ring opens that event's sheet`, ringAt.width === 375 && !ringAt.snug && ringAt.ring && ringTap === ringAt.title, `tapped the ring on "${ringAt.title}", opened "${ringTap}"`);
+    check(`${look}, phone, 1 day: no page errors`, one.errors.length === 0, one.errors.join(" | "));
+    await one.ctx.close();
+
+    /* ---- the phone at 7 days: the narrowest columns still read ---- */
+    const week = await open(phone, "7", saved, {}, [".col .ev:not(.her):not(.ghost)"]);
+    const narrow = await week.page.evaluate(([face]) => {
+      OC.face(face);
+      const out = { narrow: document.querySelector(".strip").classList.contains("narrow"), n: 0, min: 99, rings: 0, sizes: new Set(), thin: [], icons: 0 };
+      for (const el of document.querySelectorAll(".col .ev:not(.her):not(.ghost)")) {
+        if (!OC.shown(el)) continue;
+        const cs = getComputedStyle(el), b = el.querySelector("b"), t = el.querySelector(".t"), ink = OC.paint(b, "color"), bands = cs.backgroundImage !== "none" ? OC.colours(cs.backgroundImage) : [OC.num(cs.backgroundColor)];
+        out.n++; for (const x of bands) out.min = Math.min(out.min, OC.ratio(ink, x));
+        if (OC.ring(el).shown) out.rings++;
+        out.sizes.add(`${OC.css(b, "fontSize")} ${OC.css(el.querySelector("small"), "fontSize")}`);
+        const ei = el.querySelector(".ei"); if (ei && OC.css(ei, "display") !== "none") out.icons++;
+        if (t.getBoundingClientRect().width < 20) out.thin.push(`${OC.title(el)} ${Math.round(t.getBoundingClientRect().width)}`);
+      }
+      out.sizes = [...out.sizes];
+      return out;
+    }, args);
+    check(`${look}, phone, 7 days: on the narrowest columns his cards still read: every title 4.5 to 1 or better (${narrow.min}), in main's small letters (10.5 and 10), each with room for its title, no type icon and no ring`, narrow.narrow && narrow.n >= 15 && narrow.min >= 4.5 && narrow.rings === 0 && narrow.icons === 0 && narrow.sizes.join() === "10.5px 10px" && narrow.thin.length === 0, `${narrow.n} cards, sizes ${narrow.sizes.join(" | ")}, too thin: ${narrow.thin.slice(0, 3).join("; ") || "none"}`);
+    check(`${look}, phone, 7 days: no page errors`, week.errors.length === 0, week.errors.join(" | "));
+    await week.ctx.close();
 
     /* ---- the picture: 3 days, half size ---- */
     if (SHOTS) {

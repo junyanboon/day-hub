@@ -1238,8 +1238,8 @@
   const birthdayChip = (n) => (n > 0 ? (n > 1 ? "🎂 " + n : "🎂") : "");
   /** Caney's calendar, found by its name the way the page finds the staff one. The server names it "Caney" (still-api PLANNER_CALS). */
   const isCaneyCal = (cal) => !!(cal && /caney/i.test(cal.name || ""));
-  /** A timed event on Caney's calendar: hers, not his to do, so the page draws it faded. A Suggested ghost and an all-day event keep their own looks. */
-  const isHers = (e, cal) => !!(e && !e.ghost && !e.allDay && isCaneyCal(cal));
+  /** An event on Caney's calendar, timed or all-day: hers, not his to do, so the page draws it in her grey (her all-day events too since Junyan, 2026-11-29, oc2: "change her all-day event s to match the way her calendar events are on the cal"). A Suggested ghost keeps its own look. */
+  const isHers = (e, cal) => !!(e && !e.ghost && isCaneyCal(cal));
   /** What he is doing now and what he does next, from a time-sorted list of his timed events (Junyan, 2026-11-28, wf2: "2 yes"): hers (isHers) are set aside, since he works while she does them. */
   const pickNow = (events, now, calOf) => {
     const his = events.filter((e) => !isHers(e, calOf(e.calId)));

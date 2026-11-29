@@ -27,14 +27,22 @@ test("group titles: Look, Suggestions, Calendar, Sign-in", () => {
 
 test("row labels, word for word", () => {
   for (const l of ["Daily blocks", "Bedtime", "Commute blocks", "Studio shifts in a slim rail", "Main time zone", "Second time zone",
-    "Block types", "Face ID", "Devices", "Change password", "Sign out", "Lock everything", "Sign out other devices", "Add Face ID passkey"]) has(`"${l}"`);
+    "Face ID", "Devices", "Change password", "Sign out", "Lock everything", "Sign out other devices", "Add Face ID passkey"]) has(`"${l}"`);
   has("&#8249; Settings");
   has('"Face ID passkeys"'); has('"Signed in devices"');
 });
 
+/* Junyan, 2026-11-29, 12:19 pm, oc1: "we can just remove the block types altogether". With one colour a type has nothing left to show
+   there. The types themselves, their icons, the Type buttons on an event and what is saved all stay. */
+test("oc1: Settings has no Block types row and no screen behind it; the types, their icons and the Type buttons stay", () => {
+  gone("Block types"); gone("Guessed from the title. Change one on its event and it sticks."); gone("st-kind"); gone('"kinds"');
+  assert.match(script, /const scr = SIGNIN && S\.setScr \? S\.setScr : "home";/, "only the sign-in screens are left to open");
+  assert.ok(script.includes('C.KINDS.map(([k, n]) => `<button class="chip k-${k}" data-kind="${k}"'), "the Type buttons on an event");
+  assert.ok(script.includes("KICON[e.k]"), "a card's type icon");
+});
+
 test("the help lines", () => {
   has("This device only. Studio goes dark after sunset.");
-  has("Guessed from the title. Change one on its event and it sticks.");
   gone("Tap one to try it on the whole calendar.");
   gone("Suggest Domestic, meals (Super Veggie, Nutty Pudding, Dinner), Wind Down, Sleep and Morning Routine");
   gone("Suggest a Commute block before plans away from home");
