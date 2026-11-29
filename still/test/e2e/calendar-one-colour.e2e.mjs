@@ -1,6 +1,6 @@
 // One colour (Junyan, 2026-11-28: "Also maybe the number of colours is just too many and a more simple design is better.", "I like the
 // monocolour"; 2026-11-29: "18 yes"). Every event of his is the look's own blue; the block type is told by its icon. This reads the
-// page as the browser painted it, in each of the five looks (Ink, Studio day, Studio night, Stage Lights, Velvet & Brass):
+// page as the browser painted it, in each of the three faces (Ink, Studio day, Studio night):
 //   - his cards in the week on screen, of many different types, show exactly 1 colour: one soft fill while coming, a paler one when over,
 //     each a share of the blue on the look's grey chip; no bar down the left, corners of 6 (the Todoist look, slice 02);
 //   - Commute is the same blue, in stripes; a dashed block (Suggested) is a dashed blue outline on the page colour;
@@ -23,7 +23,7 @@
 // Caney's page colour and grey are written out by hand too, read once from the page as it was before the fold.
 // Not part of `node --test`: it needs playwright-core and the test browser (`sh scripts/install-test-browser.sh`).
 //   PW_DIR=<folder with node_modules/playwright-core> node still/test/e2e/calendar-one-colour.e2e.mjs
-//   SHOTS=<folder> also saves half-size pictures there; LOOK=<face> runs one look (ink, studio-day, studio-night, stage, velvet).
+//   SHOTS=<folder> also saves half-size pictures there; LOOK=<face> runs one look (ink, studio-day, studio-night).
 import { spawn } from "node:child_process";
 import path from "node:path";
 import { createRequire } from "node:module";
@@ -46,8 +46,6 @@ const FACES = [
   ["ink", "ink", "Ink", "#60a5fa", "#fb923c", "#0e1015", "#6e7686", "#ff4f5e"],
   ["studio-day", "studio", "Studio day", "#2563c8", "#a35a0a", "#faf6ef", "#736a5e", "#d24a22"],
   ["studio-night", "studio", "Studio night", "#60a5fa", "#fc980c", "#1c1c1c", "#8c8c8c", "#ff7a59"],
-  ["stage", "stage", "Stage", "#3d8bff", "#ff5c3a", "#120d1a", "#8a7d9e", "#ffc857"],
-  ["velvet", "velvet", "Velvet", "#4f88e0", "#d0603e", "#0b1a17", "#82907f", "#c8a46a"],
 ].filter(([f]) => !process.env.LOOK || process.env.LOOK === f);
 
 const server = spawn(process.execPath, [path.join(here, "calendar-dev.mjs"), String(PORT)], { stdio: ["ignore", "pipe", "inherit"], env: { ...process.env, DEV_TODAY: "2026-11-26", DEV_CANEY: "1", DEV_CANEY_ALLDAY: "1", TZ: "America/Toronto" } });

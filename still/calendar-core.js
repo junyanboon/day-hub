@@ -386,22 +386,21 @@
     return v > 0 ? clamp(v, 8, HOUR.max) : HOUR.start;
   }
 
-  /* ---- looks (Junyan, 2026-11-11: "Can you give me three more colour schemes. Make it really inspirational for a
-     dancer and business owner"). Ink is the plain :root palette in calendar.html; each other look (or half of a
-     look) is one :root[data-look="<face>"] block of variables there. This table only feeds the swatches in the menu
-     sheet and the theme-color tag (theme is the header bar colour); still/test/calendar-look.test.mjs checks it
-     matches the CSS. The choice is kept per device in localStorage "cal-look" and put on in the page head, before
+  /* ---- looks. Ink is the plain :root palette in calendar.html; each half of Studio is one
+     :root[data-look="<face>"] block of variables there. This table only feeds the tiles in Settings > Look (blue is
+     the look's own blue, the one colour of his events) and the theme-color tag (theme is the header bar colour);
+     still/test/calendar-look.test.mjs checks it matches the CSS. Two more looks, "stage" and "velvet", were dropped
+     on 2026-11-29 (Junyan, wf23: "Drop the velget and brass and stage lightsas I don't like them at all."): a device
+     that saved one opens in Studio, because lookId sends every name that is not in this table to Studio. The choice is kept per device in localStorage "cal-look" and put on in the page head, before
      the first paint. ---- */
   /* Studio (Junyan, 2026-11-11: "Let's go wtih the calendar mode with the night mode for when it's night") is the
      default since then: the light Studio Morning look from sunrise to sunset and a charcoal night look from sunset
      to sunrise. Its two halves are two CSS blocks, data-look="studio-day" and "studio-night"; lookFace picks one. */
   const LOOKS = [
     { id: "studio", name: "Studio",
-      day: { face: "studio-day", bg: "#faf6ef", theme: "#fffdf9", accent: "#d24a22", ink: "#1f1b16", gels: ["#9a7d00", "#0e8fa3", "#c7317f"], scheme: "light" },
-      night: { face: "studio-night", bg: "#1c1c1c", theme: "#262626", accent: "#ff7a59", ink: "#e6e6e6", gels: ["#fbbf24", "#22d3ee", "#f472b6"], scheme: "dark" } },
-    { id: "ink", name: "Ink", bg: "#0e1015", theme: "#14171e", accent: "#ff4f5e", ink: "#f2f4f8", gels: ["#fbbf24", "#22d3ee", "#f472b6"], scheme: "dark" },
-    { id: "stage", name: "Stage Lights", bg: "#120d1a", theme: "#1d1529", accent: "#ffc857", ink: "#f7f1fb", gels: ["#e08000", "#2ee0e8", "#ff4fae"], scheme: "dark" },
-    { id: "velvet", name: "Velvet & Brass", bg: "#0b1a17", theme: "#11251f", accent: "#c8a46a", ink: "#f3ead8", gels: ["#f5cc1f", "#3cc6c0", "#d9668f"], scheme: "dark" },
+      day: { face: "studio-day", bg: "#faf6ef", theme: "#fffdf9", accent: "#d24a22", ink: "#1f1b16", blue: "#2563c8", scheme: "light" },
+      night: { face: "studio-night", bg: "#1c1c1c", theme: "#262626", accent: "#ff7a59", ink: "#e6e6e6", blue: "#60a5fa", scheme: "dark" } },
+    { id: "ink", name: "Ink", bg: "#0e1015", theme: "#14171e", accent: "#ff4f5e", ink: "#f2f4f8", blue: "#60a5fa", scheme: "dark" },
   ];
   const DEFAULT_LOOK = "studio";
   /** Looks that were replaced, by the look that took their place: Studio Morning (light) and Studio Evening (dark)

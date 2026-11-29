@@ -95,7 +95,12 @@ try {
     check(`${label}: no label is cut short or on two lines`, r.every((x) => !x.cut && x.lines === 1), r.filter((x) => x.cut || x.lines !== 1).map((x) => x.label).join(" | "));
     check(`${label}: Face ID shows its count and Devices its count`, r[6].val === "1" && r[7].val === "3", `${r[6].val} / ${r[7].val}`);
     const look = await page.evaluate(() => ({ names: [...document.querySelectorAll("#pbody button[data-look] .lk-nm")].map((x) => x.textContent), note: document.querySelector("#pbody .st-note")?.textContent, tops: new Set([...document.querySelectorAll("#pbody button[data-look]")].map((b) => Math.round(b.getBoundingClientRect().top))).size }));
-    check(`${label}: the four looks on one line, with the new help line`, same(look.names, ["Studio", "Ink", "Stage Lights", "Velvet & Brass"]) && look.tops === 1 && look.note === "This device only. Studio goes dark after sunset.", JSON.stringify(look));
+    check(`${label}: the two looks on one line, with the new help line`, same(look.names, ["Studio", "Ink"]) && look.tops === 1 && look.note === "This device only. Studio goes dark after sunset.", JSON.stringify(look));
+    /* each tile shows that look's own blue (slice 03): Studio's is half day blue, half night blue; no amber, cyan or pink bar is left */
+    const tiles = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll("#pbody button[data-look]")].map((b) => [b.dataset.look, [...b.querySelectorAll(".lk-chip i")].map((i) => { const c = getComputedStyle(i); return c.backgroundImage === "none" ? c.backgroundColor : c.backgroundImage; })])));
+    const DAY = "rgb(37, 99, 200)", NIGHT = "rgb(96, 165, 250)";
+    check(`${label}: the Studio tile is its day blue and its night blue, the Ink tile its own blue`, same(Object.keys(tiles), ["studio", "ink"]) && tiles.studio[0] === DAY && tiles.studio[2] === NIGHT && tiles.studio[1].includes(DAY) && tiles.studio[1].includes(NIGHT)
+      && tiles.ink[0] === NIGHT && tiles.ink[2] === NIGHT && tiles.ink[1].split(NIGHT).length === 3, JSON.stringify(tiles));
     const kinds = await page.evaluate(() => ({ sw: [...document.querySelectorAll('#pbody input[role="switch"]')].map((i) => i.id), chev: [...document.querySelectorAll("#pbody .st-row")].filter((x) => x.querySelector(".st-chev:not(.st-dn)")).map((x) => x.querySelector(".st-lb").textContent) }));
     const marks = await page.evaluate(() => [...document.querySelectorAll("#pbody .st-chev")].map((c) => { const r = c.getBoundingClientRect(); return Math.round(Math.max(r.width, r.height)); }));
     check(`${label}: every chevron is the same small mark (no other rule on the page reaches it)`, marks.length === 6 && marks.every((m) => m === marks[0] && m <= 12), marks.join(","));
@@ -113,8 +118,8 @@ try {
       check(`${label}: ${id}: no height change`, same(await measure(page), m0));
       await tap(page, `.st-row:has(#${id})`);
     }
-    await tap(page, 'button[data-look="velvet"]');
-    check(`${label}: a look tap saves it, no height change`, await page.evaluate(() => localStorage.getItem("cal-look") === "velvet" && document.documentElement.dataset.look === "velvet") && same(await measure(page), m0));
+    await tap(page, 'button[data-look="ink"]');
+    check(`${label}: a look tap saves it, no height change`, await page.evaluate(() => localStorage.getItem("cal-look") === "ink" && !document.documentElement.dataset.look) && same(await measure(page), m0));
     await page.selectOption("#bedSel", "1350"); await sleep(350);
     await page.selectOption("#tz2", "Asia/Tokyo"); await sleep(350);
     check(`${label}: Bedtime and Second time zone save as before, no height change`, await page.evaluate(() => localStorage.getItem("cal-bedtime") === "1350" && localStorage.getItem("cal-tz2") === "Asia/Tokyo") && same(await measure(page), m0));
@@ -125,14 +130,14 @@ try {
       const rgb = (s) => (s.match(/[\d.]+/g) || []).slice(0, 3).map(Number), lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
       const lum = (c) => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]), con = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
       const out = {}, root = document.documentElement, cs = (s) => getComputedStyle(document.querySelector(s));
-      for (const f of ["studio-day", "studio-night", "", "stage", "velvet"]) {
+      for (const f of ["studio-day", "studio-night", ""]) {
         if (f) root.dataset.look = f; else delete root.dataset.look;
         const card = rgb(cs("#pbody .st-card:not(.looks)").backgroundColor), panel = rgb(cs("#panel").backgroundColor);
         out[f || "ink"] = { off: card.join() !== panel.join(), label: +con(rgb(cs("#pbody .st-row .st-lb").color), card).toFixed(1), title: +con(rgb(cs("#pbody .st-h").color), panel).toFixed(1), lock: +con(rgb(cs("#lkBtn").color), card).toFixed(1) };
       }
-      root.dataset.look = "velvet"; return out;
+      delete root.dataset.look; return out;
     });
-    check(`${label}: in all five faces the card stands off the panel, labels 7:1, titles 4.5:1, Lock everything 3:1`, Object.values(faces).every((f) => f.off && f.label >= 7 && f.title >= 4.5 && f.lock >= 3), JSON.stringify(faces));
+    check(`${label}: in all three faces the card stands off the panel, labels 7:1, titles 4.5:1, Lock everything 3:1`, Object.values(faces).every((f) => f.off && f.label >= 7 && f.title >= 4.5 && f.lock >= 3), JSON.stringify(faces));
 
     /* ---- oc1 (Junyan, 2026-11-29: "we can just remove the block types altogether"): no row, and no screen behind it ---- */
     const noKinds = await page.evaluate(() => ({ row: !!document.querySelector('[data-st="kinds"]'), words: /Block types/.test(document.querySelector("#pbody").textContent), list: document.querySelectorAll(".st-kind").length }));
