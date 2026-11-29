@@ -3,7 +3,7 @@
 // own seed (the dev server's nightly "Wind down" plan is set aside): Friday's column holds a dashed "Suggested: Wind Down" 10 to 11 pm and
 // "Suggested: Sleep" from 11 pm that runs on past midnight into a taller column; Saturday's column does NOT draw that Sleep again (one rule:
 // a night block is drawn once, in the column of the day it starts) and holds Morning Routine 7 to 8 am; the icons are a candle, a bed and a sun,
-// also on the panel's Suggestions card; a tap in the extension makes no new event; Accept writes the three real events and the real Sleep still
+// also on today's own night blocks; a tap in the extension makes no new event; Accept writes the three real events and the real Sleep still
 // floats once in Friday's column; the new Bedtime pick in Settings moves the night and is kept after a reload. The clock is fixed (page.clock).
 // Not covered: WebKit and a real iPhone. Not part of `node --test`: it needs playwright-core.
 //   PW_DIR=<folder with node_modules/playwright-core> node still/test/e2e/calendar-night-float.e2e.mjs
@@ -95,12 +95,11 @@ try {
       check(`${label}: a tap in the extension starts no new event`, (await page.evaluate(() => document.querySelectorAll(".ev.draft").length)) === 0);
       await closeSheet();
 
-      // the panel's Suggestions card carries the icons (today's night blocks are in it)
-      if (phone) { await page.evaluate(() => document.querySelector("#panelBtn").click()); await sleep(400); }
-      await page.evaluate(() => goToday(false)); await sleep(500);
-      await page.evaluate(() => document.querySelector('[data-p="now"]')?.click()); await sleep(300);
-      const card = await page.evaluate(() => [...document.querySelectorAll("#pbody .sugg b")].map((b) => b.textContent.trim()));
-      check(`${label}: the panel cards read the same icons (candle, bed, sun)`, ["\u{1F56F}\uFE0F Wind Down", "\u{1F6CF}\uFE0F Sleep", "\u2600\uFE0F Morning Routine"].every((t) => card.includes(t)), JSON.stringify(card));
+      // today's own night blocks carry the same icons. This used to read the Now tab's Suggestions list; that list is gone
+      // (Junyan, 2026-11-29, li10), so it reads tonight's dashed blocks on the grid: Wind Down and Sleep in today's column, Morning Routine in tomorrow's.
+      await page.evaluate(() => setN(3)); await sleep(300); await page.evaluate(() => goToday(false)); await sleep(600);
+      const tonight = await page.evaluate(() => ["wind", "sleep", "morning"].map((k) => { const el = document.querySelector(`.ev.ghost[data-key$="auto:${k}:2026-11-25"]`); return el ? `${el.querySelector(".ei")?.textContent || ""} ${el.querySelector(".t")?.textContent || ""} @${el.closest(".col")?.dataset.day}` : null; }));
+      check(`${label}: tonight's dashed blocks read the same icons (candle, bed, sun)`, JSON.stringify(tonight) === JSON.stringify(["\u{1F56F}\uFE0F Wind Down @2026-11-25", "\u{1F6CF}\uFE0F Sleep @2026-11-25", "\u2600\uFE0F Morning Routine @2026-11-26"]), JSON.stringify(tonight));
       await closeSheet();
 
       // Settings: the Bedtime pick moves the night and is kept

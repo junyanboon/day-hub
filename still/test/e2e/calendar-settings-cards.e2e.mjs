@@ -198,7 +198,7 @@ try {
     if (!phone) {
       for (const [w, want] of [[760, false], [761, true], [1280, true]]) { await page.setViewportSize({ width: w, height: 860 }); await sleep(200); check(`computer: at ${w} wide the Shortcuts tab is ${want ? "there" : "hidden"}`, (await shown(page, '.ptabs [data-p="keys"]')) === want); }
       await tap(page, '.ptabs [data-p="keys"]');
-      check("computer: Shortcuts still lists the keys", await page.evaluate(() => document.querySelectorAll("#pbody .keys-list kbd").length === 10));
+      check("computer: Shortcuts still lists the keys", await page.evaluate(() => document.querySelectorAll("#pbody .st-row").length === 10 && document.querySelectorAll("#pbody .st-row kbd").length === 12));   // ten rows in three cards since 2026-11-29 (li11); twelve key boxes, "two fingers" is plain text
       await tap(page, '.ptabs [data-p="set"]');
     }
 

@@ -3,7 +3,7 @@
 // pills, timed blocks or month pills and never make the day header taller. A day that has one shows a small cake chip in
 // the day header (a count when there are several); a tap opens the plain list titled "Birthdays". Month view shows one
 // small cake mark, no text. The left rail lists the calendar read-only and its tick hides or shows the chips. A birthday
-// is never editable and the Now panel ("Rest of today") leaves it out.
+// is never editable and the Now card leaves it out, even while a timed one is on.
 // The clock is pinned: the dev server runs with DEV_TODAY=2026-11-24 and the page with page.clock, so no check reads the
 // real clock. Today is Tue Nov 24, 10:00 Toronto. Dev data (calendar-dev.mjs): Remembrance Day on +1, Caney's and Ada's
 // birthdays on +5, a timed "Cake at the studio" 15:00 on today, all on the display-only calendar "bday".
@@ -76,9 +76,12 @@ try {
     await page.click(`.day[data-day="${D(1)}"] .bday`); await sleep(300);
     check("one birthday lists as one row", (await panelRows(page)).length === 1);
 
+    /* the Now tab is one card since 2026-11-29 (li10), so the clock moves to 3:30 pm, inside the timed "Cake at the studio": the card must not call it "Right now" */
+    await page.clock.setFixedTime(new Date("2026-11-24T20:30:00Z"));
     await page.evaluate(() => panel("now")); await sleep(300);
-    const now = await page.evaluate(() => document.querySelector("#pbody").textContent);
-    check("the Now panel and Rest of today leave birthdays out", !/Cake at the studio|Birthday|Remembrance/.test(now), now.slice(0, 120));
+    const now = await page.evaluate(() => document.querySelector("#pbody").textContent), nowSub = await page.evaluate(() => document.querySelector("#pbody .nowcard .nw-sub")?.textContent || "");
+    check("the Now card leaves birthdays out, also while the timed one is on (3:30 pm)", !!nowSub && !/Cake at the studio|Birthday|Remembrance/.test(now), now.slice(0, 120));
+    await page.clock.setFixedTime(NOW); await page.evaluate(() => panel("now")); await sleep(200);
     check("no write went out", writes.length === 0, writes.join());
 
     const lab = await page.evaluate(() => [...document.querySelectorAll("#cals label")].find((l) => /Community Birthdays/.test(l.textContent))?.textContent.replace(/\s+/g, " ").trim());
