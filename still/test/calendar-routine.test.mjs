@@ -86,7 +86,7 @@ test("Domestic is its own type, in the one colour like every type (one colour, 2
   assert.equal(by(C.routineBlocks(DAY, [], TO)).domestic.kind, "home");
   assert.ok(html.includes("--k-home:var(--mine)"), "Domestic takes the one colour");
   assert.ok(html.includes(".k-home{--c:var(--k-home)}"), "and is still a type of its own");
-  assert.equal((html.match(/--fuchsia:#/g) || []).length, 5, "the palette stays whole: all five looks still set fuchsia (the Look picker shows each look's palette)");
+  assert.equal((html.match(/--fuchsia:#/g) || []).length, 3, "the palette stays whole: Ink and both halves of Studio still set fuchsia (two looks were dropped on 2026-11-29, wf23)");
   assert.match(html, /home: "🧺"/);
   assert.match(html, /k !== "home"/);
 });

@@ -235,7 +235,7 @@ test("the To line shows the place's name over its address when one was picked, f
 
 test("page: the second switch, the load of places, the suggestion draw, the gym wording and the stamps", () => {
   const html = fs.readFileSync(fileURLToPath(new URL("../calendar.html", import.meta.url)), "utf8");
-  assert.match(html, /const BUILD = "2026-11-29b todoist look";/);
+  assert.match(html, /const BUILD = "2026-11-29c all-day bars";/);
   assert.match(html, /calendar-commute\.js\?v=12/);
   assert.match(html, /calendar-core\.js\?v=\d+"/, "the core moved on (d70 Domestic)");
   assert.match(html, /id="cmSuggSw"/);

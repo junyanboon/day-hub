@@ -5,9 +5,10 @@
 // business owner". Then, on the one light look, Studio Morning: "How about a dark version instead?" (Studio Evening).
 // Then, with a screenshot of Studio Morning and a picture of a charcoal header reading "November 2026": "Let's go wtih
 // the calendar mode with the night mode for when it's night".
-// So the page has four looks (calendar-core.js LOOKS): Studio (the default; its day half is Studio Morning and its
-// night half a neutral charcoal, picked by the sun), Ink (the plain :root block), Stage Lights and Velvet & Brass,
-// each face one :root[data-look="..."] block of variables over Ink's. Every face is checked here the same way: each
+// The page had four looks. Stage Lights and Velvet & Brass were dropped on 2026-11-29 (Junyan, wf23: "Drop the velget
+// and brass and stage lightsas I don't like them at all."), so it has two (calendar-core.js LOOKS): Studio (the
+// default; its day half is Studio Morning and its night half a neutral charcoal, picked by the sun) and Ink (the plain
+// :root block), each face one :root[data-look="..."] block of variables over Ink's. Every face is checked here the same way: each
 // block type a clearly different colour in the same family as Ink, the "now" accent never mistaken for a type,
 // readable text on every event card (past ones too), solid bars, and nothing but colours changed.
 import test from "node:test";
@@ -112,12 +113,36 @@ const rgbaOf = (s) => { const m = /^rgba?\(([^)]*)\)$/.exec(s); assert.ok(m, s);
 const at = (iso) => Date.parse(iso);
 const TOR = "America/Toronto";
 
-test("the looks: Studio first and the default, then Ink, Stage Lights and Velvet & Brass", () => {
-  assert.deepEqual(C.LOOKS.map((l) => l.name), ["Studio", "Ink", "Stage Lights", "Velvet & Brass"]);
+test("the looks: Studio first and the default, then Ink, and no other", () => {
+  assert.deepEqual(C.LOOKS.map((l) => l.name), ["Studio", "Ink"]);
   assert.equal(C.lookId(null), "studio"); assert.equal(C.lookId("nonsense"), "studio");
-  for (const id of ["ink", "stage", "velvet", "studio"]) assert.equal(C.lookId(id), id);
-  assert.deepEqual(faceIds, ["studio-day", "studio-night", "ink", "stage", "velvet"]);
+  for (const id of ["ink", "studio"]) assert.equal(C.lookId(id), id);
+  assert.deepEqual(faceIds, ["studio-day", "studio-night", "ink"]);
   for (const id of faceIds.filter((f) => f !== "ink")) assert.ok(blockOf(id), `no :root[data-look="${id}"] block`);
+});
+
+/* Junyan, 2026-11-29 (wf23): "Drop the velget and brass and stage lightsas I don't like them at all." */
+test("Stage Lights and Velvet & Brass are gone: not in the Look row, no block of colours, no word of them on the page", () => {
+  assert.ok(!C.LOOKS.some((l) => /stage|velvet/i.test(l.id + l.name)), "still in LOOKS");
+  assert.ok(!blockOf("stage") && !blockOf("velvet"), "a block of their colours is left in the CSS");
+  assert.deepEqual([...css.matchAll(/data-look="([\w-]+)"/g)].map((m) => m[1]), ["studio-day", "studio-night"], "the only look blocks");
+  assert.doesNotMatch(html, /Stage Lights|Velvet|data-look="(stage|velvet)"/);
+});
+
+test("a device that saved a dropped look opens in Studio, on the first paint too, and the saved word is never put on the page", () => {
+  const box = (init) => { const m = new Map(Object.entries(init)); return { m, getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
+  const noon = at("2026-11-11T12:00:00-05:00"), late = at("2026-11-11T22:00:00-05:00");
+  for (const old of ["stage", "velvet"]) {
+    assert.equal(C.lookId(old), "studio", `lookId(${old})`);
+    /* the hard case: the one-time reset already ran on this device, and he tapped the look after it */
+    const s = box({ "cal-look": old, "cal-look-reset": C.LOOK_RESET });
+    assert.equal(C.startLook(s), "studio", `saved ${old} after the reset`);
+    assert.deepEqual(C.lookFace(C.startLook(s), noon, TOR), { face: "studio-day", theme: "#fffdf9", scheme: "light" }, "the head script's face by day");
+    assert.deepEqual(C.lookFace(old, late, TOR), { face: "studio-night", theme: "#262626", scheme: "dark" }, "and by night");
+  }
+  assert.match(head, /id = CalCore\.startLook\(localStorage\)[^\n]*\n[^\n]*\n\s*var f = CalCore\.lookFace\(id, Date\.now\(\), tz\);\n\s*if \(f\.face\) document\.documentElement\.dataset\.look = f\.face;/, "the head puts on the face lookFace gives, never the saved word");
+  assert.match(html, /look: C\.lookId\(store\.get\("cal-look"\)\)/, "the page's own copy of the look goes through lookId too");
+  assert.equal(C.LOOK_RESET, "2026-11-11-studio", "no new reset: a saved Ink stays Ink");
 });
 
 test("a saved Studio Morning or Studio Evening opens in Studio; Studio Evening is gone", () => {
@@ -135,9 +160,9 @@ test("once on every device, the look saved while trying them is forgotten, so it
     assert.equal(C.startLook(s), "studio", `saved ${old}`);
     assert.equal(s.getItem("cal-look"), null);
     assert.equal(s.getItem("cal-look-reset"), C.LOOK_RESET);
-    s.setItem("cal-look", "velvet");
-    assert.equal(C.startLook(s), "velvet", "his tap after the reset is kept");
-    assert.equal(C.startLook(s), "velvet", "and kept on every load after");
+    s.setItem("cal-look", "ink");
+    assert.equal(C.startLook(s), "ink", "his tap after the reset is kept");
+    assert.equal(C.startLook(s), "ink", "and kept on every load after");
   }
   const page = html.slice(html.indexOf("</head>"));
   assert.match(page, /store\.set\("cal-look", S\.look\)/, "a tap saves the look, Ink and Studio included");
@@ -171,7 +196,7 @@ test("big shadows and the pop-up dimmer go through --lift, so the light look can
   const day = varsFor("studio-day");
   assert.ok(parseFloat(day["lift-k"]) <= 0.5, "the cream look's shadows are at most half as strong");
   assert.notEqual(day.lift, "#000000", "and warm, not black");
-  for (const id of ["ink", "stage", "velvet", "studio-night"]) assert.equal(varsFor(id)["lift-k"], "1", `${id} keeps its shadows`);
+  for (const id of ["ink", "studio-night"]) assert.equal(varsFor(id)["lift-k"], "1", `${id} keeps its shadows`);
 });
 
 for (const id of faceIds) {
@@ -183,8 +208,8 @@ for (const id of faceIds) {
   test(`${id}: every block type is the one colour, the look's own blue`, () => {
     assert.equal(base.mine, "var(--blue)", "--mine is the look's blue, set once in the plain :root");
     if (id !== "ink") assert.doesNotMatch(blockOf(id), /--mine:|--k-[a-z]+:|--key:/, `${id} overrides the one colour, a type colour or the key gold`);
-    /* the five blues, as they were before the fold (spec NOTES § 6): the fold moves no palette colour */
-    const blues = { ink: "#60a5fa", "studio-day": "#2563c8", "studio-night": "#60a5fa", stage: "#3d8bff", velvet: "#4f88e0" };
+    /* the blues, as they were before the fold (spec NOTES § 6): the fold moves no palette colour */
+    const blues = { ink: "#60a5fa", "studio-day": "#2563c8", "studio-night": "#60a5fa" };
     assert.equal(R(vars.mine).toLowerCase(), blues[id], "--mine");
     const [h, c] = hueChroma(colour(vars, "mine"));
     assert.ok(h > 250 && h < 300 && c > 30, `the one colour reads as blue (hue ${h.toFixed(0)}, chroma ${c.toFixed(0)})`);
@@ -322,7 +347,7 @@ test("Studio's night half is a neutral charcoal like his picture, with the same 
   const [hd] = hueChroma(colour(d, "now")), [hn] = hueChroma(colour(n, "now"));
   assert.ok(Math.abs(hd - hn) <= 15, `one coral family (hue ${hd.toFixed(0)} by day, ${hn.toFixed(0)} by night)`);
   assert.ok(lab(colour(n, "now"))[0] > lab(colour(d, "now"))[0] + 10, "brighter at night");
-  for (const id of ["ink", "stage", "velvet"]) assert.ok(deltaE(colour(n, "bg"), colour(varsFor(id), "bg")) >= 4, `night apart from ${id}`);
+  assert.ok(deltaE(colour(n, "bg"), colour(varsFor("ink"), "bg")) >= 4, "night apart from Ink");
 });
 
 test("Studio's day half is Studio Morning exactly as PR 125 shipped it", () => {
@@ -363,7 +388,7 @@ test("the city comes from the calendar's time zone, Toronto when unknown; the sa
   assert.equal(C.sunHalf(t, TOR), "day");
 });
 
-test("lookFace: Studio wears its day or night half, the others always the same face, Ink the plain page", () => {
+test("lookFace: Studio wears its day or night half, Ink always the plain page", () => {
   const noon = at("2026-11-11T12:00:00-05:00"), late = at("2026-11-11T22:00:00-05:00");
   assert.deepEqual(C.lookFace("studio", noon, TOR), { face: "studio-day", theme: "#fffdf9", scheme: "light" });
   assert.deepEqual(C.lookFace("studio", late, TOR), { face: "studio-night", theme: "#262626", scheme: "dark" });
@@ -371,8 +396,6 @@ test("lookFace: Studio wears its day or night half, the others always the same f
   assert.deepEqual(C.lookFace("evening", noon, TOR), C.lookFace("studio", noon, TOR));
   for (const t of [noon, late]) {
     assert.deepEqual(C.lookFace("ink", t, TOR), { face: null, theme: "#14171e", scheme: "dark" });
-    assert.equal(C.lookFace("stage", t, TOR).face, "stage");
-    assert.equal(C.lookFace("velvet", t, TOR).face, "velvet");
   }
 });
 
@@ -389,6 +412,21 @@ test("the Look row: Studio first with a split cream and charcoal swatch, one swa
   assert.match(html, /button\[data-look\]/, "the click handler picks up a swatch tap");
   assert.match(html, /lk-chip \$\{l\.day \? "split" : ""\}/);
   assert.match(css, /\.lk-chip\.split\{[^}]*var\(--lk-bg2\)/);
+});
+
+/* The tiles drew three bars in three block colours (amber, cyan, pink), from the days when each block type had its own colour.
+   Every event of his is the look's blue now, so a tile shows that blue (slice 03, with wf23). */
+test("a look tile shows that look's own blue: the tile's blue is the look's --blue, and the old three block colours are gone", () => {
+  for (const [id, d] of FACES) {
+    const vars = varsFor(id);
+    assert.equal(d.blue, resolver(vars)(vars.mine).toLowerCase(), `${id}: the tile's blue is the blue of his events`);
+    assert.ok(!("gels" in d), `${id}: the three old block colours are still in LOOKS`);
+  }
+  assert.doesNotMatch(html, /gels/);
+  assert.match(html, /--lk-blue:\$\{a\.blue\};--lk-blue2:\$\{b\.blue\}/, "the tile is handed its day and night blue");
+  const bars = css.match(/\.lk-chip i\{[^}]*\}[^\n]*/)[0];
+  assert.doesNotMatch(bars, /--lk-[123]\b/, "a bar still takes one of the three old colours");
+  assert.match(bars, /var\(--lk-blue\)/); assert.match(bars, /var\(--lk-blue2\)/);
 });
 
 test("the page title is heavy and plain: 22 point, weight 700 in the page's own letters, the year as heavy as the month; a phone shows the month alone", () => {
@@ -417,7 +455,7 @@ test("the rest of the page takes the same quieter shapes: corners of 6 on button
    before (spec: "Key marks keep their gold"). */
 test("the gold key marks keep their gold: a variable of their own, the same colour as before the fold in every look, and no other rule takes a single type's colour by name", () => {
   assert.equal(base.key, "var(--orange)", "--key is the palette orange Studio On-Site had");
-  const was = { ink: "#fb923c", "studio-day": "#a35a0a", "studio-night": "#fc980c", stage: "#ff5c3a", velvet: "#d0603e" };   // --k-studio at day-hub main a80b139
+  const was = { ink: "#fb923c", "studio-day": "#a35a0a", "studio-night": "#fc980c" };   // --k-studio at day-hub main a80b139
   for (const id of faceIds) {
     const vars = varsFor(id);
     assert.equal(resolver(vars)(vars.key).toLowerCase(), was[id], `${id}: the key gold`);
@@ -635,8 +673,11 @@ test("the page draws a Caney card, month chip and list row with the her class, f
   assert.match(html, /\bher = C\.isHers\(e, cal\)/, "the card decides from the calendar the event is on");
   assert.match(html, /\$\{her \? "her" : ""\}/);
   assert.match(html, /<div class="p k-\$\{e\.k\}\$\{C\.isHers\(e, calOf\(e\.calId\)\) \? " her" : ""\}"/, "month chip");
-  assert.ok(html.includes('`<div class="p ad k-${a.k}${C.isHers(a, calOf(a.calId)) ? " her" : ""}">'), "month all-day chip (oc2)");
-  assert.ok(html.includes('`<button class="pill k-${a.k}${a.ghost ? " ghost" : ""}${C.isHers(a, calOf(a.calId)) ? " her" : ""}"'), "all-day pill (oc2)");
+  /* slice 03 (wf22): the all-day chip, pill and bar take their classes from one helper each, and that helper still asks the calendar */
+  assert.ok(html.includes('cls = (a) => `k-${a.k}${C.isHers(a, calOf(a.calId)) ? " her" : ""}`'), "month all-day chip and bar (oc2)");
+  assert.ok(html.includes('`<div class="p ad ${cls(b.ev)}">') && html.includes('`<div class="p ad mbar ${cls(b.ev)}'), "month chip and bar use it");
+  assert.ok(html.includes('cls = (a) => `k-${a.k}${a.ghost ? " ghost" : ""}${C.isHers(a, calOf(a.calId)) ? " her" : ""}`'), "all-day pill and bar (oc2)");
+  assert.ok(html.includes('`<button class="pill ${cls(b.ev)}"') && html.includes('`<button class="pill adbar ${cls(b.ev)}'), "pill and bar use it");
   assert.match(html, /const rowHTML = \(e, withDay\) => `<button class="row k-\$\{e\.k\}\$\{C\.isHers\(e, calOf\(e\.calId\)\) \? " her" : ""\}"/, "list row");
   assert.doesNotMatch(html, /isCaney[^\n]*127|junyan\.boon@gmail/i, "no guessed id or address in the page");
 });
