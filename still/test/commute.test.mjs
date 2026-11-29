@@ -246,11 +246,12 @@ test("d6: in the computer panel and the phone sheet the Commute box comes right 
   const pSheet = fn("pSheet", "/** The words in the sheet's rows");
   assert.equal((pSheet.match(/\$\{cm\}/g) || []).length, 1);
   assert.match(pSheet, /cm = commuteBox\(ev\)/);
-  const sbox = at(pSheet, "${cm}");
-  assert.ok(at(pSheet, 'id="pTitle"') < sbox, "after the title");
-  assert.ok(sbox < at(pSheet, '<div class="rows">'), "before Day, Starts, Ends, Location, Notes, Type, Calendar");
+  const full = pSheet.slice(pSheet.lastIndexOf('return `<div class="sheet">'));   // the full sheet; a suggestion's short sheet returns before it and has no Commute box
+  const sbox = at(full, "${cm}");
+  assert.ok(at(full, 'id="pTitle"') < sbox, "after the title");
+  assert.ok(sbox < at(full, '<div class="rows">'), "before Day, Starts, Ends, Location, Notes, Type, Calendar");
   assert.doesNotMatch(pSheet, /cmWhen/, "no date and time line above the box (Junyan, 2026-11-24)");
-  assert.ok(sbox < at(pSheet, 'id="pDel"'));
+  assert.ok(sbox < at(full, 'id="pDel"'));
 });
 test("d6: inside the box the order is Going by, From, To or the ask, Open in Google Maps, the weather box (d31 B, where the small map was), then photos and notes; Home is asked last (d40: Leave by with the quiet checked line after Going by; then From and To, the weather, Heads up, The way there and the map buttons)", async () => {
   const { readFileSync } = await import("node:fs");
@@ -363,8 +364,8 @@ test("the page: Block type is one small line on an existing block, the chips com
 test("the page: a Commute block shows no date and time line, other blocks keep theirs", () => {
   const h = html2();
   assert.doesNotMatch(h, /id="cmWhen"/);
-  const fn = h.slice(h.indexOf("function pEvent(ev)"), h.indexOf("function pSheet(ev)"));
-  assert.match(fn, /ev\.k === "commute" \? "" : esc\(whenText\(ev\)\)/, "desktop panel drops only the date text for Commute");
+  const fn = h.slice(h.indexOf("function whenLines(ev)"), h.indexOf("function pSheet(ev)"));   // whenLines: the panel's day and time lines, shared with a suggestion's sheet
+  assert.match(fn, /ev\.k === "commute" && !ev\.ghost \? "" : esc\(whenText\(ev\)\)/, "desktop panel drops only the date text for a real Commute; a suggested one shows its day and time");
   assert.match(fn, /starts in/); assert.match(fn, /Repeats/);
   assert.match(h.slice(h.indexOf("function pSheet(ev)")), /\$\{cm\}/, "the sheet still draws the Commute part");
 });

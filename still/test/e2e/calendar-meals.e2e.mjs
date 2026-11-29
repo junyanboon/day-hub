@@ -3,7 +3,7 @@
 // On a computer and a phone width, with its own seed (the dev server's own plans are set aside): Friday has no meals, so its column holds dashed
 // "Suggested: Super Veggie" 8 to 9 am (right after Morning Routine, which ends at 8), "Nutty Pudding" 12:30 to 1 pm and "Dinner" 5 to 6 pm (6 pm is a
 // Samba, so earlier), with the broccoli, peanut and pot icons; Saturday already has all three (the Dinner is "Bday Dinner w/ Phil & Co."), so its column
-// holds none; today's column offers only the meals still ahead (the Now tab lists no suggestions since 2026-11-29, li10); Accept writes the event and the ghost goes; Skip is kept after a reload;
+// holds none; the Now panel holds no Suggestions list (Junyan, 2026-11-28); Accept writes the event and the ghost goes; Skip is kept after a reload;
 // the Daily blocks switch turns them off. The clock is fixed (page.clock). Not covered: WebKit and a real iPhone. Needs playwright-core.
 //   PW_DIR=<folder with node_modules/playwright-core> node still/test/e2e/calendar-meals.e2e.mjs
 import { spawn } from "node:child_process";
@@ -89,16 +89,15 @@ try {
       check(`${label}: ... and its real Super Veggie, Nutty Pudding and Dinner plans are drawn as they were`, await page.evaluate(() => ["Super Veggie", "nutty pudding", "Bday Dinner w/ Phil & Co."].every((t) => [...document.querySelectorAll('.col[data-day="2026-11-28"] .ev:not(.ghost) .t')].some((x) => x.textContent === t))));
       if (process.env.SHOTS) { await dayView(FRI); await page.evaluate(() => { document.querySelector("#view").scrollTop = 6 * S.h; }); await sleep(300); await page.screenshot({ path: path.join(process.env.SHOTS, `meals-${label}-friday.png`) }); await dayView(SAT); await page.evaluate(() => { document.querySelector("#view").scrollTop = 6 * S.h; }); await sleep(300); await page.screenshot({ path: path.join(process.env.SHOTS, `meals-${label}-saturday.png`) }); }
 
-      // today on the grid (Wednesday 10 am: Super Veggie has passed, Nutty Pudding and Dinner are still ahead). This used to read the
-      // Now tab's Suggestions list; that list is gone (Junyan, 2026-11-29, li10), so it reads the dashed blocks, and one opened in the event sheet.
-      const WED = "2026-11-25";
-      await dayView(WED);
-      const tPud = await geo(WED, "Nutty Pudding"), tDin = await geo(WED, "Dinner"), tVeg = await geo(WED, "Super Veggie");
-      check(`${label}: today's column offers Nutty Pudding (peanuts) and Dinner (pot) as dashed blocks; Super Veggie, past at 10 am, is not offered`, !!tPud && tPud.icon === "\u{1F95C}" && !!tDin && tDin.icon === "\u{1F372}" && tVeg === null, JSON.stringify([tPud, tDin, tVeg]));
-      await tap('.ev.ghost[data-key$="auto:pudding:2026-11-25"]'); await page.waitForSelector("#pAcc"); await sleep(300);
-      const sheet = await page.evaluate(() => [...document.querySelectorAll("#pbody button")].map((x) => x.textContent.trim()).filter((t) => /^(Accept|Skip|Show)$/.test(t)));
-      check(`${label}: a tap on it opens the event sheet with Accept and Skip`, sheet.sort().join() === "Accept,Skip", sheet.join());
-      if (phone) await closeSheet(); else { await page.evaluate(() => panel("now")); await sleep(200); }
+      // today (Wednesday 10 am): Super Veggie has passed, Nutty Pudding and Dinner are still ahead; the Now panel lists none of them (Junyan, 2026-11-28)
+      await dayView("2026-11-25");
+      const meal = await page.evaluate(() => [...document.querySelectorAll('.col[data-day="2026-11-25"] .ev.ghost .t')].map((x) => x.textContent).filter((t) => /Nutty Pudding|Dinner|Super Veggie/.test(t)).sort());
+      check(`${label}: today's column suggests Nutty Pudding and Dinner; Super Veggie, past at 10 am, is not offered`, meal.join("|") === "Dinner|Nutty Pudding", JSON.stringify(meal));
+      if (phone) { await page.evaluate(() => document.querySelector("#panelBtn").click()); await sleep(400); }
+      await page.evaluate(() => document.querySelector('[data-p="now"]')?.click()); await sleep(300);
+      const list = await page.evaluate(() => [document.querySelectorAll("#pbody .sugg").length, /Suggestions/.test(document.querySelector("#pbody").innerText)]);
+      check(`${label}: the Now panel holds no Suggestions list`, list.join() === "0,false", list.join());
+      await closeSheet();
 
       // Accept: Friday's Nutty Pudding is written to the calendar and its ghost goes
       await dayView(FRI);
@@ -112,10 +111,10 @@ try {
 
       // Skip: Friday's Dinner suggestion goes and stays gone after a reload
       await page.locator('.ev.ghost[data-key$="auto:dinner:2026-11-27"]').first().click(); await sleep(500);
-      await tap("#pSkip"); await sleep(800); await closeSheet();
-      check(`${label}: Skip removed Friday's Dinner suggestion`, (await geo(FRI, "Dinner")) === null);
+      await tap("#pSkip"); await sleep(500); const cancelNote = await toastText(); await sleep(300); await closeSheet();
+      check(`${label}: Skip removed Friday's Dinner suggestion and says so`, (await geo(FRI, "Dinner")) === null && /^Skipped for that day/.test(cancelNote), cancelNote);
       await load(); await dayView(FRI);
-      check(`${label}: ... and it stays skipped after a reload; the Super Veggie one is still there`, (await geo(FRI, "Dinner")) === null && (await geo(FRI, "Super Veggie")) !== null);
+      check(`${label}: ... and it stays cancelled after a reload; the Super Veggie one is still there`, (await geo(FRI, "Dinner")) === null && (await geo(FRI, "Super Veggie")) !== null);
 
       // the Daily blocks switch turns them off
       if (phone && await page.evaluate(() => document.body.classList.contains("popen"))) { await page.evaluate(() => document.querySelector("#scrim").click()); await sleep(400); }

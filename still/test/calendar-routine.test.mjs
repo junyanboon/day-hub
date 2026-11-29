@@ -79,13 +79,14 @@ test("his own wind down that runs late: the suggested sleep starts when it ends"
   assert.equal(hm(b.sleep.s), "21 11:59 pm"); assert.equal(hm(b.sleep.e), "22 5:45 am");
 });
 
-test("Domestic is its own type with its own colour in every look, and no page of its own (d62)", async () => {
+test("Domestic is its own type, in the one colour like every type (one colour, 2026-11-29), and no page of its own (d62)", async () => {
   const { readFileSync } = await import("node:fs");
   const html = readFileSync(new URL("../calendar.html", import.meta.url), "utf8");
   assert.equal(C.guessKind("Laundry"), "home"); assert.equal(C.guessKind("Domestic"), "home");
   assert.equal(by(C.routineBlocks(DAY, [], TO)).domestic.kind, "home");
-  assert.ok(html.includes("--k-home:var(--fuchsia)"));
-  assert.equal((html.match(/--fuchsia:#/g) || []).length, 5, "all five looks set fuchsia");
+  assert.ok(html.includes("--k-home:var(--mine)"), "Domestic takes the one colour");
+  assert.ok(html.includes(".k-home{--c:var(--k-home)}"), "and is still a type of its own");
+  assert.equal((html.match(/--fuchsia:#/g) || []).length, 3, "the palette stays whole: Ink and both halves of Studio still set fuchsia (two looks were dropped on 2026-11-29, wf23)");
   assert.match(html, /home: "🧺"/);
   assert.match(html, /k !== "home"/);
 });

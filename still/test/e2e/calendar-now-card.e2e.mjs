@@ -66,8 +66,8 @@ const closePhoneSheet = async (page) => { if (await popen(page)) { await page.ev
 const card = (page) => page.evaluate(() => {
   const q = (s) => document.querySelector("#pbody " + s), c = q(".nowcard"); if (!c) return null;
   const r = c.getBoundingClientRect(), sub = q(".nw-sub"), big = q(".nw-big"), probe = document.createElement("i");
-  probe.style.cssText = "color:var(--accent);background:var(--accent-ink);border-color:var(--faint)"; document.body.appendChild(probe);
-  const pc = getComputedStyle(probe), look = { accent: pc.color, ink: pc.backgroundColor }; probe.remove();
+  probe.style.cssText = "color:var(--mine);background:var(--accent-ink);border-color:var(--faint)"; document.body.appendChild(probe);
+  const pc = getComputedStyle(probe), look = { mine: pc.color, ink: pc.backgroundColor }; probe.remove();
   return { lbl: q(".nw-lbl")?.textContent, big: big?.textContent, sub: sub?.textContent, live: c.classList.contains("nw-live"), h: Math.round(r.height * 10) / 10, left: Math.round(r.left), right: Math.round(r.right),
     lblColor: getComputedStyle(q(".nw-lbl")).color, arc: getComputedStyle(q(".nw-arc")).stroke, look,
     subLines: Math.round(sub.getBoundingClientRect().height / parseFloat(getComputedStyle(sub).lineHeight || 17)), subH: Math.round(sub.getBoundingClientRect().height), subCut: sub.scrollWidth > sub.clientWidth, subEll: getComputedStyle(sub).textOverflow,
@@ -91,7 +91,7 @@ try {
       await showNow(page, phone);
       const c = await card(page), b = await tabBody(page);
       check(`${label}: on now, the card reads "Right now", "45 min left", "in Visit Mom"`, !!c && c.lbl === "Right now" && c.big === "45 min left" && c.sub === "in Visit Mom", JSON.stringify(c));
-      check(`${label}: on now, the label and the ring take the look's accent`, !!c && c.live && c.lblColor === c.look.ink && c.arc === c.look.accent, JSON.stringify(c));
+      check(`${label}: on now, the label takes the look's accent and the ring the one blue every block wears`, !!c && c.live && c.lblColor === c.look.ink && c.arc === c.look.mine && c.look.mine !== c.look.ink, JSON.stringify(c));
       check(`${label}: the Now tab holds ${phone ? "the Deep Work button and the card" : "the card"} and nothing else`, same(b.kids, want) && b.old === 0, JSON.stringify(b.kids) + " old:" + b.old);
       check(`${label}: no "Then", "Rest of today", "Suggestions", Accept, Skip or Show on the Now tab`, !GONE.test(b.text), b.text);
       check(`${label}: the card is 92 high, one line under the big number, nothing runs sideways`, !!c && c.h === 92 && c.subLines === 1 && c.bigH <= 28 && b.wide <= 0 && b.docWide <= 0, JSON.stringify({ h: c?.h, sub: c?.subH, big: c?.bigH, wide: b.wide, doc: b.docWide }));
@@ -110,14 +110,14 @@ try {
         const rgb = (s) => (s.match(/[\d.]+/g) || []).slice(0, 3).map(Number), lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
         const lum = (c) => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]), con = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
         const out = {}, root = document.documentElement, was = root.dataset.look, cs = (s) => getComputedStyle(document.querySelector(s));
-        for (const f of ["studio-day", "studio-night", "", "stage", "velvet"]) {
+        for (const f of ["studio-day", "studio-night", ""]) {
           if (f) root.dataset.look = f; else delete root.dataset.look;
           const cardBg = rgb(cs("#pbody .nowcard").backgroundColor), panel = rgb(cs("#panel").backgroundColor);
           out[f || "ink"] = { off: cardBg.join() !== panel.join(), big: +con(rgb(cs("#pbody .nw-big").color), cardBg).toFixed(1), sub: +con(rgb(cs("#pbody .nw-sub").color), cardBg).toFixed(1), lbl: +con(rgb(cs("#pbody .nw-lbl").color), cardBg).toFixed(1), arc: +con(rgb(cs("#pbody .nw-arc").stroke), cardBg).toFixed(1) };
         }
         if (was) root.dataset.look = was; else delete root.dataset.look; return out;
       });
-      check(`${label}: in all five faces the card stands off the panel, the big number 7:1, the line under it and the coral label 4.5:1, the ring 3:1`, Object.values(faces).every((f) => f.off && f.big >= 7 && f.sub >= 4.5 && f.lbl >= 4.5 && f.arc >= 3), JSON.stringify(faces));
+      check(`${label}: in all three faces the card stands off the panel, the big number 7:1, the line under it and the coral label 4.5:1, the ring 3:1`, Object.values(faces).every((f) => f.off && f.big >= 7 && f.sub >= 4.5 && f.lbl >= 4.5 && f.arc >= 3), JSON.stringify(faces));
 
       /* ---- the Deep Work button ---- */
       if (phone) {
@@ -146,7 +146,7 @@ try {
       check(`${label}: a dashed block opens the event sheet with Accept and Skip`, sheetBtns.acc === "Accept" && sheetBtns.skip === "Skip" && sheetBtns.by, JSON.stringify(sheetBtns));
       await page.locator("#pSkip").click(); await sleep(350);
       const t1 = await toastText(page); await sleep(500);
-      check(`${label}: Skip says "Skipped for that day", its block goes, and ${where}`, t1 === "Skipped for that day" && (await page.locator(`.ev.ghost[data-key$="auto:pudding:${day}"]`).count()) === 0 && await after(), t1);
+      check(`${label}: Skip says "Skipped for that day" with Undo, its block goes, and ${where}`, t1 === "Skipped for that dayUndo" && (await page.locator(`.ev.ghost[data-key$="auto:pudding:${day}"]`).count()) === 0 && await after(), t1);
 
       await openGhost(`auto:domestic:${day}`);
       await page.locator("#pAcc").click(); await sleep(450);
@@ -163,7 +163,7 @@ try {
         await openGhost("sg_1");
         await page.locator("#pAcc").click(); await sleep(450);
         const t4 = await toastText(page); await sleep(1500);
-        check(`${label}: Accept on a server suggestion says "Accepted, on Joint Plans", and ${where}`, t4 === "Accepted, on Joint Plans" && await after() && (await serverEvents()).some((e) => e.title === "Pack for FICTION stay"), t4);
+        check(`${label}: Accept on a server suggestion says "Added to Joint Plans", and ${where}`, t4 === "Added to Joint Plans" && await after() && (await serverEvents()).some((e) => e.title === "Pack for FICTION stay"), t4);
         await page.locator("#panelBtn").tap(); await page.waitForFunction(() => document.body.classList.contains("popen")); await sleep(450);
         const again = await tabBody(page);
         check(`${label}: the triple bar opens the sheet on Now again, still the button and the card only`, same(again.kids, want) && !GONE.test(again.text), again.text);
@@ -175,7 +175,7 @@ try {
       await showNow(page, phone);
       const c = await card(page), b = await tabBody(page);
       check(`${label}: up next, the card reads "Up next", "45 min", "free until Drive"`, !!c && c.lbl === "Up next" && c.big === "45 min" && c.sub === "free until Drive", JSON.stringify(c));
-      check(`${label}: up next, the label and the ring are grey, not the accent`, !!c && !c.live && c.lblColor !== c.look.ink && c.arc !== c.look.accent, JSON.stringify(c));
+      check(`${label}: up next, the label and the ring are grey, not the accent and not the blue`, !!c && !c.live && c.lblColor !== c.look.ink && c.arc !== c.look.mine && c.arc !== c.look.ink, JSON.stringify(c));
       check(`${label}: up next, the tab holds the same things, same card height${phone ? ", same sheet height" : ""}`, same(b.kids, want) && !GONE.test(b.text) && c?.h === 92 && (!phone || Math.abs(b.sheetH - 812 * 0.78) <= 1), JSON.stringify(b));
       await shot(page, `now-${phone ? "phone" : "computer"}-up-next.png`);
       check(`${label}: no page errors (up next)`, errors.length === 0, errors.join(" | ")); await ctx.close(); }
@@ -223,14 +223,14 @@ try {
       const rgb = (s) => (s.match(/[\d.]+/g) || []).slice(0, 3).map(Number), lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
       const lum = (c) => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]), con = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
       const out = {}, root = document.documentElement, was = root.dataset.look, cs = (s) => getComputedStyle(document.querySelector(s));
-      for (const f of ["studio-day", "studio-night", "", "stage", "velvet"]) {
+      for (const f of ["studio-day", "studio-night", ""]) {
         if (f) root.dataset.look = f; else delete root.dataset.look;
         const cardBg = rgb(cs("#pbody .st-card").backgroundColor), panel = rgb(cs("#panel").backgroundColor), key = rgb(cs("#pbody kbd").backgroundColor);
         out[f || "ink"] = { off: cardBg.join() !== panel.join(), label: +con(rgb(cs("#pbody .st-row .st-lb").color), cardBg).toFixed(1), key: +con(rgb(cs("#pbody kbd").color), key).toFixed(1) };
       }
       if (was) root.dataset.look = was; else delete root.dataset.look; return out;
     });
-    check("computer: in all five faces the Shortcuts cards stand off the panel, labels 7:1, key letters 4.5:1", Object.values(faces).every((f) => f.off && f.label >= 7 && f.key >= 4.5), JSON.stringify(faces));
+    check("computer: in all three faces the Shortcuts cards stand off the panel, labels 7:1, key letters 4.5:1", Object.values(faces).every((f) => f.off && f.label >= 7 && f.key >= 4.5), JSON.stringify(faces));
     for (const [w, wantTab] of [[760, false], [761, true]]) { await page.setViewportSize({ width: w, height: 860 }); await sleep(250); check(`computer: at ${w} wide the Shortcuts tab is ${wantTab ? "there" : "hidden"}`, (await shown(page, '.ptabs [data-p="keys"]')) === wantTab); }
     check("computer: no page errors (Shortcuts)", errors.length === 0, errors.join(" | ")); await ctx.close(); }
 } finally { await browser.close(); server.kill(); }

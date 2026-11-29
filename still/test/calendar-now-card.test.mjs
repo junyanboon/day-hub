@@ -41,7 +41,7 @@ test("the card: one line each, a long title ends in an ellipsis, and it is one f
   assert.match(css, /\.nowcard\{[^}]*height:92px/);
   assert.match(css, /\.nw-sub\{[^}]*white-space:nowrap[^}]*overflow:hidden[^}]*text-overflow:ellipsis/);
   assert.match(css, /\.nw-live \.nw-lbl\{color:var\(--accent-ink\)\}/, "the label takes the look's accent when something is on now");
-  assert.match(css, /\.nw-live \.nw-arc\{stroke:var\(--accent\)\}/, "and so does the ring");
+  assert.match(css, /\.nw-live \.nw-arc\{stroke:var\(--mine\)\}/, "the ring takes the one blue every block wears (one colour, story 14), not the accent");
   assert.ok(pNow.includes('${cur ? " nw-live" : ""}'), "live only while one of his own events is on");
 });
 
@@ -51,10 +51,11 @@ test("the phone sheet keeps its height on Now, the same rule as Settings, and Se
 });
 
 test("suggestions still work from the event sheet, and Accept or Skip on a phone closes the sheet", () => {
-  assert.match(html, /const suggDone = \(\) => \(sheetOn\(\) \? closeSheet\(\) : panel\("now"\)\);/);
+  // The Accept and Skip code and its notes are the suggestions piece's, as it went live (day-hub PR 191, his iPhone look, wf31): this file only pins that the Now tab's change left them alone.
+  assert.match(html, /const suggDone = \(\) => \{ if \(sheetOn\(\)\) closeSheet\(\); else panel\("now"\); \};/);
   assert.equal(sugg.split('panel("now")').length - 1, 1, "only suggDone names the Now tab: acceptSugg and skipSugg go through it");
-  assert.equal(sugg.split("suggDone();").length - 1, 4, "four uses: Accept (the calendar's own, the server's) and Skip (the same two)");
-  for (const s of ['toast("Accepted, on " + calOf(d.suggestion.eventCalId).name)', 'toast("Skipped for that day")', 'toast("Skipped")', 'toast("Added " + done.join(", ")']) assert.ok(sugg.includes(s), `toast changed: ${s}`);
+  assert.equal(sugg.split("suggDone();").length - 1, 3, "three uses: Accept (the calendar's own, the server's) and Skip (one line for both kinds)");
+  for (const s of ['toast("Added to " + calOf(d.suggestion.eventCalId).name)', '"Skipped for today" : "Skipped for that day"', "toast(note, { undo })", 'toast("Added " + done.join(", ")']) assert.ok(sugg.includes(s), `note changed: ${s}`);
   assert.ok(html.includes('else if (t.id === "pAcc") acceptSugg(S.ev, { calId: $("#pCal").value, title: $("#pTitle").value.trim() || S.ev.title });'));
   assert.ok(html.includes('else if (t.id === "pSkip") skipSugg(S.ev);'));
   assert.ok(html.includes('id="routineSw"') && html.includes('id="cmSuggSw"'), "the two Settings switches stay");
@@ -72,5 +73,5 @@ test("Shortcuts: three groups, the same ten rows, in order", () => {
 
 test("the Shortcuts tab is still hidden on a phone and the page's build name moved on", () => {
   assert.match(phone, /\.ptabs \[data-p="keys"\]\{display:none\}/);
-  assert.match(html, /const BUILD = "2026-11-29a now card";/);
+  assert.match(html, /const BUILD = "2026-11-29f now card";/);
 });

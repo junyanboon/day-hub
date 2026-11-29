@@ -20,7 +20,7 @@ const PORT = +(process.env.PORT || 8857), BASE = `http://localhost:${PORT}`;
 const URL_ = `${BASE}/still/calendar.html?api=${encodeURIComponent(BASE)}`;
 const SHOTS = process.env.SHOTS || "";
 const NOW = new Date("2026-11-26T17:00:00Z");   // Thu 12:00 in Toronto
-const FACES = ["studio-day", "studio-night", "ink", "stage", "velvet"];
+const FACES = ["studio-day", "studio-night", "ink"];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const results = [];
 const check = (name, ok, detail = "") => { results.push({ name, ok }); console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? "  (" + detail + ")" : ""}`); };
