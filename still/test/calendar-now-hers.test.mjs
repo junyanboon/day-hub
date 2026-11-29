@@ -1,8 +1,10 @@
 // node --test still/test/calendar-now-hers.test.mjs
 // Junyan, 2026-11-28, about Caney's "Prep focaccia" block: "I'm working while she's doing this", and wf2 "Should her events stop
 // counting as what you are doing right now?": "2 yes". So an event on the Caney calendar is never his "Right now": not the Now
-// panel's ring and "N min left in ...", not the rail's live dot. His "Up next" and "Then" are his own events too. Her events still
-// draw and still list (hollow) in "Rest of today". The rule is CalCore.pickNow, found by calendar name like isHers/isCaneyCal.
+// panel's ring and "N min left in ...", not the rail's live dot. His "Up next" is his own event too. Her events still draw on the
+// grid and still list (hollow) wherever events are listed. The rule is CalCore.pickNow, found by calendar name like isHers/isCaneyCal.
+// 2026-11-29 (li10): the Now tab lost its "Then" and "Rest of today" lists, so the last-but-one test reads the grid and the row
+// builder instead of the list.
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -59,9 +61,11 @@ test("the page's Now panel and the rail's live dot both use pickNow, not their o
   assert.match(cur, /C\.pickNow\(/);
 });
 
-test("Rest of today still lists her events (hollow), so the change is only about right now", () => {
+test("her events are still drawn and listed (hollow), so the change is only about right now", () => {
   const pNow = html.slice(html.indexOf("function pNow()"), html.indexOf("function timesPaint()"));
-  assert.match(pNow, /const rest = mine\.filter\(/, "rest is built from the full list, hers included");
+  assert.match(pNow, /const mine = eventsFor\(t, C\.addDays\(t, 7\)\)\.filter\(\(e\) => !e\.allDay && !isStaff\(e\)\)/, "the Now card starts from the full list, hers included: only pickNow sets hers aside");
+  assert.match(html, /her = C\.isHers\(e, cal\)/, "the grid still draws her blocks, marked as hers");
+  assert.match(html, /const rowHTML = \(e, withDay\) => `<button class="row k-\$\{e\.k\}\$\{C\.isHers\(e, calOf\(e\.calId\)\) \? " her" : ""\}"/, "and a listed row of hers is still hollow");
 });
 
 test("curEvent has exactly one caller, the rail (it feeds no commute suggestion, quest or readout)", () => {

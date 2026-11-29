@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Calendar">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Calendar</title>
-<script src="calendar-core.js?v=40"></script>
+<script src="calendar-core.js?v=41"></script>
 <script src="calendar-commute.js?v=12"></script>
 <script src="cards-vault.js?v=2"></script><script src="cards.js?v=7"></script>
 <script src="deep-list.js?v=1"></script>
@@ -416,9 +416,19 @@ div.month>.mbar.out{opacity:.4}
 .pbody.in{animation:slide .22s ease}
 @keyframes slide{from{opacity:0;transform:translateX(10px)}}
 .card{background:var(--raise);border:1px solid var(--line);border-radius:16px;padding:14px}
-.nowcard{display:flex;gap:14px;align-items:center}
-.ring{flex:none;width:76px;height:76px;position:relative}.ring svg{transform:rotate(-90deg)}
-.ring span{position:absolute;inset:0;display:grid;place-items:center;font-size:20px}
+/* The Now tab is one card in the Settings cards' look (Junyan, 2026-11-29, li10, li11): a label, the big number and one
+   line under it, beside a ring. While one of his events is on, the label takes the look's accent and the ring the one
+   blue every block wears (one colour, story 14: the "Right now" ring is blue). The card is one fixed height and every line is one line: a long title ends in an ellipsis. Names start nw- (see st- below). */
+.nowcard{display:flex;align-items:center;gap:14px;height:92px;flex:none;box-sizing:border-box;padding:0 14px;background:var(--raise);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.nw-ring{flex:none;width:60px;height:60px;position:relative}.nw-ring svg{display:block;transform:rotate(-90deg)}
+.nw-ring circle{fill:none;stroke-width:5;stroke:var(--track)}.nw-ring .nw-arc{stroke:var(--faint);stroke-linecap:round}
+.nw-ring span{position:absolute;inset:0;display:grid;place-items:center;font-size:18px}
+.nw-tx{flex:1;min-width:0}
+.nw-lbl{margin:0 0 3px;font-size:12px;line-height:16px;font-weight:600;color:var(--soft)}
+.nw-big{margin:0;font-family:var(--display);font-size:24px;line-height:27px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nw-sub{margin:2px 0 0;font-size:13px;line-height:17px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nw-live .nw-lbl{color:var(--accent-ink)}
+.nw-live .nw-arc{stroke:var(--mine)}
 .big{font-family:var(--display);font-size:26px;font-weight:700;letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums}
 .row{display:grid;grid-template-columns:66px 8px minmax(0,1fr);gap:9px;align-items:center;padding:7px 8px;border-radius:10px;border:0;background:none;width:100%;text-align:left}
 .row:hover{background:var(--raise)}.row small{color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -470,7 +480,6 @@ button.cmr{border:1px solid var(--line);background:var(--raise);border-radius:6p
 .lenrow button{min-height:44px;min-width:44px;font-size:20px;line-height:1}.lenrow button:disabled{opacity:.4;cursor:default}
 .typeline{color:var(--soft)}.typeline[hidden],#typeChips[hidden]{display:none}
 .linkbtn{border:0;background:none;padding:6px 2px;color:var(--ink);text-decoration:underline;font:inherit;cursor:pointer}.linkbtn:disabled{opacity:.5;cursor:default;text-decoration:none}
-.keys-list{display:grid;grid-template-columns:1fr auto;gap:9px 10px;align-items:center;color:var(--soft)}
 /* the Look row in Settings: a tiny picture of each look (its header, page, now line and three blocks in the look's own blue;
    Studio's tile is half day and half night, so its middle block is half each blue) */
 .looks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
@@ -489,12 +498,20 @@ button.cmr{border:1px solid var(--line);background:var(--raise);border-radius:6p
 .st{display:flex;flex-direction:column;gap:18px;font-size:15px}.st>*{flex:none}
 /* the computer's side panel is narrower than the phone's sheet: the cards sit 4px closer to its edges, in line with the tabs */
 @media (min-width:761px){.pbody:has(.st){padding-left:12px;padding-right:12px}}
+/* the Now card and the Shortcuts cards line up with the Settings cards in the computer's side panel */
+@media (min-width:761px){.pbody:has(.nowcard),.pbody:has(.ky){padding-left:12px;padding-right:12px}}
+/* Shortcuts (computer only): the same ten rows in three Settings cards. A key is a box; two keys have "or" between them. */
+.ky{display:flex;flex-direction:column;gap:18px;font-size:15px}.ky>*{flex:none}
+.ky-ks{flex:none;display:flex;align-items:center;gap:6px}
+.ky kbd{box-sizing:border-box;min-width:26px;height:26px;display:inline-grid;place-items:center;padding:0 7px;border-radius:7px;font-size:12.5px;line-height:1}
+.ky-or{color:var(--faint);font-size:12.5px}
 .st-grp{display:flex;flex-direction:column;gap:7px}
 .st-h{margin:0;font-size:13px;font-weight:600;color:var(--soft);padding:0 4px}
 .st-note{margin:0;font-size:12px;line-height:1.35;color:var(--faint);padding:0 4px}
 .st-card{background:var(--raise);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
-.st-card>*+*{border-top:1px solid var(--line)}
 .st-row{height:48px;flex:none;display:flex;align-items:center;gap:8px;padding:0 14px;width:100%;min-width:0;margin:0;border:0;border-radius:0;box-sizing:border-box;background:none;color:var(--ink);font:inherit;font-size:15px;line-height:20px;text-align:left;white-space:nowrap}
+/* the thin line between the rows of a card. It must stay below .st-row: that rule's border:0 has the same weight, so the later one wins (Junyan, 2026-11-29, li13) */
+.st-card>*+*{border-top:1px solid var(--line)}
 button.st-row,label.st-row{cursor:pointer;-webkit-tap-highlight-color:transparent}
 button.st-row:active,label.st-row:active{background:var(--raise2)}
 .st-row.mid{font-weight:500}.st-row.mid .st-lb{text-align:center}.st-row.red{color:var(--red)}
@@ -881,6 +898,8 @@ body.oncards .drop{display:none}
      do nothing on a phone"); the computer keeps it. And the Settings sheet is one size on every one of its screens. */
   .ptabs [data-p="keys"]{display:none}
   .panel:has(.st){height:78%}
+  /* the sheet keeps this height on Now too: with one card in it, it would otherwise shrink to fit (li10: "do not shrink it") */
+  .panel:has(.nowcard){height:78%}
   .panel:has(.sheet) .ptabs{display:none}
   .panel:has(.sheet) .pbody{padding-top:4px;gap:12px;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
   .sheet{display:flex;flex-direction:column;gap:12px}
@@ -1237,7 +1256,7 @@ if (TOUCH) for (const g of ["gesturestart", "gesturechange"]) document.addEventL
    which shows this build, the phone's answers and a log of every day change with its cause. Until then CalHook.on is
    null and diag() does nothing. BUILD names this copy of the page, so a screenshot proves which copy ran: change it on
    every change to this page or calendar-readout.js (the date plus a letter). */
-const BUILD = "2026-11-29e accept or skip";
+const BUILD = "2026-11-29f now card";
 const CalHook = window.CalHook = { BUILD, on: null };
 const diag = (kind, msg) => { if (CalHook.on) CalHook.on(kind, msg); };
 /* The iPhone home screen app's fit (2026-11-12): html.hs in a home screen app on touch, html.hsfill and --hsgap when
@@ -2074,19 +2093,18 @@ const untilText = (min) => min < 60 ? `${Math.max(1, Math.round(min))} min` : mi
 const rowHTML = (e, withDay) => `<button class="row k-${e.k}${C.isHers(e, calOf(e.calId)) ? " her" : ""}" data-key="${esc(keyOf(e))}" ${withDay ? 'style="grid-template-columns:104px 8px minmax(0,1fr)"' : ""}><small>${e.allDay ? "All day" : (withDay ? DOW[C.wall(e.s, S.tz).dow] + " " : "") + C.hm(C.wall(e.s, S.tz).min)}</small><i></i><span>${e.ghost ? "Suggested: " : ""}${nameIcon(e)}</span></button>`;
 /** A display-only row (a birthday): plain text, no button, no key, so a tap opens nothing and it can never be edited. */
 const plainRow = (e) => `<div class="row plain"><small>${e.allDay ? "All day" : C.hm(C.wall(e.s, S.tz).min)}</small><i></i><span>${esc(e.title)}</span></div>`;
+/* The Now tab: the phone's Deep Work button and one card, nothing below it (Junyan, 2026-11-29, li10: "I don't want any
+   suggestions and rest of day on there", then "Actually drop Then"). Suggestions are still the dashed blocks on the grid,
+   with Accept and Skip in the event sheet. */
 function pNow() {
   const now = Date.now(), t = today();
   const mine = eventsFor(t, C.addDays(t, 7)).filter((e) => !e.allDay && !isStaff(e)).sort((a, b) => a.s - b.s);
-  const { cur, next } = C.pickNow(mine, now, calOf);   // his own events only: a Caney event is not "Right now" or "Then" for him (wf2); "Rest of today" below still lists hers, hollow
-  const rest = mine.filter((e) => e.e > now && e !== cur && C.wall(e.s, S.tz).day === t);
-  let frac = 0, big = "Free", sub = "Nothing else on the calendar", ico = "🌙", k = "other", lbl = "Up next";
-  if (cur) { frac = (now - cur.s) / (cur.e - cur.s); big = untilText((cur.e - now) / 60000) + " left"; sub = "in " + cur.title; ico = kicon(cur) || "●"; k = cur.k; lbl = "Right now"; }
-  else if (next) { const mins = (next.s - now) / 60000; frac = Math.max(0, 1 - mins / 180); big = untilText(mins); sub = "free until " + next.title; ico = kicon(next) || "●"; k = next.k; }
-  const R = 2 * Math.PI * 32;
-  return `<button class="btn x-phone" data-page="deep">🎯 Deep Work</button><div class="card nowcard"><div class="ring"><svg width="76" height="76" viewBox="0 0 76 76"><circle cx="38" cy="38" r="32" fill="none" style="stroke:var(--track)" stroke-width="6"/><circle cx="38" cy="38" r="32" fill="none" stroke="var(--k-${k})" stroke-width="6" stroke-linecap="round" stroke-dasharray="${R}" stroke-dashoffset="${R * (1 - frac)}"/></svg><span>${ico}</span></div>
-      <div style="min-width:0"><p class="lbl" style="margin:0 0 4px">${lbl}</p><div class="big">${esc(big)}</div><div style="font-size:13px;color:var(--soft);overflow-wrap:anywhere">${esc(sub)}</div></div></div>
-    ${cur && next ? `<div><p class="lbl">Then</p>${rowHTML(next, C.wall(next.s, S.tz).day !== t)}</div>` : ""}
-    <div><p class="lbl">Rest of today</p>${rest.map((e) => rowHTML(e)).join("") || '<span class="meta">Clear. Nothing left on the calendar today.</span>'}</div>`;
+  const { cur, next } = C.pickNow(mine, now, calOf);   // his own events only: a Caney event is not "Right now" or "Up next" for him (wf2)
+  let frac = 0, big = "Free", sub = "Nothing else on the calendar", ico = "🌙", lbl = "Up next";
+  if (cur) { frac = (now - cur.s) / (cur.e - cur.s); big = untilText((cur.e - now) / 60000) + " left"; sub = "in " + cur.title; ico = kicon(cur) || "●"; lbl = "Right now"; }
+  else if (next) { const mins = (next.s - now) / 60000; frac = Math.max(0, 1 - mins / 180); big = untilText(mins); sub = "free until " + next.title; ico = kicon(next) || "●"; }
+  const R = 2 * Math.PI * 26;
+  return `<button class="btn x-phone" data-page="deep">🎯 Deep Work</button><div class="nowcard${cur ? " nw-live" : ""}"><div class="nw-ring" aria-hidden="true"><svg width="60" height="60" viewBox="0 0 60 60"><circle cx="30" cy="30" r="26"/><circle class="nw-arc" cx="30" cy="30" r="26" stroke-dasharray="${R}" stroke-dashoffset="${R * (1 - frac)}"/></svg><span>${ico}</span></div><div class="nw-tx"><p class="nw-lbl">${lbl}</p><p class="nw-big">${esc(big)}</p><p class="nw-sub">${esc(sub)}</p></div></div>`;
 }
 /** The computer panel's times changed (Starts, Ends or Length): the form is the phone sheet's, so the same rule runs; repaint the boxes and the length. */
 function timesPaint() {
@@ -2279,9 +2297,16 @@ function setLook(id) {
   showLook();
   $$("button[data-look]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.look === S.look)));
 }
+/* Shortcuts: the same ten rows as before, in three cards built from the Settings groups, cards and rows (li11). */
 function pKeys() {
-  const k = [["Swipe left or right", TOUCH ? "one finger, sideways" : "two fingers"], ["Back and forward", "← →"], ["Today", "T"], ["Day", "1 or D"], ["3 days", "3"], ["Week", "7 or W"], ["Month", "M"], ["New task", "N"], ["Show or hide this panel", "P"], ["Close details", "Esc"]];
-  return `<div class="keys-list">${k.map(([a, b]) => `<span>${a}</span><kbd>${b}</kbd>`).join("")}</div>`;
+  const key = (...k) => `<span class="ky-ks">${k.map((x) => `<kbd>${x}</kbd>`).join('<span class="ky-or">or</span>')}</span>`;
+  const SWIPE = `<span class="st-val">${TOUCH ? "one finger, sideways" : "two fingers"}</span>`, ARROWS = '<span class="ky-ks"><kbd>←</kbd><kbd>→</kbd></span>';
+  const groups = [
+    ["Move", [["Swipe left or right", SWIPE], ["Back and forward", ARROWS], ["Today", key("T")]]],
+    ["View", [["Day", key("1", "D")], ["3 days", key("3")], ["Week", key("7", "W")], ["Month", key("M")]]],
+    ["Tasks and panel", [["New task", key("N")], ["Show or hide this panel", key("P")], ["Close details", key("Esc")]]],
+  ];
+  return `<div class="ky">${groups.map(([title, rows]) => stGroup(title, `<div class="st-card">${rows.map(([a, b]) => `<div class="st-row"><span class="st-lb">${a}</span>${b}</div>`).join("")}</div>`)).join("")}</div>`;
 }
 
 /* ---------- suggestions ---------- */

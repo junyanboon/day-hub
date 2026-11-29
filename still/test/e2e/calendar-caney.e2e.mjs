@@ -109,10 +109,20 @@ try {
     check("month: Caney errand's chip is grey (title and dot), Junyan's is not", !!chips.her && /\bher\b/.test(chips.her.cls) && !/\bher\b/.test(chips.mine.cls) && chips.her.color !== chips.mine.color, JSON.stringify(chips));
     check("month: no page errors", errors.length === 0, errors.join(" | "));
     await ctx.close(); }
+  /* The Now tab is one card since 2026-11-29 (Junyan, li10), so the rows are read from the panel's own plain list (the one a day's
+     "All day" opens in), filled with that day's timed events, the way calendar-one-colour reads it. */
+  const listRows = (page, day) => page.evaluate((day) => {
+    const evs = eventsFor(day, C.addDays(day, 1)).filter((e) => !e.allDay && !isStaff(e) && C.wall(e.s, S.tz).day === day);
+    panel("list", { title: "Today", sub: dayLabel(day), events: evs });
+    return [...document.querySelectorAll("#pbody .row")].map((r) => ({ t: r.textContent.replace(/\s+/g, " ").trim(), her: r.classList.contains("her") }));
+  }, day);
   { const { ctx, page, errors } = await open(desktop, "7", "ink");
-    await page.click(".day.today .dn [data-open]"); await sleep(300);
-    const rows = await page.evaluate(() => [...document.querySelectorAll("#pbody .row")].map((r) => ({ t: r.textContent.replace(/\s+/g, " ").trim(), her: r.classList.contains("her") })));
-    check("the Now list: no Caney row on Thursday, none wrongly faded", rows.every((r) => !r.her), JSON.stringify(rows.slice(0, 4)));
+    const rows = await listRows(page, "2026-11-26");
+    check("the list: Thursday has rows to read", rows.length >= 1, `${rows.length} rows`);
+    check("the list: no Caney row on Thursday, none wrongly faded", rows.length >= 1 && rows.every((r) => !r.her), JSON.stringify(rows.slice(0, 4)));
+    const sat = await listRows(page, SAT);
+    check("the list: Caney's Saturday row is there and faded (so the check above can fail)", sat.some((r) => r.her && /focaccia/i.test(r.t)), JSON.stringify(sat.slice(0, 4)));
+    check("no page errors", errors.length === 0, errors.join(" | "));
     await ctx.close(); }
 } finally {
   await browser.close(); server.kill();

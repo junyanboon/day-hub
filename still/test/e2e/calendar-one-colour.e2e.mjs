@@ -121,7 +121,7 @@ function helpers() {
   addEventListener("DOMContentLoaded", () => { const s = document.createElement("style"); s.textContent = "*,*::before,*::after{transition:none!important;animation:none!important}"; document.head.appendChild(s); });
 }
 /* the week is drawn once one thing from each source is on the page (his cards, a Suggested block, Caney's card, and whatever else is named) and the fonts are in */
-const WEEK = [".col .ev:not(.her):not(.ghost)", ".col .ev.ghost", ".col .ev.her"], DESK = [...WEEK, ".pill", ".pip", ".dn .keys", ".second .hours span", "#pbody .nowcard .ring circle", "#pbody .row"];
+const WEEK = [".col .ev:not(.her):not(.ghost)", ".col .ev.ghost", ".col .ev.her"], DESK = [...WEEK, ".pill", ".pip", ".dn .keys", ".second .hours span", "#pbody .nowcard .nw-ring circle"];
 const drawn = (page, sels) => page.waitForFunction((sels) => sels.every((s) => document.querySelector(s)) && document.fonts.status === "loaded", sels);
 const clickIn = (page, sel) => page.evaluate((sel) => document.querySelector(sel).click(), sel);
 async function open(ctxOpts, n, look, extra = {}, sels = WEEK) {
@@ -240,12 +240,21 @@ try {
     }, args);
     check(`${look}: the second time zone's hours are blue and read 4.5 to 1 or better (${gut.reads})`, gut.n >= 10 && gut.blue && gut.reads >= 4.5, `${gut.n} labels`);
 
-    /* ---- the side panel, Now: the "Right now" ring and the list rows ---- */
+    /* ---- the side panel, Now: the "Right now" ring and the list rows ----
+       The Now tab is one card since 2026-11-29 (Junyan, li10: no "Then", no "Rest of today"), so the ring is read from the new
+       card (.nw-ring, .nw-lbl) and the rows from the panel's own plain list (the one a day's "All day" and "Studio shifts"
+       open in), filled with the rows "Rest of today" used to hold. The two checks are the same as before. */
     const now = await page.evaluate(([face, blueHex]) => {
       OC.face(face);
-      const blue = OC.hex(blueHex), ring = document.querySelectorAll("#pbody .nowcard .ring circle")[1], rows = [...document.querySelectorAll("#pbody .row:not(.her):not(.plain)")];
-      return { lbl: document.querySelector("#pbody .nowcard .lbl").textContent, ring: OC.same(OC.paint(ring, "stroke"), blue), ringRead: OC.css(ring, "stroke"),
-        rows: rows.length, kinds: [...new Set(rows.map(OC.kind))], dots: [...new Set(rows.map((r) => OC.rgb(OC.paint(r.querySelector("i"), "backgroundColor"))))], blue: OC.rgb(blue) };
+      const blue = OC.hex(blueHex), ring = document.querySelectorAll("#pbody .nowcard .nw-ring circle")[1];
+      const out = { lbl: document.querySelector("#pbody .nowcard .nw-lbl").textContent, ring: OC.same(OC.paint(ring, "stroke"), blue), ringRead: OC.css(ring, "stroke") };
+      const t = today(), at = Date.now(), open = document.body.classList.contains("popen");
+      const mine = eventsFor(t, C.addDays(t, 7)).filter((e) => !e.allDay && !isStaff(e)).sort((a, b) => a.s - b.s), { cur } = C.pickNow(mine, at, calOf);
+      panel("list", { title: "Today", sub: dayLabel(t), events: mine.filter((e) => e.e > at && e !== cur && C.wall(e.s, S.tz).day === t) });
+      const rows = [...document.querySelectorAll("#pbody .row:not(.her):not(.plain)")];
+      Object.assign(out, { rows: rows.length, kinds: [...new Set(rows.map(OC.kind))], dots: [...new Set(rows.map((r) => OC.rgb(OC.paint(r.querySelector("i"), "backgroundColor"))))], blue: OC.rgb(blue) });
+      panel("now"); document.body.classList.toggle("popen", open);
+      return out;
     }, args);
     check(`${look}: the "Right now" ring is blue`, now.lbl === "Right now" && now.ring, now.ringRead);
     check(`${look}: every list row's dot is the blue, whatever its type`, now.rows >= 5 && now.kinds.length >= 4 && now.dots.length === 1 && now.dots[0] === now.blue, `${now.rows} rows, types ${now.kinds.join(" ")}, dots ${now.dots.join(" | ")}`);
