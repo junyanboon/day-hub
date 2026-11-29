@@ -3,7 +3,7 @@
 // On a computer and a phone width, with its own seed (the dev server's own plans are set aside): Friday has no meals, so its column holds dashed
 // "Suggested: Super Veggie" 8 to 9 am (right after Morning Routine, which ends at 8), "Nutty Pudding" 12:30 to 1 pm and "Dinner" 5 to 6 pm (6 pm is a
 // Samba, so earlier), with the broccoli, peanut and pot icons; Saturday already has all three (the Dinner is "Bday Dinner w/ Phil & Co."), so its column
-// holds none; the Now panel holds no Suggestions list (Junyan, 2026-11-28); Accept writes the event and the ghost goes; Cancel is kept after a reload;
+// holds none; the Now panel holds no Suggestions list (Junyan, 2026-11-28); Accept writes the event and the ghost goes; Skip is kept after a reload;
 // the Daily blocks switch turns them off. The clock is fixed (page.clock). Not covered: WebKit and a real iPhone. Needs playwright-core.
 //   PW_DIR=<folder with node_modules/playwright-core> node still/test/e2e/calendar-meals.e2e.mjs
 import { spawn } from "node:child_process";
@@ -109,10 +109,10 @@ try {
       const gone = [(await geo(FRI, "Nutty Pudding"))?.n ?? 0, (await geo(FRI, "Nutty Pudding", false))?.n ?? 0];   // Friday's column: the other days still suggest theirs
       check(`${label}: its ghost is gone and the real event is drawn once`, gone[0] === 0 && gone[1] === 1, JSON.stringify(gone));
 
-      // Cancel: Friday's Dinner suggestion goes and stays gone after a reload
+      // Skip: Friday's Dinner suggestion goes and stays gone after a reload
       await page.locator('.ev.ghost[data-key$="auto:dinner:2026-11-27"]').first().click(); await sleep(500);
       await tap("#pSkip"); await sleep(500); const cancelNote = await toastText(); await sleep(300); await closeSheet();
-      check(`${label}: Cancel removed Friday's Dinner suggestion and says so`, (await geo(FRI, "Dinner")) === null && /^Cancelled for that day/.test(cancelNote), cancelNote);
+      check(`${label}: Skip removed Friday's Dinner suggestion and says so`, (await geo(FRI, "Dinner")) === null && /^Skipped for that day/.test(cancelNote), cancelNote);
       await load(); await dayView(FRI);
       check(`${label}: ... and it stays cancelled after a reload; the Super Veggie one is still there`, (await geo(FRI, "Dinner")) === null && (await geo(FRI, "Super Veggie")) !== null);
 

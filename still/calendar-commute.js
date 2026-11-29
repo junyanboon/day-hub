@@ -159,7 +159,7 @@
 
   /* ---------- d48 (Junyan, 2026-11-25: "48 yes suggest commute blocks", "49yes"): suggested Commute blocks ----------
      A dashed Suggested Commute before each of his timed events that has a place away from Home: 30 minutes, ending when the event starts.
-     Pure rules; the page (calendar.html autoGhosts) draws them with Cancel and Accept and asks Google for nothing until a block is accepted. */
+     Pure rules; the page (calendar.html autoGhosts) draws them with Skip and Accept and asks Google for nothing until a block is accepted. */
   const SUGG_MIN = 30, SUGG_FLOOR = 15;
   /** A web link or a video call link (Zoom, Meet, Teams, Webex...): not a place you can walk to. */
   const isWebLink = (t) => /^\s*(https?:\/\/|www\.)|\b(zoom\.us|meet\.google\.com|teams\.microsoft\.com|teams\.live\.com|webex\.com|whereby\.com|gotomeet\.me|skype\.com)\b/i.test(String(t == null ? "" : t));

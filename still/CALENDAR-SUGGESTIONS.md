@@ -2,7 +2,7 @@
 
 Junyan plans in the calendar app (`still/calendar.html`). When a session wants to put something on his
 calendar, it **suggests** it instead of writing to Google Calendar. The suggestion shows in the app as a
-dashed "Suggested" event on the calendar only (no list). A click or tap on it opens **Cancel** and **Accept**. Only his Accept writes the
+dashed "Suggested" event on the calendar only (no list). A click or tap on it opens **Skip** and **Accept**. Only his Accept writes the
 event (to the calendar the suggestion names, or one he picks). Never write his calendar directly for a plan
 he has not seen.
 
@@ -48,4 +48,4 @@ is safe. Check what is still waiting with
 - Suggest, then tell Junyan in chat that suggestions are waiting in the calendar app. Do not ask him to
   accept them in chat.
 - Times in his calendar's zone unless he is travelling; always send an explicit offset.
-- Do not re-suggest something he cancelled (the server calls it skipped; `?all=1` shows those for 30 days).
+- Do not re-suggest something he skipped (`?all=1` shows skipped ones for 30 days).

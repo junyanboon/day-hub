@@ -53,7 +53,7 @@
 
   Backend: still-api /planner/* (src/planner.mjs, planner-tasks.mjs, suggestions.mjs), gated by the
   Day Quest pairing code (localStorage "quest-key", header X-Quest-Key).
-  Suggestions from Claude sessions show as dashed ghosts; a click on one opens Cancel and Accept (still/CALENDAR-SUGGESTIONS.md).
+  Suggestions from Claude sessions show as dashed ghosts; a click on one opens Skip and Accept (still/CALENDAR-SUGGESTIONS.md).
   The goal tracker's "Work block · 🎯 A/B" titles are shown exactly as written.
   No AI runs on page load; the last data is cached in localStorage so the page draws at once.
   URL switches: ?api=URL (another still-api).
@@ -1237,7 +1237,7 @@ if (TOUCH) for (const g of ["gesturestart", "gesturechange"]) document.addEventL
    which shows this build, the phone's answers and a log of every day change with its cause. Until then CalHook.on is
    null and diag() does nothing. BUILD names this copy of the page, so a screenshot proves which copy ran: change it on
    every change to this page or calendar-readout.js (the date plus a letter). */
-const BUILD = "2026-11-29d accept or cancel";
+const BUILD = "2026-11-29e accept or skip";
 const CalHook = window.CalHook = { BUILD, on: null };
 const diag = (kind, msg) => { if (CalHook.on) CalHook.on(kind, msg); };
 /* The iPhone home screen app's fit (2026-11-12): html.hs in a home screen app on touch, html.hsfill and --hsgap when
@@ -1324,7 +1324,7 @@ try { const c = JSON.parse(store.get(CACHE_KEY) || "{}"); S.cals = c.cals || [];
      "send"  the skip is on its way
      "left"  cancelled on an earlier load of the page, which closed before the server had the skip: sent on this load (sgLeft)
      "done"  the server has it
-   The ids the server does not have yet are also kept in this browser (SGKEY), so a Cancel is not lost when the phone closes the app. */
+   The ids the server does not have yet are also kept in this browser (SGKEY), so a Skip is not lost when the phone closes the app. */
 const SGCUT = new Map(), SGT = {}, SGKEY = "cal-sugg-cut";
 try { for (const id of JSON.parse(store.get(SGKEY) || "[]")) SGCUT.set(id, "left"); } catch {}
 function sgSet(id, st) {
@@ -1423,7 +1423,7 @@ function ghosts() {
 }
 /* The day's own blocks (C.routineBlocks): Domestic, and Wind Down, Sleep and Morning Routine back to back, suggested on
    today and later days from his free time (today's Domestic and Commute suggestions stay after their time has passed, d68 and d70). They are worked out here, not stored: Accept writes the event to his own
-   calendar, Cancel is kept in this browser for that day (Junyan, 2026-11-21; 2026-11-28, "9 yes"). Settings can turn them off. */
+   calendar, Skip is kept in this browser for that day (Junyan, 2026-11-21; 2026-11-28, "9 yes"). Settings can turn them off. */
 const RSKIP = "cal-routine-skip";
 const ownCal = () => S.cals.find((c) => c.writable && c.name === "Junyan") || homeCal();
 function routineSkips() { try { return JSON.parse(store.get(RSKIP) || "{}"); } catch { return {}; } }
@@ -2127,7 +2127,7 @@ function pEvent(ev) {
       : `<div class="field" id="typeBox"><div class="typeline" id="typeLine"><span id="typeName">${esc(KNAME[S.form.kind || guess])}</span> · <button class="linkbtn" data-typechange ${dis}>change</button></div>${typeChips}</div>`}
     <div class="field"><label class="lbl" style="margin:0" for="pCal">Calendar</label><select id="pCal" ${dis}>${writable.map((c) => `<option value="${esc(c.id)}" ${c.id === ev.calId ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></div>
     ${canEdit ? "" : `<div class="meta">${esc(cal.name)} is read-only here.</div>`}
-    <div class="r">${ev.ghost ? `<button class="btn" id="pSkip">Cancel</button><span class="spacer"></span><button class="btn pri" id="pAcc">Accept</button>`
+    <div class="r">${ev.ghost ? `<button class="btn" id="pSkip">Skip</button><span class="spacer"></span><button class="btn pri" id="pAcc">Accept</button>`
       : `${isNew || !canEdit ? "" : '<button class="btn del" id="pDel">Delete</button>'}<span class="spacer"></span>${canEdit ? '<button class="btn pri" id="pSave">Save</button>' : ""}`}</div>
     ${!isNew && !ev.ghost && TYPES.includes(ev.k) ? `<button class="btn k-${ev.k}" data-page="${ev.k}" style="border-color:color-mix(in srgb,var(--c) 50%,transparent)">${esc(`Open the ${KNAME[ev.k]} page`)} &#8250;</button>` : ""}
     ${!isNew && !ev.ghost && ev.k === "pack" && WIDE.matches ? `<button class="btn k-pack" data-pkday="${esc(packDayOf(ev))}" style="border-color:color-mix(in srgb,var(--c) 50%,transparent)">Open packing list &#8250;</button>` : ""}`;
@@ -2145,15 +2145,15 @@ function pSheet(ev) {
   const row = (lbl, inner, x = "") => `<label class="srow" ${x}><span>${lbl}</span>${inner}</label>`;
   const tx = sheetTexts(f, ev), out = (k) => `<output data-v="${k}">${esc(tx[k])}</output>`;
   const calRow = row("Calendar", `${out("cal")}<i>&#8250;</i><select class="ov" id="pCal" aria-label="Calendar" ${dis}>${writable.map((c) => `<option value="${esc(c.id)}" ${c.id === f.calId ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select>`);
-  /* A suggestion (Junyan, 2026-11-28: "I need to accept it or cancel it"): why, the title, the day and time, the calendar, then Cancel and
-     Accept. None of the greyed rows (Day, Starts, Ends, All-day, Location, Notes) is drawn, so both buttons are on screen when the sheet opens. */
+  /* A suggestion (Junyan, 2026-11-28: "I need to accept it or cancel it"): why, the title, the day and time, the calendar, then Skip and
+     Accept (the button read Cancel for a day; Junyan, 2026-11-29: "Change it to say Skip insetad of Cancel"). None of the greyed rows (Day, Starts, Ends, All-day, Location, Notes) is drawn, so both buttons are on screen when the sheet opens. */
   if (ev.ghost) return `<div class="sheet">
     <div class="shead"><span></span><b>Event</b><span></span></div>
     <div class="meta">Suggested by ${esc(ev.by)}${ev.why ? ": " + esc(ev.why) : ""}</div>
     <input class="tinput" id="pTitle" value="${esc(f.title)}" placeholder="Title" aria-label="Title" autocomplete="off">
     <div style="color:var(--soft)">${whenLines(ev)}</div>
     <div class="rows">${calRow}</div>
-    <div class="r"><button class="btn" id="pSkip">Cancel</button><span class="spacer"></span><button class="btn pri" id="pAcc">Accept</button></div>
+    <div class="r"><button class="btn" id="pSkip">Skip</button><span class="spacer"></span><button class="btn pri" id="pAcc">Accept</button></div>
   </div>`;
   const rich = C.notesRich(ev.description || ""), cm = commuteBox(ev);   // a Commute block draws its Commute part first (d6)
   const pick = (type, key, lbl) => `${out(key)}<input class="ov" type="${type}" data-f="${key}" value="${esc(f[key])}" aria-label="${lbl}" ${dis}>`;
@@ -2302,7 +2302,7 @@ async function acceptNight(set, g, over) {
   if (done.length) toast("Added " + done.join(", ").replace(/, ([^,]*)$/, " and $1"));
   await refresh(true);
 }
-/** A suggestion's panel is done with (Accept or Cancel): back to Now, and on the phone the sheet closes so the calendar and the note show. */
+/** A suggestion's panel is done with (Accept or Skip): back to Now, and on the phone the sheet closes so the calendar and the note show. */
 const suggDone = () => { if (sheetOn()) closeSheet(); else panel("now"); };
 async function acceptSugg(g, over = {}) {
   if (g.auto) { suggDone(); const set = nightSet(g); if (set.length < 2) { await createEvent({ calId: over.calId || g.calId, title: over.title || g.title, start: g.start, end: g.end, kind: g.kind }); return; } return acceptNight(set, g, over); }
@@ -2310,11 +2310,11 @@ async function acceptSugg(g, over = {}) {
   try { const d = await send("/planner/suggestions/accept", "POST", { id: g.id, ...over }); S.sugg = S.sugg.filter((x) => x.id !== g.id); dropMonthsAround(g.start); toast("Added to " + calOf(d.suggestion.eventCalId).name); await refresh(true); }
   catch (e) { status(""); toast(e.message, { bad: true }); }
 }
-/** Cancel (Junyan, 2026-11-28, "9 yes"): the suggestion is gone for that day, and the note offers Undo, which takes it back.
+/** Skip (Junyan, 2026-11-28, "9 yes"): the suggestion is gone for that day, and the note offers Undo, which takes it back.
     One the calendar made is kept in this browser (RSKIP). One from the server is hidden here at once and the skip is sent when the
     Undo note is gone (the server has no way to take a skip back); a skip the server refuses brings the block back with its words. */
 function skipSugg(g) {
-  const note = (g.allDay ? String(g.start).slice(0, 10) : C.wall(g.s, S.tz).day) === today() ? "Cancelled for today" : "Cancelled for that day";
+  const note = (g.allDay ? String(g.start).slice(0, 10) : C.wall(g.s, S.tz).day) === today() ? "Skipped for today" : "Skipped for that day";
   let undo;
   if (g.auto) {
     const k = routineSkips(), old = C.addDays(today(), -7);
@@ -2337,7 +2337,7 @@ function sendSkip(id, leaving) {
 }
 /** The page is out of sight or going away: send every skip the server does not have yet (the phone may close the app without a word). */
 function sgFlush() { for (const [id, st] of SGCUT) if (st === "wait" || st === "left") sendSkip(id, true); }
-/** With the server's list just read: a Cancel left from an earlier load is sent now if the server still offers it, and forgotten if not. */
+/** With the server's list just read: a Skip left from an earlier load is sent now if the server still offers it, and forgotten if not. */
 function sgLeft() { for (const [id, st] of SGCUT) if (st === "left") { if (S.sugg.some((g) => g.id === id && g.status === "open")) sendSkip(id); else sgSet(id, null); } }
 
 /* ---------- a block type's own page (its real content comes in later tickets) ---------- */

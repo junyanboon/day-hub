@@ -1,16 +1,16 @@
-// Accept or Cancel on the dashed block, and no Suggestions list (calendar suggestions slice 01; Junyan, 2026-11-28: "I need to accept it
+// Accept or Skip on the dashed block, and no Suggestions list (calendar suggestions slice 01; Junyan, 2026-11-28: "I need to accept it
 // or cancel it", "I don't want a suggestions section at all suggestions only show up on the calendar itself", "9 yes").
 // On a computer (1280 wide) and two phone sizes (375 x 812 twice, and 375 x 667), with the clock fixed at Wed Nov 25 2026, 10:00 am Toronto:
 //  - with suggestions present, no "Suggestions" heading, list or count is in the page;
 //  - a click or tap on a dashed block adds nothing by itself; it opens the panel (computer) or the sheet (phone) with the line
-//    "Suggested by ...", the title, the day and time, the Calendar picker, then Cancel (left) and Accept (right). On the phone none
+//    "Suggested by ...", the title, the day and time, the Calendar picker, then Skip (left) and Accept (right). On the phone none
 //    of the greyed rows (Day, Starts, Ends, All-day, Location, Notes) is drawn, and both buttons sit inside the screen with no scroll;
-//  - Cancel removes the block for that day ("Cancelled for today" / "Cancelled for that day") with Undo, which brings it back; a
+//  - Skip removes the block for that day ("Skipped for today" / "Skipped for that day") with Undo, which brings it back; a
 //    cancel is kept after a reload;
 //  - Accept posts the event once, the block turns solid and the note says "Added to <calendar>"; a failed post leaves it dashed
 //    with the server's words;
-//  - a server suggestion (sg_) opens the same panel; Cancel with Undo sends nothing, Cancel left alone sends one skip, a skip the
-//    server refuses brings the block back with its words, and a reload right after Cancel still sends the skip. When the page goes
+//  - a server suggestion (sg_) opens the same panel; Skip with Undo sends nothing, Skip left alone sends one skip, a skip the
+//    server refuses brings the block back with its words, and a reload right after Skip still sends the skip. When the page goes
 //    out of sight inside the Undo time the skip is sent at once; if the phone closes the app before the server has it, the cancel
 //    is kept on the device and sent the next time the page opens.
 // The stand-in server's own plans are set aside (as in calendar-meals.e2e); nothing here touches a real calendar.
@@ -108,7 +108,7 @@ try {
       });
       const skips = () => page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem("cal-routine-skip") || "{}")));
       const inScreen = (p) => !!p.acc && !!p.skip && [p.acc, p.skip].every((r) => r.top >= 0 && r.bottom <= p.h && r.left >= 0 && r.right <= p.w && r.onTop) && p.scrolled === 0;
-      const sizeOf = (p) => `Cancel bottom ${p.skip?.bottom}, Accept bottom ${p.acc?.bottom}, window ${p.w} x ${p.h}, scrolled ${p.scrolled}`;
+      const sizeOf = (p) => `Skip bottom ${p.skip?.bottom}, Accept bottom ${p.acc?.bottom}, window ${p.w} x ${p.h}, scrolled ${p.scrolled}`;
 
       await load(FRI);
       // 1. suggestions are on screen, and no Suggestions heading, list or count is in the page
@@ -117,35 +117,35 @@ try {
       const list = await page.evaluate(() => { const c = document.body.cloneNode(true); c.querySelectorAll("script,style").forEach((x) => x.remove()); return { word: /Suggestions/i.test(c.textContent), cards: document.querySelectorAll(".sugg").length, buttons: document.querySelectorAll("[data-acc],[data-skip],[data-go]").length, now: document.querySelector("#pbody").innerText.replace(/\s+/g, " ").trim().slice(0, 200) }; });
       check(`${label}: no "Suggestions" heading, list or count anywhere in the page, and no Accept, Skip or Show buttons in the Now panel`, !list.word && list.cards === 0 && list.buttons === 0, J(list));
 
-      // 2. a click or tap on a dashed block adds nothing; its panel has the line, the title, the day and time, the Calendar picker, Cancel and Accept
+      // 2. a click or tap on a dashed block adds nothing; its panel has the line, the title, the day and time, the Calendar picker, Skip and Accept
       let n0 = writes.length;
       const sv = await press(FRI, "Super Veggie");
       let p = await panelNow();
       check(`${label}: a ${phone ? "tap" : "click"} on the dashed Super Veggie block opens it${phone ? " in the sheet" : ""} and sends nothing`, !!sv && sv.border === "dashed" && p.ghost && /^auto:/.test(p.id || "") && (!phone || await sheetOpen()) && sent(n0).length === 0, J({ sv, id: p.id, sent: sent(n0) }));
       check(`${label}: it shows "Suggested by the calendar", the title, the day and time and the Calendar picker`, p.meta === p.want && /^Suggested by the calendar/.test(p.meta) && p.title === "Super Veggie" && !p.titleOff && !!p.when && p.text.includes(p.when) && !!p.cal && !p.calOff, J({ meta: p.meta, title: p.title, when: p.when, text: p.text.slice(0, 160), cal: p.cal }));
-      check(`${label}: the buttons read Cancel (left) and Accept (right)`, p.skip?.text === "Cancel" && p.acc?.text === "Accept" && p.skip.right <= p.acc.left, J({ skip: p.skip, acc: p.acc }));
+      check(`${label}: the buttons read Skip (left) and Accept (right)`, p.skip?.text === "Skip" && p.acc?.text === "Accept" && p.skip.right <= p.acc.left, J({ skip: p.skip, acc: p.acc }));
       check(`${label}: no greyed rows or boxes (Day, Starts, Ends, All-day, Location, Notes), no Save and no Delete`, p.fields.length === 0 && (!phone || p.rows.join() === "Calendar"), J({ rows: p.rows, fields: p.fields }));
       if (phone) {
-        check(`${label}: Accept and Cancel are fully inside the screen when the sheet opens, with no scroll`, inScreen(p), sizeOf(p));
+        check(`${label}: Accept and Skip are fully inside the screen when the sheet opens, with no scroll`, inScreen(p), sizeOf(p));
         check(`${label}: the title box does not take the focus (so no keyboard covers the buttons)`, p.focus !== "pTitle", p.focus);
       }
 
-      // 3. Cancel on another day: gone, "Cancelled for that day" with Undo; Undo brings it back
+      // 3. Skip on another day: gone, "Skipped for that day" with Undo; Undo brings it back
       n0 = writes.length;
       await hit("#pSkip"); await sleep(400);
       let t = await toastNow();
-      check(`${label}: Cancel removes the block and says "Cancelled for that day" with Undo`, (await find(FRI, "Super Veggie")) === null && t.on && !t.bad && t.text === "Cancelled for that day" && t.undo === "Undo", J(t));
+      check(`${label}: Skip removes the block and says "Skipped for that day" with Undo`, (await find(FRI, "Super Veggie")) === null && t.on && !t.bad && t.text === "Skipped for that day" && t.undo === "Undo", J(t));
       check(`${label}: ...it is kept in this browser, nothing is sent${phone ? ", and the sheet closes so the calendar shows" : ""}`, (await skips()).some((id) => /^auto:.*:2026-11-27$/.test(id)) && sent(n0).length === 0 && (!phone || !(await sheetOpen())), J({ skips: await skips(), sent: sent(n0) }));
       let ok = true; try { await undo(); } catch (e) { ok = false; }
       check(`${label}: Undo brings the block back, dashed, and the cancel is forgotten`, ok && (await find(FRI, "Super Veggie"))?.border === "dashed" && (await skips()).length === 0, J({ pressed: ok, skips: await skips() }));
 
       if (!small) {
-        // 4. Cancel today: "Cancelled for today", and it stays cancelled after a reload
+        // 4. Skip today: "Skipped for today", and it stays cancelled after a reload
         await dayView(WED);
         const np = await press(WED, "Nutty Pudding");
         await hit("#pSkip"); await sleep(400);
         t = await toastNow();
-        check(`${label}: Cancel on today's Nutty Pudding says "Cancelled for today" with Undo`, !!np && (await find(WED, "Nutty Pudding")) === null && t.on && t.text === "Cancelled for today" && t.undo === "Undo", J({ np: !!np, t }));
+        check(`${label}: Skip on today's Nutty Pudding says "Skipped for today" with Undo`, !!np && (await find(WED, "Nutty Pudding")) === null && t.on && t.text === "Skipped for today" && t.undo === "Undo", J({ np: !!np, t }));
         await load(WED);
         check(`${label}: after a reload it is still cancelled (and Dinner, not cancelled, is still suggested)`, (await find(WED, "Nutty Pudding")) === null && !!(await find(WED, "Dinner")));
         await page.clock.fastForward(8000); await sleep(200);
@@ -178,15 +178,15 @@ try {
       n0 = writes.length;
       const pk = await press(FRI, SG);
       p = await panelNow();
-      check(`${label}: the server's suggestion opens the same panel: its "Suggested by" line, Cancel and Accept, nothing sent`, !!pk && pk.border === "dashed" && p.id === "sg_1" && p.meta === "Suggested by Desk Hand session: You drive out at 10:30 Friday" && p.title === SG && p.text.includes(p.when) && p.skip?.text === "Cancel" && p.acc?.text === "Accept" && p.fields.length === 0 && sent(n0).length === 0, J({ pk: !!pk, id: p.id, meta: p.meta, fields: p.fields, sent: sent(n0) }));
-      if (phone) check(`${label}: its Accept and Cancel are inside the screen too`, inScreen(p) && p.rows.join() === "Calendar", sizeOf(p));
+      check(`${label}: the server's suggestion opens the same panel: its "Suggested by" line, Skip and Accept, nothing sent`, !!pk && pk.border === "dashed" && p.id === "sg_1" && p.meta === "Suggested by Desk Hand session: You drive out at 10:30 Friday" && p.title === SG && p.text.includes(p.when) && p.skip?.text === "Skip" && p.acc?.text === "Accept" && p.fields.length === 0 && sent(n0).length === 0, J({ pk: !!pk, id: p.id, meta: p.meta, fields: p.fields, sent: sent(n0) }));
+      if (phone) check(`${label}: its Accept and Skip are inside the screen too`, inScreen(p) && p.rows.join() === "Calendar", sizeOf(p));
 
       if (label === "computer") {
-        // Cancel, then Undo: nothing is ever sent; then Accept with a new title posts once
+        // Skip, then Undo: nothing is ever sent; then Accept with a new title posts once
         await hit("#pSkip"); await sleep(300);
         t = await toastNow();
         await page.evaluate(() => refresh(true)); await sleep(300);   // a fresh read from the server does not bring it back while Undo is on offer
-        check(`${label}: Cancel hides it at once ("Cancelled for that day", Undo) and a fresh read does not bring it back`, t.text === "Cancelled for that day" && t.undo === "Undo" && (await find(FRI, SG)) === null, J(t));
+        check(`${label}: Skip hides it at once ("Skipped for that day", Undo) and a fresh read does not bring it back`, t.text === "Skipped for that day" && t.undo === "Undo" && (await find(FRI, SG)) === null, J(t));
         ok = true; try { await undo(); } catch (e) { ok = false; }
         await page.clock.fastForward(8000); await sleep(300);
         check(`${label}: Undo brings it back and nothing was sent to the server, also once the note is gone`, ok && (await find(FRI, SG))?.border === "dashed" && sent(n0).length === 0 && (await serverSugg()).length === 1, J({ pressed: ok, sent: sent(n0) }));
@@ -222,21 +222,21 @@ try {
         const gone = (await find(FRI, SG)) === null && sent(n0).length === 0;
         await page.clock.fastForward(8000); await sleep(500);
         t = await toastNow();
-        check(`${label}: Cancel hides it and sends nothing while Undo is on offer; when the server then refuses, the block is back with its words`, gone && t.on && t.bad && t.text === "The server is busy" && (await find(FRI, SG))?.border === "dashed" && sent(n0, "/planner/suggestions/skip").length === 1, J({ gone, t, sent: sent(n0) }));
+        check(`${label}: Skip hides it and sends nothing while Undo is on offer; when the server then refuses, the block is back with its words`, gone && t.on && t.bad && t.text === "The server is busy" && (await find(FRI, SG))?.border === "dashed" && sent(n0, "/planner/suggestions/skip").length === 1, J({ gone, t, sent: sent(n0) }));
         await page.unroute("**/planner/suggestions/skip", busy);
         n0 = writes.length;
         await press(FRI, SG); await hit("#pSkip"); await sleep(300);
         await page.clock.fastForward(8000); await sleep(500);
-        check(`${label}: left alone, Cancel sends one skip and the block is gone`, sent(n0).length === 1 && sent(n0)[0].path === "/planner/suggestions/skip" && JSON.parse(sent(n0)[0].body).id === "sg_1" && (await find(FRI, SG)) === null && (await serverSugg()).length === 0, J(sent(n0)));
+        check(`${label}: left alone, Skip sends one skip and the block is gone`, sent(n0).length === 1 && sent(n0)[0].path === "/planner/suggestions/skip" && JSON.parse(sent(n0)[0].body).id === "sg_1" && (await find(FRI, SG)) === null && (await serverSugg()).length === 0, J(sent(n0)));
         await load(FRI);
         check(`${label}: ...and still gone after a reload`, (await find(FRI, SG)) === null && !!(await find(FRI, "Super Veggie")));
       } else {
-        // a reload right after Cancel (Undo still on offer) still sends the skip
+        // a reload right after Skip (Undo still on offer) still sends the skip
         await hit("#pSkip"); await sleep(300);
         const gone = (await find(FRI, SG)) === null && sent(n0).length === 0;
         await load(FRI);
         let left = 1; for (let i = 0; i < 20 && (left = (await serverSugg()).length); i++) await sleep(150);
-        check(`${label}: a reload right after Cancel still sends the skip, and the block stays gone`, gone && left === 0 && (await find(FRI, SG)) === null, J({ gone, left }));
+        check(`${label}: a reload right after Skip still sends the skip, and the block stays gone`, gone && left === 0 && (await find(FRI, SG)) === null, J({ gone, left }));
       }
       check(`${label}: no page errors`, errors.length === 0, errors.join(" | "));
       await ctx.close();
