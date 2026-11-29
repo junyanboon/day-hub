@@ -49,6 +49,8 @@ let events = [
 ];
 for (let d = -30; d <= 45; d++) events.push(E(d, 18, 0, 19, 0, "Dinner", "joint", { recurringEventId: "dinner" }), E(d, 6, 45, 8, 0, "Morning Yoga"), E(d, 21, 45, 22, 30, "Wind down"));
 if (DEV_CANEY) events.push(E(2, 15, 30, 16, 30, "Prep focaccia", "caney"), E(-1, 12, 0, 13, 0, "Caney past plan", "caney"), E(9, 15, 0, 16, 0, "Caney errand", "caney"));
+/* DEV_CANEY_TODAY=1 (the box-on-today check, 2026-11-29): two of hers on today, one in the hours already gone and one in the hours still to come when the clock reads 12:00 */
+if (process.env.DEV_CANEY_TODAY) events.push(E(0, 2, 0, 3, 0, "Her early plan", "caney"), E(0, 20, 0, 21, 0, "Her evening plan", "caney"));
 if (NO_WIND) events = events.filter((x) => x.title !== "Wind down" && x.title !== "Morning Yoga");
 let sugg = [{ id: "sg_1", status: "open", title: "Pack for FICTION stay", start: at(2, 19), end: at(2, 20), calId: "joint", by: "Desk Hand session", why: "You drive out at 10:30 Friday" }];
 const tasks = [];

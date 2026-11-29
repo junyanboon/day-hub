@@ -95,7 +95,7 @@
    the page background, never see-through (the title would wash out). Hover is a faint grey wash (--her-hover); selected is a stronger grey wash (--her-sel), a
    thicker line (--her-on) and the lift shadow; dragged is the thicker line and the lift shadow. Not dashed (a Suggested ghost), not striped (a Commute), not tinted
    (an event that is over). The month chip and list row keep their grey title and grey dot (--her-line). */
---her-ink:var(--faint);--her-edge:55%;--her-line:40%;--her-hover:8%;--her-sel:12%;--her-on:80%;
+--her-ink:var(--faint);--her-today-k:10%;--her-edge:55%;--her-line:40%;--her-hover:8%;--her-sel:12%;--her-on:80%;
 /* the strip behind the iPhone clock in home-screen mode: the header bar colour in every look (see-through shows the body, which is --bar) */
 --status:transparent;
 /* block types: colour means type (Packing, slice 02 d23: a teal of its own, kept clear of Social and Yoga in every look) */
@@ -321,6 +321,12 @@ body.touch .pane{overflow-x:clip}
 .ev.done.k-commute:not(.ghost):hover,.day.past .ev.k-commute:not(.ghost):hover{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--c) calc(var(--dim-fill) + 4%),var(--bg)) 0 6px,color-mix(in srgb,var(--c) var(--dim-fill),var(--bg)) 6px 12px)}
 .ev.done small,.day.past .ev small{color:var(--dim-time)}.ev.done .ei,.day.past .ev .ei{opacity:.6}
 .ev.her:not(.ghost),.ev.done.her:not(.ghost),.day.past .ev.her:not(.ghost),.ev.k-commute.her:not(.ghost),.ev.done.k-commute.her:not(.ghost),.day.past .ev.k-commute.her:not(.ghost){background:var(--bg);color:var(--her-ink);box-shadow:inset 1px 0 0 color-mix(in srgb,var(--her-ink) var(--her-edge),transparent)}
+/* On today's column her card is see-through, never filled with the page colour: today's column is tinted (--today-col) and the hours already gone are
+   shaded on top (.shade), so a page-coloured card showed as a faint box. Nothing is painted inside it; the hour lines show through, as on the column
+   beside it. Her title and time are a little stronger here (--her-today-k of --ink) because they now sit on that tint and shade and must still read 4.5:1.
+   Other days keep the fill above. Hover, selected and dragging keep their own washes below (the :not()s hand those to the next rules). */
+.day.today .ev.her:not(.ghost):not(:hover):not(.on):not(.dragging){background:transparent}
+.day.today .ev.her:not(.ghost),.day.today .ev.her small{color:color-mix(in srgb,var(--ink) var(--her-today-k),var(--her-ink))}
 .ev.her:not(.ghost):hover,.ev.done.her:not(.ghost):hover,.day.past .ev.her:not(.ghost):hover,.ev.k-commute.her:not(.ghost):hover,.ev.done.k-commute.her:not(.ghost):hover,.day.past .ev.k-commute.her:not(.ghost):hover{background:color-mix(in srgb,var(--her-ink) var(--her-hover),var(--bg))}
 .day.past .ev.her.on:not(.ghost),.ev.done.her.on:not(.ghost),.ev.k-commute.her.on:not(.ghost),.ev.done.k-commute.her.on:not(.ghost),.day.past .ev.k-commute.her.on:not(.ghost),.ev.her.on:not(.ghost){background:color-mix(in srgb,var(--her-ink) var(--her-sel),var(--bg));box-shadow:inset 2px 0 0 color-mix(in srgb,var(--her-ink) var(--her-on),transparent),0 8px 24px color-mix(in srgb,var(--lift) calc(45% * var(--lift-k)),transparent)}
 .day.past .ev.her.dragging:not(.ghost),.ev.done.her.dragging:not(.ghost),.ev.k-commute.her.dragging:not(.ghost),.ev.done.k-commute.her.dragging:not(.ghost),.day.past .ev.k-commute.her.dragging:not(.ghost),.ev.her.dragging:not(.ghost){background:color-mix(in srgb,var(--her-ink) var(--her-hover),var(--bg));box-shadow:inset 2px 0 0 color-mix(in srgb,var(--her-ink) var(--her-on),transparent),0 8px 24px color-mix(in srgb,var(--lift) calc(50% * var(--lift-k)),transparent)}
