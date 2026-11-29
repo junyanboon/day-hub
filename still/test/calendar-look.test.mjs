@@ -130,22 +130,27 @@ test("big shadows and the pop-up dimmer go through --lift, so the light look can
 
 for (const id of faceIds) {
   const vars = varsFor(id), R = resolver(vars);
-  test(`${id}: every block type takes a palette colour, all clearly different, each in its Ink colour family`, () => {
-    const inkC = Object.fromEntries(kinds.map((k) => [k, colour(base, "k-" + k)]));
-    const cs = kinds.map((k) => { assert.match(vars["k-" + k], /^var\(--[a-z]+\)$/, `--k-${k} should name a palette colour`); return colour(vars, "k-" + k); });
-    for (let i = 0; i < kinds.length; i++) for (let j = i + 1; j < kinds.length; j++) {
-      const d = deltaE(cs[i], cs[j]);
-      assert.ok(d >= 10, `${kinds[i]} and ${kinds[j]} are too alike (deltaE ${d.toFixed(1)})`);
+  /* One colour (Junyan, 2026-11-28: "Also maybe the number of colours is just too many and a more simple design is better.", then
+     "I like the monocolour"; 2026-11-29, "18 yes" to the spec). Every block type of his is the look's own blue; the type is told by its
+     icon. The 15 --k-* variables stay (the page and its rules use them) and all point at one variable, --mine, set once in the plain
+     :root. No look overrides it, so a look can never bring a second card colour back. */
+  test(`${id}: every block type is the one colour, the look's own blue`, () => {
+    assert.equal(base.mine, "var(--blue)", "--mine is the look's blue, set once in the plain :root");
+    if (id !== "ink") assert.doesNotMatch(blockOf(id), /--mine:|--k-[a-z]+:|--key:/, `${id} overrides the one colour, a type colour or the key gold`);
+    /* the five blues, as they were before the fold (spec NOTES § 6): the fold moves no palette colour */
+    const blues = { ink: "#60a5fa", "studio-day": "#2563c8", "studio-night": "#60a5fa", stage: "#3d8bff", velvet: "#4f88e0" };
+    assert.equal(R(vars.mine).toLowerCase(), blues[id], "--mine");
+    const [h, c] = hueChroma(colour(vars, "mine"));
+    assert.ok(h > 250 && h < 300 && c > 30, `the one colour reads as blue (hue ${h.toFixed(0)}, chroma ${c.toFixed(0)})`);
+    for (const k of kinds) {
+      assert.equal(vars["k-" + k], "var(--mine)", `--k-${k} should be the one colour`);
+      assert.equal(R(vars["k-" + k]).toLowerCase(), blues[id], `--k-${k}`);
+      assert.ok(css.includes(`.k-${k}{--c:var(--k-${k})}`), `.k-${k} still hands its colour to --c (types, icons and saved data do not change)`);
     }
-    for (const [i, k] of kinds.entries()) {
-      const [h0, c0] = hueChroma(inkC[k]), [h, c] = hueChroma(cs[i]);
-      if (c0 < 20) { assert.ok(c < 30, `${k} should stay a quiet grey-ish colour (chroma ${c.toFixed(0)})`); continue; }
-      let dh = Math.abs(h - h0); if (dh > 180) dh = 360 - dh;
-      assert.ok(dh <= 30, `${k} left its Ink colour family (hue moved ${dh.toFixed(0)} degrees)`);
-    }
+    assert.equal(new Set(kinds.map((k) => R(vars["k-" + k]))).size, 1, "exactly one card colour");
   });
 
-  test(`${id}: the now accent can never be mistaken for a block type (Studio On-Site and Dance included)`, () => {
+  test(`${id}: the now accent can never be mistaken for the one colour of his events`, () => {
     const now = colour(vars, "now");
     assert.equal(R(vars.accent), R(vars.now), "--accent and --now are one colour");
     for (const k of kinds) {
@@ -168,6 +173,14 @@ for (const id of faceIds) {
         assert.ok(contrast(ink, bgc) >= 4.5, `${k} ${where}: ${contrast(ink, bgc).toFixed(2)}:1`);
       }
       assert.ok(contrast(c, bg) >= 3, `${k}: its colour bar ${contrast(c, bg).toFixed(2)}:1 on the background`);
+    }
+    // one colour (2026-11-29): the same card under the pointer (4% more colour) and the dashed block (Suggested, or new and unsaved: 8%)
+    assert.ok(css.includes(".ev:hover{background:color-mix(in srgb,var(--c) calc(var(--ev-fill) + 4%),var(--bg));"), "the hover rule");
+    assert.ok(css.includes(".ev.ghost{box-shadow:none;border:1.5px dashed var(--c);background:color-mix(in srgb,var(--c) 8%,var(--bg))}"), "the dashed block rule");
+    const mine = colour(vars, "mine"), myTitle = mix(mine, tp, titleOn), myTime = mix(mine, sp, timeOn);
+    for (const [where, bgc] of [["hovered card", mix(mine, fill + 0.04, bg)], ["dashed block", mix(mine, 0.08, bg)]]) {
+      assert.ok(contrast(myTitle, bgc) >= 4.5, `${where}: title ${contrast(myTitle, bgc).toFixed(2)}:1`);
+      assert.ok(contrast(myTime, bgc) >= 4.5, `${where}: time ${contrast(myTime, bgc).toFixed(2)}:1`);
     }
     for (const t of ["ink", "soft"]) assert.ok(contrast(colour(vars, t), bg) >= 4.5, `--${t} on the background`);
     assert.ok(contrast(colour(vars, "faint"), bar) >= 3.9, "--faint on the bar");
@@ -334,21 +347,116 @@ test("the title: month bold and the year light where there is room; a phone show
   assert.match(phone, /\.bar h1 span,\.status\{display:none\}/);
 });
 
-/* Commute blocks (Junyan, 2026-11-24, d3 "3 yes", mockups Main.dc.html): the Commute card is the striped blue one. */
-test("Commute is an azure blue of its own in every look, and its card is drawn in stripes from look variables only", () => {
+/* The gold key marks (the studio shift pips beside each day and the keys chip in the day header) were drawn in Studio On-Site's
+   colour. The fold would have turned them blue, so they have a variable of their own, --key, holding the same palette colour as
+   before (spec: "Key marks keep their gold"). */
+test("the gold key marks keep their gold: a variable of their own, the same colour as before the fold in every look, and no other rule takes a single type's colour by name", () => {
+  assert.equal(base.key, "var(--orange)", "--key is the palette orange Studio On-Site had");
+  const was = { ink: "#fb923c", "studio-day": "#a35a0a", "studio-night": "#fc980c", stage: "#ff5c3a", velvet: "#d0603e" };   // --k-studio at day-hub main a80b139
   for (const id of faceIds) {
     const vars = varsFor(id);
-    assert.match(vars["k-commute"], /^var\(--azure\)$/, `${id}: --k-commute`);
-    assert.match(resolver(vars)(vars.azure), /^#[0-9a-f]{6}$/i, `${id}: --azure`);
-    const [h] = hueChroma(colour(vars, "k-commute"));
-    assert.ok(h > 235 && h < 280, `${id}: Commute should read as blue (hue ${h.toFixed(0)})`);
+    assert.equal(resolver(vars)(vars.key).toLowerCase(), was[id], `${id}: the key gold`);
+    assert.ok(deltaE(colour(vars, "key"), colour(vars, "mine")) >= 15, `${id}: the key gold is nowhere near the blue`);
   }
-  const rule = css.match(/\.ev\.k-commute:not\(\.ghost\)\{([^}]*)\}/);
-  assert.ok(rule, "a stripe rule for .ev.k-commute");
-  assert.match(rule[1], /repeating-linear-gradient\(135deg/);
-  assert.match(rule[1], /var\(--c\)/);
-  assert.doesNotMatch(rule[1], /#[0-9a-f]{3,8}\b|rgba?\(/i, "no fixed colours in the stripes");
-  for (const sel of [".ev.k-commute:not(.ghost):hover{", ".ev.done.k-commute:not(.ghost)", ".day.past .ev.k-commute:not(.ghost)"]) assert.ok(css.includes(sel), sel);
+  const rules = css.replace(/:root(\[data-look="[\w-]+"\])?\{[^}]*\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.ok(rules.includes(".dn .keys{font-size:10.5px;font-weight:600;background:color-mix(in srgb,var(--key) 18%,var(--bar));color:var(--key);"), "the keys chip");
+  assert.ok(rules.includes(".pip{position:absolute;right:2px;width:17px;border:0;padding:0;border-radius:5px;background:color-mix(in srgb,var(--key) 26%,var(--bg));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--key) 45%,transparent);"), "the pip");
+  assert.ok(rules.includes(".pip:hover{background:color-mix(in srgb,var(--key) 45%,var(--bg))}"), "the pip, hovered");
+  /* every use of a single type's variable, sorted: key marks use --key; what is left is the type's own class, the second time
+     zone label (--k-travel) and the commute box (--k-commute), which are blue with the rest */
+  const uses = (k) => (rules.match(new RegExp(`[^{}]*\\{[^{}]*var\\(--k-${k}\\)[^{}]*\\}`, "g")) || []).map((r) => r.slice(0, r.indexOf("{")).trim());
+  assert.deepEqual(uses("studio"), [".k-studio"], "--k-studio is the type colour only");
+  for (const k of kinds.filter((k) => !["studio", "travel", "commute"].includes(k))) assert.deepEqual(uses(k), [".k-" + k], `--k-${k}`);
+});
+
+/* Commute blocks (Junyan, 2026-11-24, d3 "3 yes", mockups Main.dc.html): the Commute card is the striped blue one. */
+/* Two marks used a type's colour by name and are blue like the rest now: the second time zone's label and the commute box in the side panel.
+   On a card the label is blue ink on a blue card, so on his cards it is mixed toward the card's own ink until it reads; the plain rule stays as it
+   was, so Caney's card (blue label on the page background today) computes the same as before. */
+test("the second time zone label is blue and reads at 4.5:1 or better: in the hour gutter, and on every card of his, coming, hovered, finished, dashed or striped", () => {
+  assert.ok(css.includes(".second .hours span{color:var(--k-travel)}"), "the gutter label");
+  assert.ok(css.includes(".ev small .z2{display:block;color:var(--k-travel)}"), "the plain card rule is untouched, so Caney's card is too");
+  const m = /\.ev:not\(\.her\) small \.z2\{color:color-mix\(in srgb,var\(--k-travel\) (\d+)%,var\(--ev-ink\)\)\}/.exec(css);
+  assert.ok(m, "on his cards the label is the blue mixed toward the card's ink");
+  const p = m[1] / 100;
+  assert.ok(p >= 0.5, `still mostly blue (${m[1]}%)`);
+  for (const id of faceIds) {
+    const vars = varsFor(id), bg = colour(vars, "bg"), bar = colour(vars, "bar"), blue = colour(vars, "k-travel");
+    assert.equal(vars["k-travel"], "var(--mine)", `${id}: --k-travel`);
+    for (const [where, on] of [["page", bg], ["bar", bar]]) assert.ok(contrast(blue, on) >= 4.5, `${id}: the gutter label on the ${where} ${contrast(blue, on).toFixed(2)}:1`);
+    const label = mix(blue, p, colour(vars, "ev-ink")), fill = pctOf(vars, "ev-fill"), dim = pctOf(vars, "dim-fill");
+    const stripes = [".ev.k-commute:not(.ghost)", ".ev.k-commute:not(.ghost):hover", ".ev.done.k-commute:not(.ghost),.day.past .ev.k-commute:not(.ghost)", ".ev.done.k-commute:not(.ghost):hover,.day.past .ev.k-commute:not(.ghost):hover"]
+      .flatMap((sel) => stripesOf(sel).map((x) => [`a Commute band (${x})`, amount(x, vars)]));
+    for (const [where, amt] of [["card", fill], ["hovered card", fill + 0.04], ["finished card", dim], ["finished card, hovered", dim + 0.04], ["dashed block", 0.08], ...stripes]) {
+      const card = mix(blue, amt, bg);
+      assert.ok(contrast(label, card) >= 4.5, `${id}: the label on a ${where} ${contrast(label, card).toFixed(2)}:1`);
+    }
+  }
+});
+
+test("the commute box in the side panel is blue and reads: the best way badge at 4.5:1, and the box's text on its tint", () => {
+  assert.ok(css.includes("padding:10px;background:color-mix(in srgb,var(--k-commute) 8%,var(--bg))}"), "the box tint");
+  assert.ok(css.includes("font-weight:700;background:var(--k-commute);color:var(--bg)}"), "the best way badge");
+  assert.ok(css.includes(".cmquick{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;border:1px solid var(--k-commute);"), "the quicker way box");
+  assert.ok(css.includes("\n.cmbox .lbl,.cmbox .meta{color:var(--soft)}"), "the small labels in the box are --soft: the page's faintest grey does not read on the blue tint");
+  for (const id of faceIds) {
+    const vars = varsFor(id), bg = colour(vars, "bg"), blue = colour(vars, "k-commute"), tint = mix(blue, 0.08, bg);
+    assert.ok(contrast(bg, blue) >= 4.5, `${id}: best way badge ${contrast(bg, blue).toFixed(2)}:1`);
+    for (const t of ["ink", "soft"]) assert.ok(contrast(colour(vars, t), tint) >= 4.5, `${id}: --${t} on the box ${contrast(colour(vars, t), tint).toFixed(2)}:1`);
+    assert.ok(contrast(blue, bg) >= 3, `${id}: the quicker way outline ${contrast(blue, bg).toFixed(2)}:1`);
+  }
+});
+
+/* Settings, "Block types" (one colour, 2026-11-29): a type has no colour of its own left to show, so the colour square on each type is gone and so
+   are the 15 colour bars on the row that opens the list. Icon and name stay, one line per type. */
+test("Settings, Block types: no colour square on a type and no colour bars on the row; icon and name stay", () => {
+  assert.doesNotMatch(html, /st-bars/, "the colour bars are gone, rule and markup");
+  assert.doesNotMatch(css, /\.st-kind i\b/, "no colour square rule");
+  assert.ok(html.includes('stOpen("kinds", "Block types")'), "the row still opens the list, with nothing on its right but the arrow");
+  assert.ok(html.includes('`<span class="st-kind k-${k}">${KICON[k] ? KICON[k] + " " : ""}${n}</span>`'), "each type is its icon and its name");
+});
+
+/* Commute is the one colour too (2026-11-29), so its stripes are the only thing that tells it from the card beside it. The two bands of a stripe
+   are a step of the card's own colour apart; the step is read from the rule and judged here: 5 deltaE or more on a coming card, 3.5 or more on a
+   finished one (paler on purpose). At the old steps (5% and 3%) the blue bands were 2.5 to 3.1 and 1.8 to 2.0 apart: hard to see. */
+const amount = (expr, vars) => {
+  const m = /^(?:var\(--([\w-]+)\)|calc\(var\(--([\w-]+)\) ([+-]) (\d+)%\))$/.exec(expr.trim());
+  assert.ok(m, `a stripe amount is a look variable, or one plus or minus a step: ${expr}`);
+  return m[1] ? pctOf(vars, m[1]) : pctOf(vars, m[2]) + (m[3] === "+" ? 1 : -1) * m[4] / 100;
+};
+const stripesOf = (sel) => {
+  const at = css.indexOf("\n" + sel + "{");
+  assert.ok(at >= 0, `the rule ${sel}`);
+  const body = css.slice(at, css.indexOf("}", at));
+  const m = /\{background:repeating-linear-gradient\(135deg,color-mix\(in srgb,var\(--c\) (.+?),var\(--bg\)\) 0 6px,color-mix\(in srgb,var\(--c\) (.+?),var\(--bg\)\) 6px 12px\)$/.exec(body);
+  assert.ok(m, `${sel} draws two bands of the card's own colour on the page background, nothing else`);
+  return [m[1], m[2]];
+};
+test("Commute is the one colour and is told by its stripes: the two bands are clearly apart in every look, coming or finished, and his title and time read on both", () => {
+  const states = [
+    ["coming", ".ev.k-commute:not(.ghost)", 5],
+    ["coming, hovered", ".ev.k-commute:not(.ghost):hover", 5],
+    ["finished", ".ev.done.k-commute:not(.ghost),.day.past .ev.k-commute:not(.ghost)", 3.5],
+    ["finished, hovered", ".ev.done.k-commute:not(.ghost):hover,.day.past .ev.k-commute:not(.ghost):hover", 3.5],
+  ];
+  for (const id of faceIds) {
+    const vars = varsFor(id), bg = colour(vars, "bg"), c = colour(vars, "k-commute");
+    assert.equal(vars["k-commute"], "var(--mine)", `${id}: --k-commute`);
+    for (const [name, sel, apart] of states) {
+      const bands = stripesOf(sel).map((x) => amount(x, vars));
+      for (const p of bands) assert.ok(p >= 0 && p <= 1, `${id} ${name}: a band of ${Math.round(p * 100)}%`);
+      const [one, two] = bands.map((p) => mix(c, p, bg));
+      assert.ok(deltaE(one, two) >= apart, `${id} ${name}: the bands are ${deltaE(one, two).toFixed(1)} deltaE apart, want ${apart}`);
+      const done = name.startsWith("finished");
+      const title = done ? mix(c, pctOf(vars, "dim-title"), colour(vars, "dim-ink")) : mix(c, pctOf(vars, "ev-title"), colour(vars, "ev-ink"));
+      const time = done ? colour(vars, "dim-time") : mix(c, pctOf(vars, "ev-time-p"), colour(vars, "ev-time"));
+      for (const [band, col] of [["darker band", one], ["lighter band", two]]) {
+        assert.ok(contrast(title, col) >= 4.5, `${id} ${name}: title on the ${band} ${contrast(title, col).toFixed(2)}:1`);
+        assert.ok(contrast(time, col) >= 4.5, `${id} ${name}: time on the ${band} ${contrast(time, col).toFixed(2)}:1`);
+      }
+    }
+  }
+  for (const [, sel] of states) assert.doesNotMatch(css.slice(css.indexOf("\n" + sel + "{"), css.indexOf("}", css.indexOf("\n" + sel + "{"))), /#[0-9a-f]{3,8}\b|rgba?\(/i, "no fixed colours in the stripes");
 });
 
 /* ---------- Caney's events, drawn faded (Junyan, 2026-11-28) ----------

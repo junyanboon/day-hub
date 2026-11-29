@@ -61,10 +61,10 @@
 <style>
 /* Look (2026-11-11, Junyan: "a complete colour and visual redesign to make it much more professional and exciting",
    and "the month and stuff fade out on the top edge so it needs to be clean"):
-   - a calm ink background, so the block colours do the talking; no sky gradient;
-   - one named palette, set once below; each block type takes one colour from it (the meaning is unchanged:
-     colour = block type, calendar-core.js KINDS). Titles are near white on a solid tinted card (over 9:1),
-     times over 4.5:1, checked by still/test/calendar-look.test.mjs;
+   - a calm ink background; no sky gradient;
+   - one named palette, set once below. Until 2026-11-29 each block type took one colour from it; now every event
+     of his is the palette's blue (--mine) and the type is told by its icon (calendar-core.js KINDS). Titles are
+     near white on a solid tinted card (over 7:1), times over 4.5:1, checked by still/test/calendar-look.test.mjs;
    - one accent (--now, red) for "now" things only: the now line and its time pill, today, the Today button and
      the chosen view in the 1 / 3 / 7 / M switch;
    - solid header and footer bars with a hairline edge; nothing shows through them. */
@@ -79,14 +79,14 @@
 /* text on the accent (today, the chosen view, the now pill), the accent as text (Today button), the plain colour of a
    pressed chip with no type */
 --on-accent:#ffffff;--accent-ink:var(--accent);--neutral:#ffffff;
-/* event cards: fill and pill tint (share of the type colour), title and time (a share of the type colour mixed into
+/* event cards: fill and pill tint (share of the card colour), title and time (a share of the card colour mixed into
    --ev-ink / --ev-time), and a glow round each card (0% is none) */
 --ev-fill:26%;--pill-fill:22%;--ev-title:15%;--ev-ink:#ffffff;--ev-time-p:40%;--ev-time:#c3c9d4;--ev-halo:0%;
 /* small washes and shadows */
 --glow:rgba(255,255,255,.06);--today-col:rgba(255,255,255,.018);--past:rgba(0,0,0,.18);--drop:rgba(0,0,0,.6);--track:rgba(255,255,255,.12);
 /* big shadows (the selected card, side panel, pop-ups) and the pop-up dimmer: a colour and a strength (1 is full) */
 --lift:#000000;--lift-k:1;
-/* an event that is over (earlier today, or a past day): its card fill, and its title (a share of the type colour
+/* an event that is over (earlier today, or a past day): its card fill, and its title (a share of the card colour
    mixed into --dim-ink); no see-through, so the title still reads at 4.5:1 or better */
 --dim-fill:12%;--dim-title:20%;--dim-ink:var(--soft);--dim-time:var(--soft);
 /* an event on Caney's calendar (hers, not his to do; Junyan, 2026-11-28: "It's needs to be more faded ... the number of colours is just too many and a more simple design is better", then "7 B"):
@@ -98,9 +98,14 @@
 --her-ink:var(--faint);--her-today-k:10%;--her-edge:55%;--her-line:40%;--her-hover:8%;--her-sel:12%;--her-on:80%;
 /* the strip behind the iPhone clock in home-screen mode: the header bar colour in every look (see-through shows the body, which is --bar) */
 --status:transparent;
-/* block types: colour means type (Packing, slice 02 d23: a teal of its own, kept clear of Social and Yoga in every look) */
---k-deep:var(--amber);--k-studio:var(--orange);--k-yoga:var(--cyan);--k-gym:var(--purple);--k-dance:var(--pink);--k-cook:var(--lime);
---k-travel:var(--blue);--k-commute:var(--azure);--k-pack:var(--teal);--k-social:var(--emerald);--k-errand:var(--indigo);--k-wind:var(--slate);--k-rest:var(--sand);--k-home:var(--fuchsia);--k-other:var(--stone);
+/* block types: one colour (Junyan, 2026-11-28: "Also maybe the number of colours is just too many and a more simple design is better.", "I like the
+   monocolour"; 2026-11-29: "18 yes"). Every event of his is --mine, the look's own blue; the type is told by its icon. The 15 --k-* names stay (the rules
+   and the page use them) and all point at --mine. No look sets --mine, a --k-* or --key (still/test/calendar-look.test.mjs), so a look cannot bring a
+   second card colour back. --key is the gold of the key marks (the shift pips and the keys chip): the palette orange Studio On-Site had, kept apart so
+   the fold leaves them gold. */
+--mine:var(--blue);--key:var(--orange);
+--k-deep:var(--mine);--k-studio:var(--mine);--k-yoga:var(--mine);--k-gym:var(--mine);--k-dance:var(--mine);--k-cook:var(--mine);
+--k-travel:var(--mine);--k-commute:var(--mine);--k-pack:var(--mine);--k-social:var(--mine);--k-errand:var(--mine);--k-wind:var(--mine);--k-rest:var(--mine);--k-home:var(--mine);--k-other:var(--mine);
 /* old names some rules still use */
 --glass:var(--raise);--glass2:var(--raise2);--panel:var(--bar);--pin:var(--bar);--deep:var(--bar);
 --H:56px;--hh:68px;--gut:56px;--rail:56px;--radius:8px;
@@ -108,8 +113,9 @@
 --display:"SF Pro Display",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color-scheme:dark}
 /* More looks (Junyan, 2026-11-11: "Can you give me three more colour schemes. Make it really inspirational for a
    dancer and business owner"). Picked per device from the Look row in Settings (calendar-core.js LOOKS). Each is
-   colours only: every block type keeps its Ink colour family, and where the look's accent sits near a type, that
-   type's shade moves away from it (still/test/calendar-look.test.mjs checks the distance and every card's contrast). */
+   colours only. Every event of his is the look's own blue (--mine, one colour, 2026-11-29); the palette's other colours stay
+   for the Look picker swatches and the few marks that name one (still/test/calendar-look.test.mjs checks the accent's distance
+   from the blue and every card's contrast). */
 /* Studio, the default (Junyan, 2026-11-11: "Let's go wtih the calendar mode with the night mode for when it's night"):
    two halves, put on by the sun (calendar-core.js lookFace): the day half from sunrise to sunset, the night half from
    sunset to sunrise. Both use one coral for "now", today, the Today button and the chosen view, so they feel like one look.
@@ -258,7 +264,7 @@ body.touch .pane{overflow-x:clip}
 .dn>span{cursor:pointer}.dn b{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
 .day.today .dn{color:var(--ink);font-weight:600}
 .day.today .dn b{background:var(--accent);color:var(--on-accent);border-radius:7px;padding:1px 7px;font-weight:700}
-.dn .keys{font-size:10.5px;font-weight:600;background:color-mix(in srgb,var(--k-studio) 18%,var(--bar));color:var(--k-studio);border:0;border-radius:999px;padding:2px 8px;line-height:1.3}
+.dn .keys{font-size:10.5px;font-weight:600;background:color-mix(in srgb,var(--key) 18%,var(--bar));color:var(--key);border:0;border-radius:999px;padding:2px 8px;line-height:1.3}
 /* Fit (2026-11-24): the name and number win the header. Under 110 px (Week with the panel open) the row shrinks so the name and
    the key chip both fit (main clipped the name there already); under 160 px the cake leaves the row (below). */
 .strip.tight .dn{gap:3px;font-size:13px}.strip.tight .dn .keys{font-size:10px;padding:1px 3px}.strip.tight .dhead{padding-left:3px;padding-right:3px}
@@ -305,6 +311,9 @@ body.touch .pane{overflow-x:clip}
 .ev.sm{padding-top:0;padding-bottom:0;display:flex;align-items:center}.ev.sm small{display:none}.ev.sm b{flex:1}
 /* the card's time: the start (.t1), or on a phone's tall card start and end, "1:45 to 2:15 pm" (.t2, slice 01) */
 .ev small .t2{display:none}body.touch .ev.tall small .t1{display:none}body.touch .ev.tall small .t2{display:inline}body.touch .ev.tall small{white-space:normal}.ev small .z2{display:block;color:var(--k-travel)}
+/* one colour (2026-11-29): the second zone's line is blue ink on a card that is now blue too, so on his cards it leans toward the card's own ink
+   until it reads at 4.5:1 on every card state in every look (still/test/calendar-look.test.mjs). Caney's card keeps the plain rule above. */
+.ev:not(.her) small .z2{color:color-mix(in srgb,var(--k-travel) 70%,var(--ev-ink))}
 .ev .h{position:absolute;left:0;right:0;bottom:0;height:8px;cursor:ns-resize}
 .ev.ro{cursor:default}.ev.dragging{box-shadow:inset 3px 0 0 var(--c),0 8px 24px color-mix(in srgb,var(--lift) calc(50% * var(--lift-k)),transparent);z-index:6;opacity:.95;transition:none}
 .ev.ghost{box-shadow:none;border:1.5px dashed var(--c);background:color-mix(in srgb,var(--c) 8%,var(--bg))}
@@ -313,12 +322,14 @@ body.touch .pane{overflow-x:clip}
    title still reads at 4.5:1 or better in every look (see-through washed it out on the cream look) */
 .ev.done:not(.ghost),.day.past .ev:not(.ghost){background:color-mix(in srgb,var(--c) var(--dim-fill),var(--bg));color:color-mix(in srgb,var(--c) var(--dim-title),var(--dim-ink))}
 .ev.done:not(.ghost):hover,.day.past .ev:not(.ghost):hover{background:color-mix(in srgb,var(--c) calc(var(--dim-fill) + 4%),var(--bg))}
-/* Commute (d3, mockup Main.dc.html): the same card in diagonal stripes, a band of the type colour and a paler one; the
-   paler band is nearer the page colour, so the title reads at least as well as on a plain card */
-.ev.k-commute:not(.ghost){background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--c) var(--ev-fill),var(--bg)) 0 6px,color-mix(in srgb,var(--c) calc(var(--ev-fill) - 5%),var(--bg)) 6px 12px)}
-.ev.k-commute:not(.ghost):hover{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--c) calc(var(--ev-fill) + 4%),var(--bg)) 0 6px,color-mix(in srgb,var(--c) calc(var(--ev-fill) - 1%),var(--bg)) 6px 12px)}
-.ev.done.k-commute:not(.ghost),.day.past .ev.k-commute:not(.ghost){background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--c) var(--dim-fill),var(--bg)) 0 6px,color-mix(in srgb,var(--c) calc(var(--dim-fill) - 3%),var(--bg)) 6px 12px)}
-.ev.done.k-commute:not(.ghost):hover,.day.past .ev.k-commute:not(.ghost):hover{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--c) calc(var(--dim-fill) + 4%),var(--bg)) 0 6px,color-mix(in srgb,var(--c) var(--dim-fill),var(--bg)) 6px 12px)}
+/* Commute (d3, mockup Main.dc.html): the same card in diagonal stripes, a band of the card colour and a paler one; the
+   paler band is nearer the page colour, so the title reads at least as well as on a plain card. One colour (2026-11-29):
+   the stripes are now the only thing that tells a Commute from the card beside it, so the paler band is 12% (finished: 7%)
+   less colour, not 5% (3%), which in blue could hardly be seen. */
+.ev.k-commute:not(.ghost){background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--c) var(--ev-fill),var(--bg)) 0 6px,color-mix(in srgb,var(--c) calc(var(--ev-fill) - 12%),var(--bg)) 6px 12px)}
+.ev.k-commute:not(.ghost):hover{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--c) calc(var(--ev-fill) + 4%),var(--bg)) 0 6px,color-mix(in srgb,var(--c) calc(var(--ev-fill) - 8%),var(--bg)) 6px 12px)}
+.ev.done.k-commute:not(.ghost),.day.past .ev.k-commute:not(.ghost){background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--c) var(--dim-fill),var(--bg)) 0 6px,color-mix(in srgb,var(--c) calc(var(--dim-fill) - 7%),var(--bg)) 6px 12px)}
+.ev.done.k-commute:not(.ghost):hover,.day.past .ev.k-commute:not(.ghost):hover{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--c) calc(var(--dim-fill) + 4%),var(--bg)) 0 6px,color-mix(in srgb,var(--c) calc(var(--dim-fill) - 3%),var(--bg)) 6px 12px)}
 .ev.done small,.day.past .ev small{color:var(--dim-time)}.ev.done .ei,.day.past .ev .ei{opacity:.6}
 .ev.her:not(.ghost),.ev.done.her:not(.ghost),.day.past .ev.her:not(.ghost),.ev.k-commute.her:not(.ghost),.ev.done.k-commute.her:not(.ghost),.day.past .ev.k-commute.her:not(.ghost){background:var(--bg);color:var(--her-ink);box-shadow:inset 1px 0 0 color-mix(in srgb,var(--her-ink) var(--her-edge),transparent)}
 /* On today's column her card is see-through, never filled with the page colour: today's column is tinted (--today-col) and the hours already gone are
@@ -338,8 +349,8 @@ body.touch .pane{overflow-x:clip}
 .strip.narrow .ev b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;white-space:normal;overflow-wrap:normal;-webkit-hyphens:auto;hyphens:auto}
 .strip.narrow .ev b .t{overflow:visible}.strip.narrow .ev small{font-size:10px}
 .strip.narrow .ev.sm b{-webkit-line-clamp:1}
-.pip{position:absolute;right:2px;width:17px;border:0;padding:0;border-radius:5px;background:color-mix(in srgb,var(--k-studio) 26%,var(--bg));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--k-studio) 45%,transparent);font-size:9.5px;line-height:17px;text-align:center;z-index:2;overflow:hidden;display:flex;align-items:flex-start;justify-content:center;padding-top:1px}
-.pip:hover{background:color-mix(in srgb,var(--k-studio) 45%,var(--bg))}
+.pip{position:absolute;right:2px;width:17px;border:0;padding:0;border-radius:5px;background:color-mix(in srgb,var(--key) 26%,var(--bg));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--key) 45%,transparent);font-size:9.5px;line-height:17px;text-align:center;z-index:2;overflow:hidden;display:flex;align-items:flex-start;justify-content:center;padding-top:1px}
+.pip:hover{background:color-mix(in srgb,var(--key) 45%,var(--bg))}
 .nowline{position:absolute;left:0;right:0;height:2px;background:var(--now);z-index:3;pointer-events:none}
 .nowline::before{content:"";position:absolute;left:-4px;top:-4px;width:10px;height:10px;border-radius:50%;background:var(--now);box-shadow:0 0 0 2px var(--bg)}
 /* div.month, never bare .month: the phone month picker puts class "month" on the body (d20) */
@@ -379,6 +390,8 @@ div.month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-templa
 /* Commute panel (slice 1): colours come from the look variables only */
 .cmbox{display:flex;flex-direction:column;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px;background:color-mix(in srgb,var(--k-commute) 8%,var(--bg))}
 .cmbox a.btn{color:var(--ink);text-decoration:none}
+/* the box is a pale blue now, darker than the pale sky it was in Studio day: the small labels in it take --soft so they still read (4.5:1) */
+.cmbox .lbl,.cmbox .meta{color:var(--soft)}
 .cmroute{display:flex;flex-direction:column;gap:6px}.cmr{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;text-align:left;color:inherit;font:inherit}.cmr .lbl{margin:0;width:42px;flex:none}.cmr .v{flex:1;min-width:0;overflow-wrap:anywhere}.cmr .v small{display:block;color:var(--soft);font-size:12px}
 button.cmr{border:1px solid var(--line);background:var(--raise);border-radius:10px;padding:6px 10px}button.cmr:hover{background:var(--raise2)}
 .cmsug{display:flex;flex-direction:column}.cmsug button{display:flex;align-items:center;gap:8px;min-height:44px;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;padding:6px 4px}.cmsug button:hover{background:var(--raise)}.cmsug small{display:block;color:var(--soft);font-size:12px}.cmsug .cmstop{color:var(--soft);padding:6px 4px}.locsug:empty{display:none}.locsug button{padding:6px 14px}.locsug .cmstop{padding:6px 14px}
@@ -458,12 +471,10 @@ button.st-row:active,label.st-row:active{background:var(--raise2)}
 .st-sw input:focus-visible+.st-tog{outline:2px solid var(--accent);outline-offset:2px}
 .st-row select{flex:none;max-width:58%;height:48px;appearance:none;-webkit-appearance:none;background:none;border:0;border-radius:0;padding:0;margin:0;color:var(--faint);font:inherit;font-size:16px;text-align:right;text-align-last:right;cursor:pointer}
 .st-mini{flex:none;height:30px;padding:0 8px;border:1px solid var(--line);background:var(--raise2);color:var(--ink);border-radius:9px;font-size:12.5px}.st-row:has(.st-mini){padding-right:9px}
-.st-bars{flex:none;display:flex;align-items:center;gap:3px}.st-bars i{width:4px;height:14px;border-radius:2px;background:var(--c)}
 .st-card.looks{display:grid;gap:4px;padding:14px 8px 8px}.st-card.looks>*+*,.st-kinds>*+*{border-top:0}
 .st-card .look[aria-pressed=true] .lk-chip{box-shadow:0 0 0 2px var(--raise),0 0 0 4px var(--accent)}
 .st-kinds{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));padding:6px 14px}
 .st-kind{height:36px;display:flex;align-items:center;gap:8px;font-size:14px;color:var(--soft);white-space:nowrap;min-width:0;overflow:hidden}
-.st-kind i{flex:none;width:12px;height:12px;border-radius:4px;background:var(--c)}
 .st-back{align-self:flex-start}
 .st-big{margin:-6px 0 0;font-family:var(--display);font-size:20px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
 .st-form{display:flex;flex-direction:column;gap:10px}
@@ -1182,7 +1193,7 @@ if (TOUCH) for (const g of ["gesturestart", "gesturechange"]) document.addEventL
    which shows this build, the phone's answers and a log of every day change with its cause. Until then CalHook.on is
    null and diag() does nothing. BUILD names this copy of the page, so a screenshot proves which copy ran: change it on
    every change to this page or calendar-readout.js (the date plus a letter). */
-const BUILD = "2026-11-28a settings cards";
+const BUILD = "2026-11-29a one colour";
 const CalHook = window.CalHook = { BUILD, on: null };
 const diag = (kind, msg) => { if (CalHook.on) CalHook.on(kind, msg); };
 /* The iPhone home screen app's fit (2026-11-12): html.hs in a home screen app on touch, html.hsfill and --hsgap when
@@ -3129,7 +3140,7 @@ function stHome() {
       stSwitch("Studio shifts in a slim rail", `<input type="checkbox" role="switch" id="railSw" ${S.rail ? "checked" : ""}>`)
       + stPick("Main time zone", `<select id="tz1">${opts(S.tz)}</select>`)
       + stPick("Second time zone", `<select id="tz2">${opts(S.tz2, true)}</select>`)
-      + stOpen("kinds", "Block types", `<span class="st-bars" aria-hidden="true">${C.KINDS.map(([k]) => `<i class="k-${k}"></i>`).join("")}</span>`)))
+      + stOpen("kinds", "Block types")))
     + (SIGNIN
       ? stGroup("Sign-in", stCard(stOpen("faceid", "Face ID", count(S.auth.passkeys, "None")) + stOpen("devices", "Devices", count(S.auth.sessions, 0)) + stOpen("password", "Change password")))
         + stCard(stAct("soBtn", "Sign out")) + stCard(stAct("lkBtn", "Lock everything", "red"))
@@ -3151,7 +3162,7 @@ function stDevices() {
 }
 function stHTML() {
   const scr = S.setScr === "kinds" || (SIGNIN && S.setScr) ? S.setScr : "home";
-  const body = scr === "kinds" ? stSub("Block types", stGroup("", stCard(C.KINDS.map(([k, n]) => `<span class="st-kind k-${k}"><i></i>${KICON[k] ? KICON[k] + " " : ""}${n}</span>`).join(""), "st-kinds"), "Guessed from the title. Change one on its event and it sticks."))
+  const body = scr === "kinds" ? stSub("Block types", stGroup("", stCard(C.KINDS.map(([k, n]) => `<span class="st-kind k-${k}">${KICON[k] ? KICON[k] + " " : ""}${n}</span>`).join(""), "st-kinds"), "Guessed from the title. Change one on its event and it sticks."))
     : scr === "faceid" ? stSub("Face ID passkeys", stPasskeys())
     : scr === "devices" ? stSub("Signed in devices", stDevices())
     : scr === "password" ? stSub("Change password", `<div class="st-form" id="pwForm">
