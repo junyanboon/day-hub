@@ -150,6 +150,19 @@ try {
     const after = await page.evaluate(() => ({ n: S.n, cur: S.cur }));
     check("phone: a tap on Tue Nov 10 opens 3 days from that day", after.n === 3 && after.cur === "2026-11-10", JSON.stringify(after));
 
+    /* back to Month from the day view, which is scrolled well down the day: Month starts at its top, week one in full under the weekday names
+       (a week row is as tall as its tallest day now, so Month can be taller than the screen and must not keep the day view's place) */
+    const dayTop = await page.evaluate(() => { const v = document.querySelector("#view"); v.scrollTop = 600; return v.scrollTop; });
+    await page.locator('button[data-n="m"]').tap();
+    await page.waitForFunction(() => document.querySelector('.mday[data-k="2026-11-10"]'));
+    await page.waitForTimeout(150);
+    const back = await page.evaluate(() => { const v = document.querySelector("#view"), b = (el) => el.getBoundingClientRect();
+      return { top: v.scrollTop, taller: v.scrollHeight - v.clientHeight, names: b(document.querySelector("div.month .mh")).bottom, first: b(document.querySelector(".mday")).top }; });
+    check("phone: Month opened from a scrolled day view starts at its top, week one in full under the weekday names", dayTop >= 300 && back.top === 0 && back.first >= back.names - 0.5, JSON.stringify({ dayTop, ...back }));
+    /* the same month drawn again (a refresh while he reads) keeps his place */
+    const kept = await page.evaluate(() => { const v = document.querySelector("#view"); v.scrollTop = 9; const at = v.scrollTop; render(); return { at, top: v.scrollTop }; });
+    check("phone: the same month drawn again keeps his place", kept.at === 0 || kept.top === kept.at, JSON.stringify(kept));
+
     /* December: the grid redraws for another month, the bill on the 1st and the class on Tuesdays still there */
     await page.evaluate(() => { S.cur = "2026-12-10"; setN("m"); });
     await page.waitForFunction(() => document.querySelector('.mday[data-k="2026-12-29"]') && [...document.querySelectorAll(".mday .p")].some((p) => p.textContent.includes("Flight to Montreal")));

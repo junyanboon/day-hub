@@ -2065,7 +2065,10 @@ function monthView(v) {
       h += `<div class="mday ${k.slice(5, 7) !== mo ? "out" : ""} ${k === t ? "today" : ""}" data-k="${k}" style="grid-area:${w + 2} / ${i + 1}"><div class="n">${birthdaysOn(k).length ? '<em class="bd" title="Birthdays" aria-hidden="true">🎂</em>' : ""}<span>${+k.slice(8)}</span></div>${top.map((x) => x || blank).join("")}${fit.join("")}${hidden ? `<div class="more">${hidden} more</div>` : ""}${full > 0 ? `<div class="mfull" aria-hidden="true"><i style="width:${(full * 100).toFixed(1)}%"></i></div>` : ""}</div>`;
     });
   }
-  v.innerHTML = `<div class="month">${h}</div><div class="mhelp"><span class="mkey" aria-hidden="true"><i></i></span>The line shows how full the day is</div>`;
+  /* Month can be taller than the screen (a week row is as tall as its tallest day): it starts at its top, and only the same month drawn again keeps his place */
+  const keepTop = v.querySelector(`div.month[data-mo="${first}"]`) ? v.scrollTop : 0;
+  v.innerHTML = `<div class="month" data-mo="${first}">${h}</div><div class="mhelp"><span class="mkey" aria-hidden="true"><i></i></span>The line shows how full the day is</div>`;
+  v.scrollTop = keepTop;
   placeMonthBars();
   v.querySelectorAll(".mday").forEach((m) => m.onclick = () => { S.cur = m.dataset.k; setN(3); });
 }
