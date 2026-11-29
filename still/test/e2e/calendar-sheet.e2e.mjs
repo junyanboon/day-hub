@@ -67,7 +67,9 @@ try {
     const noTimes = (h) => h.replace(/<div class="field tmrow">[\s\S]*?<\/div>(?=<div class="field tmrow">|<div class="field"><p class="lbl" style="margin:0">Length)/g, "");
     const norm = (h) => noTimes(noLoc(h)).replace(/<div class="field"(?: id="typeBox")?>(?:<p class="lbl" style="margin:0">(?:Length|Block type)<\/p>|<div class="typeline")[\s\S]*?(?=<div class="field"><label class="lbl" style="margin:0" for="pCal">)/, "");
     const html = async (page, title, d) => { await openEv(page, title, d); return norm(await page.evaluate(() => document.querySelector("#pbody").innerHTML)); };
-    for (const [title, d] of [["Work block", 2], ["Caney away", 3], ["Dinner", 2], ["Stay at FICTION", 3], ["Pack for FICTION stay", 2], ["Packing & Errands", 2]]) {
+    /* Junyan, 2026-11-28 ("I need to accept it or cancel it"): a suggestion's panel changed on purpose (no Location box; the button was Cancel for a day, then Skip again: Junyan, 2026-11-29),
+       so "Pack for FICTION stay" left this list. Its panel is checked in calendar-suggest-block.e2e.mjs. */
+    for (const [title, d] of [["Work block", 2], ["Caney away", 3], ["Dinner", 2], ["Stay at FICTION", 3], ["Packing & Errands", 2]]) {
       const [x, y] = [await html(a.page, title, d), await html(m.page, title, d)];
       check(`1280px: "${title}" panel HTML equals origin/main's (apart from Length and Block type)`, x === y && x.length > 200, x === y ? `${x.length} chars` : "differs at " + [...x].findIndex((c, i) => c !== y[i]) + ": " + x.slice([...x].findIndex((c, i) => c !== y[i]) - 60, [...x].findIndex((c, i) => c !== y[i]) + 120).replace(/\n/g, " "));
     }
@@ -184,8 +186,8 @@ try {
     await page.evaluate(() => document.querySelector('.modal [data-v=""]').click()); await sleep(300);
     check("Cancel on that question sends nothing", !sent.length);
     await openEv(page, "Pack for FICTION stay", 2);
-    const g = await page.evaluate(() => [!!document.querySelector("#pAcc"), !!document.querySelector("#pSkip"), !!document.querySelector("#pSave"), !!document.querySelector("#pDel")]);
-    check("a suggestion keeps Accept and Skip, no Save or Delete", g.join() === "true,true,false,false", g.join());
+    const g = await page.evaluate(() => [document.querySelector("#pAcc")?.textContent, document.querySelector("#pSkip")?.textContent, !!document.querySelector("#pSave"), !!document.querySelector("#pDel"), document.querySelectorAll(".sheet [data-f]").length]);
+    check("a suggestion's sheet has Skip and Accept, no Save, no Delete and no greyed rows", g.join() === "Accept,Skip,false,false,0", g.join());
     await tap(page, "#pGrab");
     check("no page errors (read-only, repeat, suggestion)", !errors.length, errors.join("; "));
     await ctx.close();

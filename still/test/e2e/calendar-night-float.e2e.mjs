@@ -3,7 +3,7 @@
 // own seed (the dev server's nightly "Wind down" plan is set aside): Friday's column holds a dashed "Suggested: Wind Down" 10 to 11 pm and
 // "Suggested: Sleep" from 11 pm that runs on past midnight into a taller column; Saturday's column does NOT draw that Sleep again (one rule:
 // a night block is drawn once, in the column of the day it starts) and holds Morning Routine 7 to 8 am; the icons are a candle, a bed and a sun,
-// also on the panel's Suggestions card; a tap in the extension makes no new event; Accept writes the three real events and the real Sleep still
+// and the Now panel holds no Suggestions list (Junyan, 2026-11-28); a tap in the extension makes no new event; Accept writes the three real events and the real Sleep still
 // floats once in Friday's column; the new Bedtime pick in Settings moves the night and is kept after a reload. The clock is fixed (page.clock).
 // Not covered: WebKit and a real iPhone. Not part of `node --test`: it needs playwright-core.
 //   PW_DIR=<folder with node_modules/playwright-core> node still/test/e2e/calendar-night-float.e2e.mjs
@@ -95,12 +95,12 @@ try {
       check(`${label}: a tap in the extension starts no new event`, (await page.evaluate(() => document.querySelectorAll(".ev.draft").length)) === 0);
       await closeSheet();
 
-      // the panel's Suggestions card carries the icons (today's night blocks are in it)
+      // the Now panel holds no Suggestions list: the night blocks are on the calendar only (Junyan, 2026-11-28)
       if (phone) { await page.evaluate(() => document.querySelector("#panelBtn").click()); await sleep(400); }
       await page.evaluate(() => goToday(false)); await sleep(500);
       await page.evaluate(() => document.querySelector('[data-p="now"]')?.click()); await sleep(300);
-      const card = await page.evaluate(() => [...document.querySelectorAll("#pbody .sugg b")].map((b) => b.textContent.trim()));
-      check(`${label}: the panel cards read the same icons (candle, bed, sun)`, ["\u{1F56F}\uFE0F Wind Down", "\u{1F6CF}\uFE0F Sleep", "\u2600\uFE0F Morning Routine"].every((t) => card.includes(t)), JSON.stringify(card));
+      const list = await page.evaluate(() => [document.querySelectorAll("#pbody .sugg").length, /Suggestions/.test(document.querySelector("#pbody").innerText)]);
+      check(`${label}: the Now panel holds no Suggestions list`, list.join() === "0,false", list.join());
       await closeSheet();
 
       // Settings: the Bedtime pick moves the night and is kept

@@ -2,7 +2,7 @@
 
 Junyan plans in the calendar app (`still/calendar.html`). When a session wants to put something on his
 calendar, it **suggests** it instead of writing to Google Calendar. The suggestion shows in the app as a
-dashed "Suggested" event and in the left panel with **Accept** and **Skip**. Only his Accept writes the
+dashed "Suggested" event on the calendar only (no list). A click or tap on it opens **Skip** and **Accept**. Only his Accept writes the
 event (to the calendar the suggestion names, or one he picks). Never write his calendar directly for a plan
 he has not seen.
 

@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Calendar">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Calendar</title>
-<script src="calendar-core.js?v=39"></script>
+<script src="calendar-core.js?v=40"></script>
 <script src="calendar-commute.js?v=12"></script>
 <script src="cards-vault.js?v=2"></script><script src="cards.js?v=7"></script>
 <script src="deep-list.js?v=1"></script>
@@ -53,7 +53,7 @@
 
   Backend: still-api /planner/* (src/planner.mjs, planner-tasks.mjs, suggestions.mjs), gated by the
   Day Quest pairing code (localStorage "quest-key", header X-Quest-Key).
-  Suggestions from Claude sessions show as dashed ghosts with Accept / Skip (still/CALENDAR-SUGGESTIONS.md).
+  Suggestions from Claude sessions show as dashed ghosts; a click on one opens Skip and Accept (still/CALENDAR-SUGGESTIONS.md).
   The goal tracker's "Work block · 🎯 A/B" titles are shown exactly as written.
   No AI runs on page load; the last data is cached in localStorage so the page draws at once.
   URL switches: ?api=URL (another still-api).
@@ -423,7 +423,6 @@ div.month>.mbar.out{opacity:.4}
 .row{display:grid;grid-template-columns:66px 8px minmax(0,1fr);gap:9px;align-items:center;padding:7px 8px;border-radius:10px;border:0;background:none;width:100%;text-align:left}
 .row:hover{background:var(--raise)}.row small{color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
 .row i{width:8px;height:8px;border-radius:3px;background:var(--c)}.row span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sugg{border:1.5px dashed var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
 .r{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .field{display:flex;flex-direction:column;gap:6px}
 .field input,.field select{width:100%;background:var(--raise);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
@@ -530,6 +529,9 @@ button.st-row:active,label.st-row:active{background:var(--raise2)}
 .modal .card{background:var(--raise);max-width:340px;display:flex;flex-direction:column;gap:10px;box-shadow:0 16px 50px color-mix(in srgb,var(--lift) calc(55% * var(--lift-k)),transparent)}
 .toast{position:fixed;bottom:calc(18px + env(safe-area-inset-bottom,0px));left:50%;transform:translate(-50%,20px);background:var(--raise2);border:1px solid var(--line);padding:8px 16px;border-radius:999px;font-size:12.5px;z-index:70;opacity:0;transition:.25s;pointer-events:none;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis;box-shadow:0 8px 24px color-mix(in srgb,var(--lift) calc(40% * var(--lift-k)),transparent)}
 .toast.on{opacity:1;transform:translate(-50%,0)}.toast.bad{border-color:var(--red)}
+/* a note with Undo (a cancelled suggestion): only then can the note be pressed, and the pill grows so Undo is a 44px target */
+.toast.act{pointer-events:auto;padding:3px 6px 3px 16px}
+.toast button{border:0;background:none;font-weight:700;text-decoration:underline;padding:11px 10px;margin-left:4px}
 
 /* a block type's own page */
 body.onpage .left,body.onpage .main,body.onpage .panel{display:none}
@@ -1235,7 +1237,7 @@ if (TOUCH) for (const g of ["gesturestart", "gesturechange"]) document.addEventL
    which shows this build, the phone's answers and a log of every day change with its cause. Until then CalHook.on is
    null and diag() does nothing. BUILD names this copy of the page, so a screenshot proves which copy ran: change it on
    every change to this page or calendar-readout.js (the date plus a letter). */
-const BUILD = "2026-11-29c all-day bars";
+const BUILD = "2026-11-29e accept or skip";
 const CalHook = window.CalHook = { BUILD, on: null };
 const diag = (kind, msg) => { if (CalHook.on) CalHook.on(kind, msg); };
 /* The iPhone home screen app's fit (2026-11-12): html.hs in a home screen app on touch, html.hsfill and --hsgap when
@@ -1317,10 +1319,23 @@ S.n = S.n === "m" ? "m" : +S.n || 3;
   Object.defineProperty(S, "cur", { enumerable: true, get: () => cur,
     set(v) { if (CalHook.on && v !== cur) CalHook.on("day", { from: cur, to: v, stack: new Error().stack }); cur = v; } }); }
 try { const c = JSON.parse(store.get(CACHE_KEY) || "{}"); S.cals = c.cals || []; S.months = c.months || {}; S.sugg = c.sugg || []; } catch {}
+/* Server suggestions he cancelled (skipSugg), id -> where its skip stands. All four hide the block:
+     "wait"  Undo is on offer; the timer in SGT sends the skip when the note goes (the server cannot take a skip back)
+     "send"  the skip is on its way
+     "left"  cancelled on an earlier load of the page, which closed before the server had the skip: sent on this load (sgLeft)
+     "done"  the server has it
+   The ids the server does not have yet are also kept in this browser (SGKEY), so a Skip is not lost when the phone closes the app. */
+const SGCUT = new Map(), SGT = {}, SGKEY = "cal-sugg-cut";
+try { for (const id of JSON.parse(store.get(SGKEY) || "[]")) SGCUT.set(id, "left"); } catch {}
+function sgSet(id, st) {
+  clearTimeout(SGT[id]); delete SGT[id];
+  if (st) SGCUT.set(id, st); else SGCUT.delete(id);
+  store.set(SGKEY, JSON.stringify([...SGCUT].filter(([, v]) => v !== "done").map(([k]) => k)));
+}
 function saveCache() {
   const keep = {}, now = C.monthKey(today());
   for (const [k, v] of Object.entries(S.months)) if (Math.abs(monthDiff(k, now)) <= 2) keep[k] = v;
-  store.set(CACHE_KEY, JSON.stringify({ cals: S.cals, months: keep, sugg: S.sugg }));
+  store.set(CACHE_KEY, JSON.stringify({ cals: S.cals, months: keep, sugg: S.sugg.filter((g) => !SGCUT.has(g.id)) }));
 }
 const monthDiff = (a, b) => (+a.slice(0, 4) - +b.slice(0, 4)) * 12 + (+a.slice(5) - +b.slice(5));
 const today = () => C.wall(Date.now(), S.tz).day;
@@ -1354,9 +1369,14 @@ async function authMe() {
   catch (e) { S.auth.error = "The server could not be reached. Try again in a minute."; }
   S.auth.checked = true;
 }
-function toast(msg, { bad = false } = {}) {
-  const t = $("#toast"); t.textContent = msg; t.classList.toggle("bad", bad); t.classList.add("on");
-  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), bad ? 6000 : 2200);
+/** The note at the bottom. With undo (a function) it carries an Undo button and stays UNDO_MS; when it goes, the button goes with it. */
+const UNDO_MS = 5000;
+function toast(msg, { bad = false, undo = null } = {}) {
+  const t = $("#toast"), off = () => { clearTimeout(toast.t); t.classList.remove("on", "act"); t.querySelector("button")?.remove(); toast.undo = null; };
+  t.textContent = msg; t.classList.toggle("bad", bad); t.classList.toggle("act", !!undo); t.classList.add("on");
+  if (undo) { const b = document.createElement("button"); b.textContent = "Undo"; b.onclick = () => { off(); undo(); }; t.append(b); }
+  toast.undo = undo; toast.off = off;   // sendSkip takes the note down when its Undo can no longer work
+  clearTimeout(toast.t); toast.t = setTimeout(off, undo ? UNDO_MS : bad ? 6000 : 2200);
 }
 function status(s) { $("#status").textContent = s || ""; }
 
@@ -1397,13 +1417,13 @@ const bdayChip = (k) => { const n = birthdaysOn(k).length; return n ? `<button c
     locked the pills say only that something is due ("Card payment due"), with no card names. */
 function cardEvents(fromDay, toDay) { return window.Cards ? window.Cards.calEvents(store, fromDay, toDay, today()) : []; }
 function ghosts() {
-  return S.sugg.filter((g) => g.status === "open").map((g) => ({ ...g, ghost: true,
+  return S.sugg.filter((g) => g.status === "open" && !SGCUT.has(g.id)).map((g) => ({ ...g, ghost: true,
     s: g.allDay ? null : Date.parse(g.start), e: g.allDay ? null : Date.parse(g.end), k: C.kindOf({ title: g.title, kind: g.kind, calName: calOf(g.calId).name }) }))
     .concat(S.autoG);
 }
 /* The day's own blocks (C.routineBlocks): Domestic, and Wind Down, Sleep and Morning Routine back to back, suggested on
    today and later days from his free time (today's Domestic and Commute suggestions stay after their time has passed, d68 and d70). They are worked out here, not stored: Accept writes the event to his own
-   calendar, Skip is kept in this browser for that day (Junyan, 2026-11-21). Settings can turn them off. */
+   calendar, Skip is kept in this browser for that day (Junyan, 2026-11-21; 2026-11-28, "9 yes"). Settings can turn them off. */
 const RSKIP = "cal-routine-skip";
 const ownCal = () => S.cals.find((c) => c.writable && c.name === "Junyan") || homeCal();
 function routineSkips() { try { return JSON.parse(store.get(RSKIP) || "{}"); } catch { return {}; } }
@@ -1487,7 +1507,7 @@ async function loadSide() {
   if (!authed()) return;
   await Promise.all([
     api("/planner/calendars").then((d) => { S.cals = d.calendars || []; }).catch((e) => toast("Calendars: " + e.message, { bad: true })),
-    api("/planner/suggestions").then((d) => { S.sugg = d.suggestions || []; }).catch(() => {}),
+    api("/planner/suggestions").then((d) => { S.sugg = d.suggestions || []; sgLeft(); }).catch(() => {}),
     cmLoadPlaces(),
   ]);
   saveCache(); render();
@@ -2058,7 +2078,7 @@ function pNow() {
   const now = Date.now(), t = today();
   const mine = eventsFor(t, C.addDays(t, 7)).filter((e) => !e.allDay && !isStaff(e)).sort((a, b) => a.s - b.s);
   const { cur, next } = C.pickNow(mine, now, calOf);   // his own events only: a Caney event is not "Right now" or "Then" for him (wf2); "Rest of today" below still lists hers, hollow
-  const rest = mine.filter((e) => e.e > now && e !== cur && C.wall(e.s, S.tz).day === t), sug = ghosts().filter((g) => !g.auto || g.id.endsWith(":" + t));
+  const rest = mine.filter((e) => e.e > now && e !== cur && C.wall(e.s, S.tz).day === t);
   let frac = 0, big = "Free", sub = "Nothing else on the calendar", ico = "🌙", k = "other", lbl = "Up next";
   if (cur) { frac = (now - cur.s) / (cur.e - cur.s); big = untilText((cur.e - now) / 60000) + " left"; sub = "in " + cur.title; ico = kicon(cur) || "●"; k = cur.k; lbl = "Right now"; }
   else if (next) { const mins = (next.s - now) / 60000; frac = Math.max(0, 1 - mins / 180); big = untilText(mins); sub = "free until " + next.title; ico = kicon(next) || "●"; k = next.k; }
@@ -2066,8 +2086,7 @@ function pNow() {
   return `<button class="btn x-phone" data-page="deep">🎯 Deep Work</button><div class="card nowcard"><div class="ring"><svg width="76" height="76" viewBox="0 0 76 76"><circle cx="38" cy="38" r="32" fill="none" style="stroke:var(--track)" stroke-width="6"/><circle cx="38" cy="38" r="32" fill="none" stroke="var(--k-${k})" stroke-width="6" stroke-linecap="round" stroke-dasharray="${R}" stroke-dashoffset="${R * (1 - frac)}"/></svg><span>${ico}</span></div>
       <div style="min-width:0"><p class="lbl" style="margin:0 0 4px">${lbl}</p><div class="big">${esc(big)}</div><div style="font-size:13px;color:var(--soft);overflow-wrap:anywhere">${esc(sub)}</div></div></div>
     ${cur && next ? `<div><p class="lbl">Then</p>${rowHTML(next, C.wall(next.s, S.tz).day !== t)}</div>` : ""}
-    <div><p class="lbl">Rest of today</p>${rest.map((e) => rowHTML(e)).join("") || '<span class="meta">Clear. Nothing left on the calendar today.</span>'}</div>
-    ${sug.length ? `<div><p class="lbl">Suggestions (${sug.length})</p>${sug.map((g) => `<div class="sugg"><b>${nameIcon(g)}</b><span class="meta">${esc(whenText(g))} · from ${esc(g.by)}</span>${g.why ? `<span class="meta">${esc(g.why)}</span>` : ""}<div class="r"><button class="btn pri" data-acc="${esc(g.id)}">Accept</button><button class="btn" data-skip="${esc(g.id)}">Skip</button><button class="btn" data-go="${esc(g.id)}">Show</button></div></div>`).join("")}</div>` : ""}`;
+    <div><p class="lbl">Rest of today</p>${rest.map((e) => rowHTML(e)).join("") || '<span class="meta">Clear. Nothing left on the calendar today.</span>'}</div>`;
 }
 /** The computer panel's times changed (Starts, Ends or Length): the form is the phone sheet's, so the same rule runs; repaint the boxes and the length. */
 function timesPaint() {
@@ -2075,6 +2094,14 @@ function timesPaint() {
   for (const [id, v] of [["#pStart", tf.start], ["#pEnd", tf.end]]) { const i = $(id); if (i && i !== document.activeElement && i.value !== v) i.value = v; }
   $("[data-lenval]").textContent = C.dur(S.form.dur); $("[data-lenends]").textContent = "ends " + C.hm(C.toMin(tf.end));
   $('[data-lenstep="-1"]').disabled = S.form.dur <= 15;   // a read-only block never gets here: both buttons are disabled
+}
+/** The lines under the title: the day and time, "starts in", the second zone, Repeats.
+    A Commute block shows no date and time line (Junyan, 2026-11-24): it keeps "starts in", the second zone, Repeats and the place.
+    A suggested one does show it: its panel has nowhere else that says when (suggestions slice 01, 2026-11-28). */
+function whenLines(ev) {
+  const mins = ev.allDay ? 0 : (ev.s - Date.now()) / 60000;
+  const whenTxt = ev.k === "commute" && !ev.ghost ? "" : esc(whenText(ev)), soon = mins > 0 && mins < 1440 ? `${whenTxt ? " · " : ""}starts in ${untilText(mins)}` : "";
+  return [whenTxt + soon, two() && !ev.allDay ? `${esc(zoneName(S.tz2))}: ${C.hm(C.wall(ev.s, S.tz2).min)} to ${C.hm(C.wall(ev.e, S.tz2).min)}` : "", ev.recurringEventId ? "Repeats" : ""].filter(Boolean).join("<br>");
 }
 function pEvent(ev) {
   if (sheetOn()) return pSheet(ev);
@@ -2084,18 +2111,15 @@ function pEvent(ev) {
   const guess = C.kindOf({ title: ev.title, calName: cal.name });
   const writable = S.cals.filter((c) => c.writable || c.id === ev.calId), dis = canEdit ? "" : "disabled";
   if (!S.form) { const tf = ev.allDay || ev.ghost ? null : C.sheetForm(ev, S.tz); S.form = { dur: tf ? C.sheetLength(tf) : len, kind: ev.kind || "", tf, tf0: tf }; }   // tf: the phone sheet's time rows (Starts, Ends), one rule for both
-  const mins = ev.allDay ? 0 : (ev.s - Date.now()) / 60000;
-  /* A Commute block shows no date and time line (Junyan, 2026-11-24): it keeps "starts in", the second zone, Repeats and the place. */
-  const whenTxt = ev.k === "commute" ? "" : esc(whenText(ev)), soon = mins > 0 && mins < 1440 ? `${whenTxt ? " · " : ""}starts in ${untilText(mins)}` : "";
-  const lines = [whenTxt + soon, two() && !ev.allDay ? `${esc(zoneName(S.tz2))}: ${C.hm(C.wall(ev.s, S.tz2).min)} to ${C.hm(C.wall(ev.e, S.tz2).min)}` : "", ev.recurringEventId ? "Repeats" : ""].filter(Boolean).join("<br>");
+  const lines = whenLines(ev);
   const typeChips = `<div class="chips" id="typeChips" ${isNew ? "" : "hidden"}><button class="chip k-${guess}" data-kind="" aria-pressed="${!S.form.kind}" ${dis}>Guess: ${esc(KNAME[guess])}</button>${C.KINDS.map(([k, n]) => `<button class="chip k-${k}" data-kind="${k}" aria-pressed="${S.form.kind === k}" ${dis}>${KICON[k] ? KICON[k] + " " : ""}${n}</button>`).join("")}</div>`;
   return `<div class="r"><button class="btn" data-p="now">&#8249; Now</button><span class="spacer"></span><span class="meta">${esc(cal.name)}</span></div>
     ${ev.ghost ? `<div class="meta">Suggested by ${esc(ev.by)}${ev.why ? ": " + esc(ev.why) : ""}</div>` : ""}
     <div class="field"><input class="tinput" id="pTitle" value="${esc(ev.title)}" placeholder="Title" aria-label="Title" ${dis}>
       <div style="color:var(--soft)">${lines}</div></div>
     ${commuteBox(ev)}
-    <div class="field"><label class="lbl" style="margin:0" for="pLoc">Location</label><input class="locin" id="pLoc" type="text" value="${esc(ev.location || "")}" placeholder="Add location" autocomplete="off" aria-controls="locSug" ${ev.ghost || !canEdit ? "disabled" : ""}>
-      <div class="cmsug locsug" id="locSug" aria-live="polite"></div></div>
+    ${ev.ghost ? "" : `<div class="field"><label class="lbl" style="margin:0" for="pLoc">Location</label><input class="locin" id="pLoc" type="text" value="${esc(ev.location || "")}" placeholder="Add location" autocomplete="off" aria-controls="locSug" ${canEdit ? "" : "disabled"}>
+      <div class="cmsug locsug" id="locSug" aria-live="polite"></div></div>`}
     ${ev.allDay || ev.ghost ? "" : `<div class="field tmrow"><label class="lbl" style="margin:0" for="pStart">Starts</label><input class="locin" id="pStart" type="time" value="${esc(S.form.tf.start)}" aria-label="Starts" ${dis}></div>
     <div class="field tmrow"><label class="lbl" style="margin:0" for="pEnd">Ends</label><input class="locin" id="pEnd" type="time" value="${esc(S.form.tf.end)}" aria-label="Ends" ${dis}></div>
     <div class="field"><p class="lbl" style="margin:0">Length</p><div class="lenrow"><button class="btn" data-lenstep="-1" aria-label="15 minutes shorter" ${dis || S.form.dur <= 15 ? "disabled" : ""}>&minus;</button><b data-lenval>${C.dur(S.form.dur)}</b><button class="btn" data-lenstep="1" aria-label="15 minutes longer" ${dis}>+</button><span class="meta" data-lenends>ends ${esc(C.hm(C.toMin(S.form.tf.end)))}</span></div></div>`}
@@ -2116,15 +2140,25 @@ const sheetOn = () => matchMedia("(max-width: 760px)").matches;
 function pSheet(ev) {
   const isNew = !!ev.isNew, cal = calOf(ev.calId), canEdit = ev.ghost || isNew || cal.writable;
   if (!S.form || !S.form.sheet) S.form = C.sheetForm(ev, S.tz);
-  const f = S.form, dis = canEdit && !ev.ghost ? "" : "disabled", guess = C.kindOf({ title: ev.title, calName: cal.name });
+  const f = S.form, dis = canEdit ? "" : "disabled", guess = C.kindOf({ title: ev.title, calName: cal.name });
   const writable = S.cals.filter((c) => c.writable || c.id === ev.calId);
-  const rich = C.notesRich(ev.description || ""), cm = commuteBox(ev);   // a Commute block draws its Commute part first (d6)
   const row = (lbl, inner, x = "") => `<label class="srow" ${x}><span>${lbl}</span>${inner}</label>`;
   const tx = sheetTexts(f, ev), out = (k) => `<output data-v="${k}">${esc(tx[k])}</output>`;
+  const calRow = row("Calendar", `${out("cal")}<i>&#8250;</i><select class="ov" id="pCal" aria-label="Calendar" ${dis}>${writable.map((c) => `<option value="${esc(c.id)}" ${c.id === f.calId ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select>`);
+  /* A suggestion (Junyan, 2026-11-28: "I need to accept it or cancel it"): why, the title, the day and time, the calendar, then Skip and
+     Accept (the button read Cancel for a day; Junyan, 2026-11-29: "Change it to say Skip insetad of Cancel"). None of the greyed rows (Day, Starts, Ends, All-day, Location, Notes) is drawn, so both buttons are on screen when the sheet opens. */
+  if (ev.ghost) return `<div class="sheet">
+    <div class="shead"><span></span><b>Event</b><span></span></div>
+    <div class="meta">Suggested by ${esc(ev.by)}${ev.why ? ": " + esc(ev.why) : ""}</div>
+    <input class="tinput" id="pTitle" value="${esc(f.title)}" placeholder="Title" aria-label="Title" autocomplete="off">
+    <div style="color:var(--soft)">${whenLines(ev)}</div>
+    <div class="rows">${calRow}</div>
+    <div class="r"><button class="btn" id="pSkip">Skip</button><span class="spacer"></span><button class="btn pri" id="pAcc">Accept</button></div>
+  </div>`;
+  const rich = C.notesRich(ev.description || ""), cm = commuteBox(ev);   // a Commute block draws its Commute part first (d6)
   const pick = (type, key, lbl) => `${out(key)}<input class="ov" type="${type}" data-f="${key}" value="${esc(f[key])}" aria-label="${lbl}" ${dis}>`;
   return `<div class="sheet">
-    <div class="shead"><span></span><b>Event</b>${canEdit && !ev.ghost ? '<button class="btn pri" id="pSave">Save</button>' : "<span></span>"}</div>
-    ${ev.ghost ? `<div class="meta">Suggested by ${esc(ev.by)}${ev.why ? ": " + esc(ev.why) : ""}</div>` : ""}
+    <div class="shead"><span></span><b>Event</b>${canEdit ? '<button class="btn pri" id="pSave">Save</button>' : "<span></span>"}</div>
     <input class="tinput" id="pTitle" value="${esc(f.title)}" placeholder="Title" aria-label="Title" autocomplete="off" ${canEdit ? "" : "disabled"}>
     ${cm}
     <div class="rows">
@@ -2138,14 +2172,13 @@ function pSheet(ev) {
       <div class="cmsug locsug" id="locSug" aria-live="polite"></div>
       ${rich ? `<div class="srow"><span>Notes</span><div class="snotes">${esc(C.notesText(ev.description))}</div></div>`
         : row("Notes", `<textarea class="tx" data-f="description" rows="${Math.min(8, f.description.split("\n").length)}" placeholder="Add notes" ${dis}>${esc(f.description)}</textarea>`)}
-      ${ev.ghost ? "" : `<button class="srow" data-sheet="type" ${dis}><span>Type</span>${out("kind")}<i>&#8250;</i></button>
-      <div class="chips" data-v="types" hidden><button class="chip k-${guess}" data-kind="" aria-pressed="${!f.kind}">Guess: ${esc(KNAME[guess])}</button>${C.KINDS.map(([k, n]) => `<button class="chip k-${k}" data-kind="${k}" aria-pressed="${f.kind === k}">${KICON[k] ? KICON[k] + " " : ""}${n}</button>`).join("")}</div>`}
-      ${row("Calendar", `${out("cal")}<i>&#8250;</i><select class="ov" id="pCal" aria-label="Calendar" ${canEdit ? "" : "disabled"}>${writable.map((c) => `<option value="${esc(c.id)}" ${c.id === f.calId ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select>`)}
+      <button class="srow" data-sheet="type" ${dis}><span>Type</span>${out("kind")}<i>&#8250;</i></button>
+      <div class="chips" data-v="types" hidden><button class="chip k-${guess}" data-kind="" aria-pressed="${!f.kind}">Guess: ${esc(KNAME[guess])}</button>${C.KINDS.map(([k, n]) => `<button class="chip k-${k}" data-kind="${k}" aria-pressed="${f.kind === k}">${KICON[k] ? KICON[k] + " " : ""}${n}</button>`).join("")}</div>
+      ${calRow}
     </div>
-    ${isNew || !canEdit || ev.ghost ? "" : '<div class="rows"><button class="srow del" id="pDel">Delete event</button></div>'}
+    ${isNew || !canEdit ? "" : '<div class="rows"><button class="srow del" id="pDel">Delete event</button></div>'}
     ${canEdit ? "" : `<div class="meta">${esc(cal.name)} is read-only here.</div>`}
-    ${ev.ghost ? `<div class="r"><button class="btn" id="pSkip">Skip</button><span class="spacer"></span><button class="btn pri" id="pAcc">Accept</button></div>` : ""}
-    ${!isNew && !ev.ghost && TYPES.includes(ev.k) ? `<button class="btn k-${ev.k}" data-page="${ev.k}" style="border-color:color-mix(in srgb,var(--c) 50%,transparent)">${esc(`Open the ${KNAME[ev.k]} page`)} &#8250;</button>` : ""}
+    ${!isNew && TYPES.includes(ev.k) ? `<button class="btn k-${ev.k}" data-page="${ev.k}" style="border-color:color-mix(in srgb,var(--c) 50%,transparent)">${esc(`Open the ${KNAME[ev.k]} page`)} &#8250;</button>` : ""}
   </div>`;
 }
 /** The words in the sheet's rows for a form: "Fri, Nov 13", "1:45 PM", an end on a later day names that day. */
@@ -2269,22 +2302,43 @@ async function acceptNight(set, g, over) {
   if (done.length) toast("Added " + done.join(", ").replace(/, ([^,]*)$/, " and $1"));
   await refresh(true);
 }
+/** A suggestion's panel is done with (Accept or Skip): back to Now, and on the phone the sheet closes so the calendar and the note show. */
+const suggDone = () => { if (sheetOn()) closeSheet(); else panel("now"); };
 async function acceptSugg(g, over = {}) {
-  if (g.auto) { panel("now"); const set = nightSet(g); if (set.length < 2) { await createEvent({ calId: over.calId || g.calId, title: over.title || g.title, start: g.start, end: g.end, kind: g.kind }); return; } return acceptNight(set, g, over); }
-  panel("now"); status("Saving…");
-  try { const d = await send("/planner/suggestions/accept", "POST", { id: g.id, ...over }); S.sugg = S.sugg.filter((x) => x.id !== g.id); dropMonthsAround(g.start); toast("Accepted, on " + calOf(d.suggestion.eventCalId).name); await refresh(true); }
+  if (g.auto) { suggDone(); const set = nightSet(g); if (set.length < 2) { await createEvent({ calId: over.calId || g.calId, title: over.title || g.title, start: g.start, end: g.end, kind: g.kind }); return; } return acceptNight(set, g, over); }
+  suggDone(); status("Saving…");
+  try { const d = await send("/planner/suggestions/accept", "POST", { id: g.id, ...over }); S.sugg = S.sugg.filter((x) => x.id !== g.id); dropMonthsAround(g.start); toast("Added to " + calOf(d.suggestion.eventCalId).name); await refresh(true); }
   catch (e) { status(""); toast(e.message, { bad: true }); }
 }
-async function skipSugg(g) {
+/** Skip (Junyan, 2026-11-28, "9 yes"): the suggestion is gone for that day, and the note offers Undo, which takes it back.
+    One the calendar made is kept in this browser (RSKIP). One from the server is hidden here at once and the skip is sent when the
+    Undo note is gone (the server has no way to take a skip back); a skip the server refuses brings the block back with its words. */
+function skipSugg(g) {
+  const note = (g.allDay ? String(g.start).slice(0, 10) : C.wall(g.s, S.tz).day) === today() ? "Skipped for today" : "Skipped for that day";
+  let undo;
   if (g.auto) {
     const k = routineSkips(), old = C.addDays(today(), -7);
     for (const id of Object.keys(k)) if (id.slice(-10) < old) delete k[id];   // keep a week of skips, no more
-    k[g.id] = 1; store.set(RSKIP, JSON.stringify(k)); panel("now"); toast("Skipped for that day"); render(); return;
+    k[g.id] = 1; store.set(RSKIP, JSON.stringify(k));
+    undo = () => { const k = routineSkips(); delete k[g.id]; store.set(RSKIP, JSON.stringify(k)); render(); };
+  } else {
+    sgSet(g.id, "wait"); SGT[g.id] = setTimeout(() => sendSkip(g.id), UNDO_MS); saveCache();
+    undo = Object.assign(() => { if (SGCUT.get(g.id) !== "wait") return; sgSet(g.id, null); saveCache(); render(); }, { id: g.id });
   }
-  panel("now");
-  try { await send("/planner/suggestions/skip", "POST", { id: g.id }); S.sugg = S.sugg.filter((x) => x.id !== g.id); toast("Skipped"); render(); }
-  catch (e) { toast(e.message, { bad: true }); }
+  suggDone(); toast(note, { undo }); render();
 }
+/** Tell the server a cancelled suggestion is skipped. leaving: the page is out of sight or going away, so the request must outlive it,
+    and one that fails is kept for the next load, not shown to nobody. */
+function sendSkip(id, leaving) {
+  sgSet(id, "send"); if (toast.undo?.id === id) toast.off();   // too late for Undo, so its note goes
+  api("/planner/suggestions/skip", { method: "POST", body: JSON.stringify({ id }), keepalive: !!leaving })
+    .then(() => { sgSet(id, "done"); S.sugg = S.sugg.filter((x) => x.id !== id); saveCache(); })
+    .catch((e) => { if (leaving) return sgSet(id, "left"); sgSet(id, null); saveCache(); toast(e.message, { bad: true }); render(); });
+}
+/** The page is out of sight or going away: send every skip the server does not have yet (the phone may close the app without a word). */
+function sgFlush() { for (const [id, st] of SGCUT) if (st === "wait" || st === "left") sendSkip(id, true); }
+/** With the server's list just read: a Skip left from an earlier load is sent now if the server still offers it, and forgotten if not. */
+function sgLeft() { for (const [id, st] of SGCUT) if (st === "left") { if (S.sugg.some((g) => g.id === id && g.status === "open")) sendSkip(id); else sgSet(id, null); } }
 
 /* ---------- a block type's own page (its real content comes in later tickets) ---------- */
 function renderPage() {
@@ -4133,7 +4187,7 @@ function commuteWire() {
 /* commute:end */
 function setup() {
   document.addEventListener("click", function clickRouter(e) {
-    const t = e.target.closest("[data-railtog],[data-pkday],[data-page],[data-n],[data-p],[data-key],[data-staff],[data-bday],[data-allday],[data-open],[data-acc],[data-skip],[data-go],[data-lenstep],[data-typechange],[data-kind],[data-sheet],[data-triptab],button[data-look],#pSave,#pDel,#pAcc,#pSkip,#pGrab,#pairBtn,[data-end],[data-pkrm],#pkAdd,#soBtn,#soAll,#lkBtn,#pwGo,[data-st]");
+    const t = e.target.closest("[data-railtog],[data-pkday],[data-page],[data-n],[data-p],[data-key],[data-staff],[data-bday],[data-allday],[data-open],[data-lenstep],[data-typechange],[data-kind],[data-sheet],[data-triptab],button[data-look],#pSave,#pDel,#pAcc,#pSkip,#pGrab,#pairBtn,[data-end],[data-pkrm],#pkAdd,#soBtn,#soAll,#lkBtn,#pwGo,[data-st]");
     if (!t || t.closest(".ev")) return;
     const d = t.dataset;
     if (t.matches("button[data-look]")) setLook(d.look);
@@ -4149,11 +4203,6 @@ function setup() {
     else if (d.open) { S.cur = d.open; setN(1); }
     else if (d.key && d.key.startsWith("e|cards|")) { const ev = findByKey(d.key); if (ev && window.Cards) { window.Cards.select(ev.cardId); showPage("cards"); } }
     else if (d.key) { const ev = findByKey(d.key); if (ev) { if (S.page !== "cal") { showPage("cal"); goTo(ev.allDay ? ev.start : C.wall(ev.s, S.tz).day, false); } panel("event", ev); } }
-    else if (d.acc || d.skip || d.go) {
-      const g = ghosts().find((x) => x.id === (d.acc || d.skip || d.go)); if (!g) return;
-      if (d.acc) acceptSugg(g); else if (d.skip) skipSugg(g);
-      else { document.body.classList.remove("popen"); if (S.n === "m") S.n = 3; goTo(g.allDay ? g.start : C.wall(g.s, S.tz).day); }
-    }
     else if (d.lenstep) {
       S.form.dur = CalCommute.stepDur(S.form.dur, +d.lenstep);
       S.form.tf = C.sheetLen(S.form.tf, S.form.dur); timesPaint();
@@ -4253,6 +4302,8 @@ function setup() {
   addEventListener("focus", () => { if (S.tab !== "event" && authed()) { refresh(); loadSide(); } });
   setInterval(() => { showLook(); tickNow(); if (S.tab === "now" && S.page === "cal" && !dragging) paintPanel(); renderRail(); }, 30000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) showLook(); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) sgFlush(); });
+  addEventListener("pagehide", sgFlush);
 }
 /** Open or close the hidden readout; its script loads the first time only. */
 function readout() {
