@@ -232,7 +232,8 @@
       turns it off. Nothing is decided by a type guessed from the title (block types are gone, oc1). */
   function standOut(days, events, tz, opts = {}) {
     const byTitle = opts.sameTitle !== false, col = new Map(days.map((d, i) => [d, i]));
-    const keys = (ev) => [ev.recurringEventId ? "id|" + ev.recurringEventId : "", byTitle ? `t|${ev.calId}|${sameName(ev.title)}` : ""].filter(Boolean);
+    /* an event with no title has no name to share: it is never grouped by title, only by its series id */
+    const keys = (ev) => { const name = byTitle ? sameName(ev.title) : ""; return [ev.recurringEventId ? "id|" + ev.recurringEventId : "", name ? `t|${ev.calId}|${name}` : ""].filter(Boolean); };
     const seen = new Map();   // key -> week on screen -> the days it lands on
     for (const ev of events) {
       if (ev.allDay || ev.ghost) continue;
@@ -247,12 +248,14 @@
     const everyday = (k) => seen.has(k) && [...seen.get(k).values()].some((d) => d.size >= EVERYDAY_DAYS);
     return events.filter((ev) => ev.allDay || (!ev.ghost && !keys(ev).some(everyday)));
   }
-  /** How full a day is, 0 to 1: the share of its waking day covered by timed events, each minute counted once. The waking day is
-      the hours he is not asleep: it ends at bedtime (opts.bedtime, as the night blocks read it) and starts a night's sleep
-      (ROUTINE.sleep) after the bedtime before, so 7 am to 11 pm when bedtime is 11 pm. events: timed events ({ s, e } in ms);
-      all-day ones are passed over. Everyday events and suggested blocks count like any other. */
-  function dayFull(day, events, tz, opts = {}) {
-    const bed = bedtimeOf(opts.bedtime), to = instant(day, bed < 12 * 60 ? bed + 1440 : bed, tz), from = to - (1440 - ROUTINE.sleep) * 60000;
+  /* The day window Month measures on: 6 am to 10 pm, the same one the strip under each date draws (stripAt in calendar.html;
+     a unit test holds the two together). */
+  const DAY_FROM = 6 * 60, DAY_TO = 22 * 60;
+  /** How full a day is, 0 to 1: the share of its day window (DAY_FROM to DAY_TO) covered by timed events, each minute counted
+      once. events: timed events ({ s, e } in ms); all-day ones are passed over. Everyday events and suggested blocks count like
+      any other; a night's sleep counts only for the part that runs past 6 am. */
+  function dayFull(day, events, tz) {
+    const from = instant(day, DAY_FROM, tz), to = instant(day, DAY_TO, tz);
     const cut = events.filter((e) => !e.allDay && e.e > from && e.s < to).map((e) => [Math.max(e.s, from), Math.min(e.e, to)]).sort((a, b) => a[0] - b[0]);
     let sum = 0, end = from;
     for (const [s, e] of cut) { if (e > end) { sum += e - Math.max(s, end); end = e; } }
@@ -700,7 +703,7 @@
   const clock = (min) => { const h = Math.floor(min / 60) % 24; return `${h % 12 || 12}:${String(min % 60).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 
   root.CalCore = { wall, instant, offset, addDays, dowOf, weekStart, isoWeek, addMonths, monthKey, monthsFor,
-    KINDS, MODES, modeOf, guessKind, kindOf, layout, pieces, coversDay, manyDays, allDayRows, standOut, dayFull, routineBlocks, mealBlocks, mealIcon, MEALS, ROUTINE, BEDTIME, bedtimeOf, nightIcon, floats, floatPiece, tailHours, orderBetween, groupOf, dropTask, blockMinutes, hm, dur, SWIPE, swipeLock, swipeCommit, HOUR, pinchHeight, hourMin, pinchMinute, pinchScroll, cardFit, cardTime, startHour, LOOKS, lookId, startLook, LOOK_RESET, placeOf, sunTimes, sunHalf, lookFace, tripCards, tripLinks, homeFit, homeShift,
+    KINDS, MODES, modeOf, guessKind, kindOf, layout, pieces, coversDay, manyDays, allDayRows, standOut, dayFull, DAY_FROM, DAY_TO, routineBlocks, mealBlocks, mealIcon, MEALS, ROUTINE, BEDTIME, bedtimeOf, nightIcon, floats, floatPiece, tailHours, orderBetween, groupOf, dropTask, blockMinutes, hm, dur, SWIPE, swipeLock, swipeCommit, HOUR, pinchHeight, hourMin, pinchMinute, pinchScroll, cardFit, cardTime, startHour, LOOKS, lookId, startLook, LOOK_RESET, placeOf, sunTimes, sunHalf, lookFace, tripCards, tripLinks, homeFit, homeShift,
     sheetForm, sheetWhen, sheetPatch, locationPatch, sheetLength, sheetLen, sheetStart, sheetEnd, sheetDay, sheetEndDay, sheetAllDay, notesRich, notesText, dayText, clock, toMin };
 })(typeof window !== "undefined" ? window : globalThis);
 

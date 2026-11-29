@@ -372,7 +372,7 @@ try {
         adHerRead: adHer[0] ? `ink ${OC.rgb(OC.paint(adHer[0], "color"))} fill ${OC.css(adHer[0], "backgroundColor")} shadow ${OC.css(adHer[0], "boxShadow")}` : "none",
         hers: hers.length, hersBlue: hers.some((h) => OC.same(OC.paint(h, "backgroundColor"), blue)), hersRead: [...new Set(hers.map((h) => OC.rgb(OC.paint(h, "backgroundColor"))))].join(" | ") };
     }, args);
-    check(`${look}: Month: every dot of his is the blue, whatever the type`, month.dots >= 20 && month.kinds.length >= 6 && month.dotCols.length === 1 && month.dotCols[0] === month.blue, `${month.dots} dots, ${month.kinds.length} types, colours ${month.dotCols.join(" | ")}`);
+    check(`${look}: Month: every dot of his is the blue, whatever the type`, month.dots >= 23 && month.kinds.length >= 6 && month.dotCols.length === 1 && month.dotCols[0] === month.blue, `${month.dots} dots, ${month.kinds.length} types, colours ${month.dotCols.join(" | ")}`);
     check(`${look}: Month: his all-day chip is the same quiet card (one soft blue fill, no bar) and reads 4.5 to 1 or better (${month.adReads})`, month.ad >= 2 && month.adFills.length === 1 && month.adBlue && month.adReads >= 4.5, `${month.ad} chips, types ${month.adKinds.join(" ")}, fills ${month.adFills.join(" | ")}`);
     check(`${look}: Month: Caney's all-day chip takes her look (oc2): her grey ${greyHex}, no fill, her thin grey line, no blue, and it reads 3 to 1 or better (${month.adHerReads})`, month.adHer >= 2 && month.adHerOk && month.adHerReads >= 3, `Caney: ${month.adHer} chips (${month.adHerTitles}): ${month.adHerRead}`);
     check(`${look}: Month: Caney's dot is still grey, not blue`, month.hers >= 2 && !month.hersBlue, `Caney: month dot ${month.hersRead}`);

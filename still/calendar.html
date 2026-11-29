@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Calendar">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Calendar</title>
-<script src="calendar-core.js?v=42"></script>
+<script src="calendar-core.js?v=43"></script>
 <script src="calendar-commute.js?v=12"></script>
 <script src="cards-vault.js?v=2"></script><script src="cards.js?v=7"></script>
 <script src="deep-list.js?v=1"></script>
@@ -1263,7 +1263,7 @@ if (TOUCH) for (const g of ["gesturestart", "gesturechange"]) document.addEventL
    which shows this build, the phone's answers and a log of every day change with its cause. Until then CalHook.on is
    null and diag() does nothing. BUILD names this copy of the page, so a screenshot proves which copy ran: change it on
    every change to this page or calendar-readout.js (the date plus a letter). */
-const BUILD = "2026-11-29g month stands out";
+const BUILD = "2026-11-29h month stands out";
 const CalHook = window.CalHook = { BUILD, on: null };
 const diag = (kind, msg) => { if (CalHook.on) CalHook.on(kind, msg); };
 /* The iPhone home screen app's fit (2026-11-12): html.hs in a home screen app on touch, html.hsfill and --hsgap when
@@ -2035,10 +2035,11 @@ function monthView(v) {
   barGeo = [];   // no day strip in Month: nothing for pinBars to write to
   const first = S.cur.slice(0, 8) + "01", s = C.weekStart(first), t = today(), mo = first.slice(5, 7);
   const days = Array.from({ length: 42 }, (_, i) => C.addDays(s, i));
-  const evs = [...eventsFor(s, days[41]), ...ghosts()].filter((e) => !isStaff(e) && !e.auto);
+  const real = eventsFor(s, days[41]), evs = [...real, ...ghosts().filter((g) => !g.auto)].filter((e) => !isStaff(e));
   /* only what stands out is written (wf27, wf28): C.standOut drops what lands on 3 or more days of a week on screen, and a suggested timed block.
-     How full a day is counts all of his own timed things, the everyday and the suggested ones too; Caney's are her day, not his. */
-  const shown = C.standOut(days, evs, S.tz), mine = evs.filter((e) => !e.allDay && !C.isHers(e, calOf(e.calId)));
+     How full a day is counts all of his own timed things, the everyday and the suggested ones too; Caney's are her day, not his. The calendar's
+     own suggested blocks are worked out here for the six weeks (S.autoG holds only the days the day view last drew), and only for the line. */
+  const shown = C.standOut(days, evs, S.tz), mine = [...evs, ...autoGhosts(days, real)].filter((e) => !e.allDay && !C.isHers(e, calOf(e.calId)));
   const allDay = shown.filter((e) => e.allDay), cls = (a) => `k-${a.k}${C.isHers(a, calOf(a.calId)) ? " her" : ""}`;
   let h = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map((x) => `<div class="mh">${x}</div>`).join("");
   for (let w = 0; w < 6; w++) {
@@ -2056,11 +2057,12 @@ function monthView(v) {
       const tm = shown.filter((e) => !e.allDay && C.wall(e.s, S.tz).day === k).sort((a, b) => a.s - b.s)
         .map((e) => `<div class="p ${cls(e)}"><i></i><span class="t">${esc(e.title)}</span></div>`);
       /* all-day things first, each on its own row of the week (a row another day's chip uses stays an empty line here, one line high, so a chip
-         across several days sits level in all of them), then the timed ones; a line that stays empty is not counted in "N more" */
-      const all = Array.from({ length: lay.rows[i] }, (_, r) => rows[i][r] || "").concat(tm);
-      const blank = '<div class="msp" aria-hidden="true">&nbsp;</div>', hidden = all.slice(4).filter(Boolean).length;
-      const full = Math.min(1, C.dayFull(k, mine, S.tz, { bedtime: S.bedtime }));
-      h += `<div class="mday ${k.slice(5, 7) !== mo ? "out" : ""} ${k === t ? "today" : ""}" data-k="${k}" style="grid-area:${w + 2} / ${i + 1}"><div class="n">${birthdaysOn(k).length ? '<em class="bd" title="Birthdays" aria-hidden="true">🎂</em>' : ""}<span>${+k.slice(8)}</span></div>${all.slice(0, 4).map((x) => x || blank).join("")}${hidden ? `<div class="more">${hidden} more</div>` : ""}${full > 0 ? `<div class="mfull" aria-hidden="true"><i style="width:${(full * 100).toFixed(1)}%"></i></div>` : ""}</div>`;
+         across several days sits level in all of them), then the timed ones. Four lines are written, then "N more"; a line that stays empty is
+         neither one of the four nor counted in "N more" */
+      const top = Array.from({ length: Math.min(lay.rows[i], 4) }, (_, r) => rows[i][r] || ""), fit = tm.slice(0, 4 - top.filter(Boolean).length);
+      const blank = '<div class="msp" aria-hidden="true">&nbsp;</div>', hidden = tm.length - fit.length + rows[i].slice(4).filter(Boolean).length;
+      const full = C.dayFull(k, mine, S.tz);
+      h += `<div class="mday ${k.slice(5, 7) !== mo ? "out" : ""} ${k === t ? "today" : ""}" data-k="${k}" style="grid-area:${w + 2} / ${i + 1}"><div class="n">${birthdaysOn(k).length ? '<em class="bd" title="Birthdays" aria-hidden="true">🎂</em>' : ""}<span>${+k.slice(8)}</span></div>${top.map((x) => x || blank).join("")}${fit.join("")}${hidden ? `<div class="more">${hidden} more</div>` : ""}${full > 0 ? `<div class="mfull" aria-hidden="true"><i style="width:${(full * 100).toFixed(1)}%"></i></div>` : ""}</div>`;
     });
   }
   v.innerHTML = `<div class="month">${h}</div><div class="mhelp"><span class="mkey" aria-hidden="true"><i></i></span>The line shows how full the day is</div>`;

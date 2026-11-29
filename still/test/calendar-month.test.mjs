@@ -122,30 +122,39 @@ test("sameTitle: false keeps the series id as the only sign of a repeat", () => 
   assert.deepEqual([...new Set(C.standOut(DAYS, evs, TZ, { sameTitle: false }).map((e) => e.title))], ["Sleep"]);
 });
 
+test("events with no title are not one series: three untitled one-offs in a week are all written", () => {
+  const evs = [T("", "2026-11-09", 9, 10), T("", "2026-11-11", 9, 10), T("  ", "2026-11-13", 9, 10), T(undefined, "2026-11-14", 9, 10)];
+  assert.equal(C.standOut(DAYS, evs, TZ).length, 4);
+  const untitledSeries = series("", "blank", ["2026-11-09", "2026-11-10", "2026-11-11"]);
+  assert.equal(C.standOut(DAYS, untitledSeries, TZ).length, 0, "an untitled series is still hidden by its series id");
+});
+
 test("the events come back in the order given, the same objects", () => {
   const a = T("B", "2026-11-05", 14, 15), b = A("A", "2026-11-03", "2026-11-04"), c = T("C", "2026-11-01", 9, 10);
   const out = C.standOut(DAYS, [a, b, c], TZ);
   assert.ok(out[0] === a && out[1] === b && out[2] === c);
 });
 
-/* ---- how full a day is: the share of the waking day covered by timed events ---- */
+/* ---- how full a day is: the share of the day window (6 am to 10 pm, the day strip's own) covered by timed events ---- */
 const DAY = "2026-11-10";
-const full = (evs, opts) => C.dayFull(DAY, evs, TZ, opts);
+const full = (evs) => C.dayFull(DAY, evs, TZ);
 
 test("a day with no timed event is empty", () => {
   assert.equal(full([]), 0);
   assert.equal(full([A("Montreal trip", "2026-11-09", "2026-11-12")]), 0, "an all-day event does not fill the day");
 });
 
-test("the waking day is the 16 hours before bedtime: 7 am to 11 pm when bedtime is 11 pm", () => {
+test("the day is measured on the window the day strip draws: 6 am to 10 pm, 16 hours", () => {
   assert.equal(full([T("Work", DAY, 9, 17)]), 0.5);
-  assert.equal(full([T("Everything", DAY, 7, 23)]), 1);
-  assert.equal(full([T("Early", DAY, 6, 8)]), 1 / 16, "only the part after 7 am counts");
-  assert.equal(full([T("Late", DAY, 22, 25)]), 1 / 16, "only the part before 11 pm counts");
+  assert.equal(full([T("Everything", DAY, 6, 22)]), 1);
+  assert.equal(full([T("Early", DAY, 5, 7)]), 1 / 16, "only the part after 6 am counts");
+  assert.equal(full([T("Late", DAY, 21, 24)]), 1 / 16, "only the part before 10 pm counts");
+  assert.equal(full([T("Night", DAY, 22, 23)]), 0);
 });
 
-test("sleep, outside the waking day, does not fill it", () => {
-  assert.equal(full([T("Sleep", "2026-11-09", 23, 31), T("Sleep", DAY, 23, 31)]), 0);
+test("sleep counts only for the part inside the window: until 7 am is one hour, until 6 am is nothing", () => {
+  assert.equal(full([T("Sleep", "2026-11-09", 23, 31), T("Sleep", DAY, 23, 31)]), 1 / 16);
+  assert.equal(full([T("Sleep", "2026-11-09", 22, 30), T("Sleep", DAY, 22, 30)]), 0);
 });
 
 test("overlapping events are counted once, and a full day is never more than full", () => {
@@ -156,19 +165,14 @@ test("overlapping events are counted once, and a full day is never more than ful
 
 test("everyday events and suggested blocks count; an event from the day before counts for its part of this day", () => {
   assert.equal(full([T("Morning Routine", DAY, 7, 8, { recurringEventId: "morning" }), T("Pack", DAY, 19, 20, { ghost: true })]), 2 / 16);
-  assert.equal(full([T("Night drive", "2026-11-09", 22, 33)]), 2 / 16, "7 am to 9 am of this day");
+  assert.equal(full([T("Night drive", "2026-11-09", 22, 33)]), 3 / 16, "6 am to 9 am of this day");
 });
 
-test("bedtime moves the waking day: 10 pm gives 6 am to 10 pm, 12:30 am gives 8:30 am to 12:30 am", () => {
-  assert.equal(full([T("Early", DAY, 6, 7)], { bedtime: 22 * 60 }), 1 / 16);
-  assert.equal(full([T("Late", DAY, 22, 23)], { bedtime: 22 * 60 }), 0);
-  assert.equal(full([T("Past midnight", DAY, 24, 24.5)], { bedtime: 30 }), 0.5 / 16);
-  assert.equal(full([T("Early", DAY, 7, 8.5)], { bedtime: 30 }), 0);
-});
-
-test("the day the clocks change is still measured on its own waking hours", () => {
-  /* Sun Nov 1 2026: clocks go back at 2 am in Toronto. 7 am to 11 pm is still 16 hours. */
-  assert.equal(C.dayFull("2026-11-01", [{ allDay: false, s: C.instant("2026-11-01", 7 * 60, TZ), e: C.instant("2026-11-01", 15 * 60, TZ) }], TZ), 0.5);
+test("the day the clocks change is still measured on its own 16 hours", () => {
+  /* Sun Nov 1 2026: clocks go back at 2 am in Toronto. 6 am to 10 pm is still 16 hours. */
+  assert.equal(C.dayFull("2026-11-01", [{ allDay: false, s: C.instant("2026-11-01", 6 * 60, TZ), e: C.instant("2026-11-01", 14 * 60, TZ) }], TZ), 0.5);
+  /* Sun Mar 8 2026: clocks go forward at 2 am. */
+  assert.equal(C.dayFull("2026-03-08", [{ allDay: false, s: C.instant("2026-03-08", 6 * 60, TZ), e: C.instant("2026-03-08", 14 * 60, TZ) }], TZ), 0.5);
 });
 
 /* ---------- the page: Month uses the rule, and adds no colour of its own ---------- */
@@ -176,9 +180,12 @@ const html = fs.readFileSync(new URL("../calendar.html", import.meta.url), "utf8
 const css = html.slice(html.indexOf("<style>"), html.indexOf("</style>")).replace(/\/\*[\s\S]*?\*\//g, "");
 const monthSrc = html.slice(html.indexOf("function monthView(v)"), html.indexOf("function placeMonthBars()"));
 
-test("Month writes what C.standOut returns and measures the day with C.dayFull and his Bedtime", () => {
+test("Month writes what C.standOut returns and measures the day with C.dayFull, on the window the day strip draws", () => {
   assert.match(monthSrc, /shown = C\.standOut\(days, evs, S\.tz\)/);
-  assert.match(monthSrc, /C\.dayFull\(k, mine, S\.tz, \{ bedtime: S\.bedtime \}\)/);
+  assert.match(monthSrc, /C\.dayFull\(k, mine, S\.tz\)/);
+  assert.doesNotMatch(monthSrc, /Math\.min\(1, C\.dayFull/, "C.dayFull never passes 1, so the page does not clamp it again");
+  assert.match(html, /const stripAt = \(min\) => Math\.max\(0, Math\.min\(1, \(min - 360\) \/ 960\)\);/, "the day strip's window is 6 am to 10 pm: C.dayFull's DAY_FROM and DAY_TO must match it");
+  assert.deepEqual([C.DAY_FROM, C.DAY_TO], [360, 1320]);
   assert.doesNotMatch(monthSrc, /C\.hm\(|class="meta"/, "no clock time is written in a day's box");
   assert.doesNotMatch(monthSrc, /kindOf|\.kind\b/, "nothing is hidden by a kind guessed from the title (oc1)");
 });
@@ -205,6 +212,6 @@ test("a title in a day's box takes at most two lines; an all-day chip and the em
 });
 
 test("the build label and the cache tag are bumped for this piece", () => {
-  assert.match(html, /const BUILD = "2026-11-29g month stands out";/);
-  assert.match(html, /<script src="calendar-core\.js\?v=42"><\/script>/);
+  assert.match(html, /const BUILD = "2026-11-29h month stands out";/);
+  assert.match(html, /<script src="calendar-core\.js\?v=43"><\/script>/);
 });

@@ -4,9 +4,11 @@
 //   a day's box writes all-day things first, then the timed ones that stand out by start time, with no clock times; everyday things
 //   (a daily series, and the calendar's own daily blocks saved with no series id) and suggested blocks are not written; "N more"
 //   counts only what stands out; a title takes at most two lines; a thin line at the foot of the box shows how full the day is
-//   (none on an empty day); one line of help under the grid; a tap on a day still opens 3 days; a week row is one height; nothing
+//   (the share of 6 am to 10 pm his timed things cover, the calendar's own suggested blocks included; none on an empty day); one
+//   line of help under the grid; a tap on a day still opens 3 days; a week row is one height; nothing
 //   scrolls sideways; and the line is the look's own grey in all three faces.
 // Made-up data: DEV_MONTH (with DEV_ALLDAY_BARS and DEV_CANEY) in calendar-dev.mjs, today pinned to Thu Nov 12 2026.
+// Daily blocks and Commute suggestions are switched off for the minutes counted by hand, and on for one check of their own.
 // Not part of `node --test`: needs playwright-core and the test browser.
 //   PW_DIR=<folder with node_modules/playwright-core> node still/test/e2e/calendar-month.e2e.mjs
 //   SHOTS=<folder> also saves pictures of Month, 375 wide, in the three faces.
@@ -37,12 +39,13 @@ const server = spawn(process.execPath, [path.join(here, "calendar-dev.mjs"), Str
 await serverReady(server);
 const browser = await launchTestBrowser(chromium);
 
-async function open(ctxOpts, look = "ink") {
+async function open(ctxOpts, look = "ink", blocks = false) {
   const ctx = await browser.newContext({ ...ctxOpts, timezoneId: "America/Toronto" }), page = await ctx.newPage(), errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.clock.setFixedTime(NOW);
-  await page.addInitScript(([look]) => { localStorage.setItem("quest-key", "test"); localStorage.setItem("cal-n", "m"); localStorage.setItem("cal-look", look);
-    addEventListener("DOMContentLoaded", () => { const s = document.createElement("style"); s.textContent = "*,*::before,*::after{transition:none!important;animation:none!important}"; document.head.appendChild(s); }); }, [look]);
+  await page.addInitScript(([look, blocks]) => { localStorage.setItem("quest-key", "test"); localStorage.setItem("cal-n", "m"); localStorage.setItem("cal-look", look);
+    if (!blocks) { localStorage.setItem("cal-routine", "0"); localStorage.setItem("cal-commute-suggest", "0"); }
+    addEventListener("DOMContentLoaded", () => { const s = document.createElement("style"); s.textContent = "*,*::before,*::after{transition:none!important;animation:none!important}"; document.head.appendChild(s); }); }, [look, blocks]);
   await page.goto(URL_);
   /* the month is drawn once his events, the suggestions and the fonts are in: a one-off far from today and the suggested all-day bar */
   await page.waitForFunction(() => [...document.querySelectorAll(".mday .p")].some((p) => p.textContent.includes("Dentist")) && [...document.querySelectorAll("div.month .p.ad")].some((p) => p.textContent.includes("Hold for recital")) && document.fonts.status === "loaded");
@@ -95,13 +98,17 @@ function common(m, where) {
   check(`${where}: Caney's one-off is written in her look; her daily work is not`, same(m.days["2026-11-18"].hers, ["Dress fitting"]) && same(m.days["2026-11-21"].hers, ["Caney errand"]), JSON.stringify([m.days["2026-11-18"].hers, m.days["2026-11-21"].hers]));
   check(`${where}: a multi-day all-day event is still one bar (Montreal trip, Thu 12 to Sat 14)`, m.chips.filter((c) => c.text === "Montreal trip").length === 1 && m.chips.find((c) => c.text === "Montreal trip").bar && near(m.chips.find((c) => c.text === "Montreal trip").l, m.days["2026-11-12"].l, 8) && near(m.chips.find((c) => c.text === "Montreal trip").r, m.days["2026-11-14"].r, 8));
   check(`${where}: no timed line or "more" sits under an all-day chip`, !m.overlaps.length, m.overlaps.join("; "));
-  /* how full: the waking day is 7 am to 11 pm (960 minutes) */
+  /* Sat Nov 28: "Conference" (Wed, Thu) holds the week's first row, so "Mom visits" (Thu to Sat) is on the second and Sat keeps an empty
+     line above it. The empty line is not one of the four written lines: the bar and all three timed things are written */
+  check(`${where}: an empty line above a bar does not use up one of the four written lines (Sat Nov 28: the bar and three timed, no "more")`, same(m.days["2026-11-28"].timed, ["Farmers market with Mom", "AGO with Mom", "Book club"]) && !m.days["2026-11-28"].more && m.chips.some((c) => c.text === "Mom visits" && c.bar && near(c.r, m.days["2026-11-28"].r, 8)), `${JSON.stringify(m.days["2026-11-28"].timed)} ${m.days["2026-11-28"].more}`);
+  /* how full: the day window is 6 am to 10 pm (960 minutes), the one the strip under each date draws. A plain weekday: Sleep and
+     Morning Yoga 6:00 to 8:00 (120), Morning Routine 45, Dinner 60, Wind down to 10 pm 15 = 240 */
   const share = (k) => m.days[k].share;
-  check(`${where}: the line on a plain weekday (Wed Nov 4) is 210 of 960 minutes long`, near(share("2026-11-04"), 210 / 960), r1(share("2026-11-04") * 100) + "%");
-  check(`${where}: the line on the festival day (Fri Nov 20) is 870 of 960 minutes long`, near(share("2026-11-20"), 870 / 960), r1(share("2026-11-20") * 100) + "%");
-  /* Sat Nov 14, 7 am to 11 pm: yoga 60 (from 7), subway 45, commute 15, work 90, bank 30, packing 120, dinner 60, the suggested block 60, dinner out 90, wind down 45 = 615; Caney's focaccia is not his */
-  check(`${where}: a suggested block counts toward how full the day is (Sat Nov 14: 615 of 960 minutes, 555 without it)`, near(share("2026-11-14"), 615 / 960), r1(share("2026-11-14") * 100) + "%");
-  check(`${where}: Caney's events do not fill his day (Wed Nov 18 is as long as a plain weekday)`, near(share("2026-11-18"), 210 / 960), r1(share("2026-11-18") * 100) + "%");
+  check(`${where}: the line on a plain weekday (Wed Nov 4) is 240 of 960 minutes long`, near(share("2026-11-04"), 240 / 960), r1(share("2026-11-04") * 100) + "%");
+  check(`${where}: the line on the festival day (Fri Nov 20) is 900 of 960 minutes long`, near(share("2026-11-20"), 900 / 960), r1(share("2026-11-20") * 100) + "%");
+  /* Sat Nov 14, 6 am to 10 pm: sleep and yoga 120 (6 to 8), subway 45, commute 15, work 90, bank 30, packing 120, dinner 60, the suggested block 60, dinner out 90, wind down 15 (to 10 pm) = 645; Caney's focaccia is not his */
+  check(`${where}: a suggested block counts toward how full the day is (Sat Nov 14: 645 of 960 minutes, 585 without it)`, near(share("2026-11-14"), 645 / 960), r1(share("2026-11-14") * 100) + "%");
+  check(`${where}: Caney's events do not fill his day (Wed Nov 18 is as long as a plain weekday)`, near(share("2026-11-18"), 240 / 960), r1(share("2026-11-18") * 100) + "%");
   check(`${where}: an empty day (Sun Nov 22) has no line; every other day has exactly one`, m.days["2026-11-22"].fullCount === 0 && all.filter((k) => k !== "2026-11-22").every((k) => m.days[k].fullCount === 1 && m.days[k].full.h >= 2 && m.days[k].full.h <= 4), all.filter((k) => m.days[k].fullCount !== (k === "2026-11-22" ? 0 : 1)).join(" "));
   check(`${where}: the line sits at the foot of the day's box, under everything written in it`, all.every((k) => !m.days[k].full || (m.days[k].full.t >= m.days[k].nB && m.days[k].full.t >= m.days[k].last - 0.5 && m.days[k].full.b <= m.days[k].b && m.days[k].full.l >= m.days[k].l && m.days[k].full.r <= m.days[k].r)), all.filter((k) => m.days[k].full && !(m.days[k].full.t >= m.days[k].last - 0.5 && m.days[k].full.b <= m.days[k].b)).join(" "));
   check(`${where}: one line of help under the grid, word for word`, m.help.length === 1 && m.help[0].text === HELP && m.help[0].shown && m.help[0].t >= m.gridB - 0.5, JSON.stringify(m.help.map((h) => h.text)));
@@ -151,6 +158,17 @@ try {
     check("phone, December: one line of help, a week row is one height, nothing scrolls sideways", dec.help.length === 1 && dec.help[0].text === HELP && rowsOf(dec).every((r) => r.length === 7 && r.every((d) => near(d.h, r[0].h, 0.5))) && dec.view.sw <= dec.view.cw);
     check("phone: no page errors", errors.length === 0, errors.join(" | "));
     await ctx.close();
+
+    /* Daily blocks on, as he has them: the calendar's own suggested blocks (Domestic, meals) are worked out for today and later days.
+       Month writes none of them, and they count in the line like any other suggested block (Wed Nov 25 gets a Domestic hour, 5 to 6 pm) */
+    {
+      const on = await open({ viewport: { width: 375, height: 812 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, "ink", true), b = await read(on.page);
+      const ks = Object.keys(m.days), diff = ks.filter((k) => !same(b.days[k].lines, m.days[k].lines) || b.days[k].more !== m.days[k].more);
+      check("phone, Daily blocks on: nothing the calendar suggests is written (every day's lines are the same as with them off)", diff.length === 0 && !b.text.includes("Domestic"), diff.join(" "));
+      check("phone, Daily blocks on: a coming day's line is longer with them (Wed Nov 25), a past day's is the same (Wed Nov 4)", b.days["2026-11-25"].share > m.days["2026-11-25"].share + 0.05 && near(b.days["2026-11-04"].share, m.days["2026-11-04"].share, 0.002), `Nov 25 ${r1(m.days["2026-11-25"].share * 100)}% off, ${r1(b.days["2026-11-25"].share * 100)}% on; Nov 4 ${r1(b.days["2026-11-04"].share * 100)}%`);
+      check("phone, Daily blocks on: no page errors", on.errors.length === 0, on.errors.join(" | "));
+      await on.ctx.close();
+    }
   }
 
   /* ---------------- a computer, 1280 wide ---------------- */
