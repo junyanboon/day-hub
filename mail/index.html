@@ -245,7 +245,6 @@ main>.empty,.pair .summary,.note{color:#fff;text-shadow:0 1px 2px rgba(9,22,50,.
   <nav class="tabs" role="tablist" aria-label="Sections">
     <button class="tab on" role="tab" aria-selected="true" data-tab="sort">Sort<span class="n" id="nSort"></span></button>
     <button class="tab" role="tab" aria-selected="false" data-tab="messages">Messages<span class="n" id="nMessages"></span></button>
-    <button class="tab" role="tab" aria-selected="false" data-tab="digest">Digest<span class="n" id="nDigest"></span></button>
     <button class="tab" role="tab" aria-selected="false" data-tab="report">Report<span class="n" id="nReport"></span></button>
   </nav>
   <main id="view"></main>
@@ -262,8 +261,8 @@ main>.empty,.pair .summary,.note{color:#fff;text-shadow:0 1px 2px rgba(9,22,50,.
                   set(k, v){ try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} } };
   // same pairing as Day Quest: one code per device, kept on this origin ("quest-key"); #pair=CODE pairs in one tap
   const hashPair = /[#&]pair=([^&]+)/.exec(location.hash);
-  // #digest opens the Digest tab (the evening ping and the calendar event link here)
-  const wantDigest = /^#(.*&)?digest(&|$)/.test(location.hash);
+  // The Digest is off (2026-11-29): no tab, and an old #digest link opens Sort like any other.
+  const wantDigest = false;
   if (hashPair) { store.set("quest-key", decodeURIComponent(hashPair[1]).trim()); history.replaceState(null, "", location.pathname + location.search + (wantDigest ? "#digest" : "")); }
   const key = () => store.get("quest-key") || "";
   async function api(path, opts = {}){
@@ -301,7 +300,6 @@ main>.empty,.pair .summary,.note{color:#fff;text-shadow:0 1px 2px rgba(9,22,50,.
     try { S.data = await api("/inbox/list"); S.error = null; }
     catch (e) { S.error = e; }
     if (S.tab === "report") { try { S.report = await api("/inbox/report"); } catch {} }
-    if (S.tab === "digest" || S.tab === "report") { try { S.dig = await api("/inbox/digest"); } catch {} }
     // never re-draw under his fingers while he edits a reply draft
     if (document.activeElement && document.activeElement.closest("#view .draft textarea")) { counts(); liveLine(); return; }
     if (S.tab === "digest") {
@@ -339,7 +337,6 @@ main>.empty,.pair .summary,.note{color:#fff;text-shadow:0 1px 2px rgba(9,22,50,.
   function counts(){
     const d = S.data?.counts || {};
     $("#nSort").textContent = d.sort ?? ""; $("#nMessages").textContent = d.messages ?? ""; $("#nReport").textContent = d.report ?? "";
-    $("#nDigest").textContent = S.dig ? digestUnread().length : (d.digest ?? "");
     $("#leftCount").textContent = (d.sort || 0) + (d.messages || 0);
   }
   const head = (x, dot, pill, extra = "") => `<button class="head" type="button" aria-expanded="${S.open===x.id}" data-open="${esc(x.id)}">
