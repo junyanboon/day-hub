@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Calendar">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Calendar</title>
-<script src="calendar-core.js?v=38"></script>
+<script src="calendar-core.js?v=39"></script>
 <script src="calendar-commute.js?v=12"></script>
 <script src="cards-vault.js?v=2"></script><script src="cards.js?v=7"></script>
 <script src="deep-list.js?v=1"></script>
@@ -278,6 +278,20 @@ body.touch .pane{overflow-x:clip}
 .pill{display:block;width:100%;text-align:left;border:0;font-size:11.5px;font-weight:600;border-radius:6px;padding:3px 7px;background:color-mix(in srgb,var(--c) var(--tint),var(--chip));color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
 .pill.her{background:none;color:var(--her-ink);box-shadow:inset 1px 0 0 color-mix(in srgb,var(--her-ink) var(--her-edge),transparent)}
 .pill.ghost{border:1.5px dashed color-mix(in srgb,var(--c) 75%,var(--bg));background:transparent}.pill.more{background:none;color:var(--faint);font-weight:500}
+/* An all-day event over several days is ONE bar across the days it covers (Junyan, 2026-11-29, wf22: "for the all day thigns taht are
+   multiple day they should be merged across the dates"). The bars live in one layer over the day headers (.adlayer, a child of the strip, so
+   they move with the day columns on a swipe or a sideways scroll, and slide under the hour gutter). Each day's header keeps an empty
+   line (.adsp) where a bar passes, so a one-day pill sits on the row C.allDayRows gave it; placeBars() reads the bar's top from that line.
+   --bc: the bar's first column, --bn: how many columns, --br: its row. .cl / .cr: the event carries on before / after this piece. */
+.adlayer{position:sticky;top:0;z-index:6;width:0;height:0;flex:none;align-self:flex-start}
+.adsp{display:block;flex:none;font-size:11.5px;font-weight:600;padding:3px 7px;white-space:nowrap;overflow:hidden;visibility:hidden}
+.pill.adbar{--pad:6px;--pl:calc(1px + var(--pad));--pr:var(--pad);position:absolute;top:calc(45px + var(--br) * 25px);left:calc(var(--gut) + var(--bc) * var(--dw) + var(--pl));width:calc(var(--bn) * var(--dw) - var(--pl) - var(--pr));overflow:clip}
+.strip.tight .pill.adbar{--pad:3px}
+.pill.adbar.cl{--pl:0px;border-top-left-radius:0;border-bottom-left-radius:0}.pill.adbar.cr{--pr:0px;border-top-right-radius:0;border-bottom-right-radius:0}
+/* the title: once per bar, and when the bar starts before the first day on screen it stays at the left edge of what is on screen
+   (a computer: sticky beside the hour gutter; a phone: pinBars() slides it, since the days move by a transform there) */
+.pill.adbar .bt{display:inline-block;vertical-align:top;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body:not(.touch) .pill.adbar .bt{position:sticky;left:calc(var(--gut) + 7px)}
 .col{position:relative;height:calc((24 + var(--tail,0))*var(--H));background-image:linear-gradient(var(--hair) 1px,transparent 1px);background-size:100% var(--H)}
 .day.today .col{background-color:var(--today-col)}
 /* below midnight: where tonight's Wind Down and Sleep run on (the night blocks float); a line at midnight and a quiet tint */
@@ -376,6 +390,16 @@ div.month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-templa
 .mday .p{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;gap:5px;align-items:center;padding:1px 2px}
 .mday .p .t{overflow:hidden;text-overflow:ellipsis;min-width:0}.mday .p i{width:7px;height:7px;border-radius:50%;background:var(--c);flex:none}.mday .p.ad{background:color-mix(in srgb,var(--c) var(--tint),var(--chip));border-radius:4px;padding:1px 5px;color:var(--ink)}
 .mday .p.ad.her{background:none;color:var(--her-ink);box-shadow:inset 1px 0 0 color-mix(in srgb,var(--her-ink) var(--her-edge),transparent)}
+/* Month: an all-day event over several days is one chip across the cells of its week, and carries on in the next week's row (wf22). The
+   chip (.mbar) is a child of the month grid laid over its cells; each cell keeps an empty line (.msp, not an event line .p) on the chip's row, and placeMonthBars()
+   reads the chip's top from it. A tap goes through the chip to the day under it, as a tap on a cell always did. */
+.mday .msp{visibility:hidden;font-size:11.5px;padding:1px 5px;white-space:nowrap;overflow:hidden}
+/* today's date sits in a filled box 2px taller than a plain date; its cell gives those 2px back, so a chip across today and the days beside it sits on one line in all of them */
+.mday.today .n{margin-bottom:1px}
+div.month>.mbar{align-self:start;min-width:0;margin:0 5px 0 6px;pointer-events:none;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:1px 5px;border-radius:4px;background:color-mix(in srgb,var(--c) var(--tint),var(--chip));color:var(--ink)}
+div.month>.mbar.her{background:none;color:var(--her-ink);box-shadow:inset 1px 0 0 color-mix(in srgb,var(--her-ink) var(--her-edge),transparent)}
+div.month>.mbar.cl{margin-left:0;border-top-left-radius:0;border-bottom-left-radius:0}div.month>.mbar.cr{margin-right:0;border-top-right-radius:0;border-bottom-right-radius:0}
+div.month>.mbar.out{opacity:.4}
 .more{color:var(--faint);font-size:11px}
 .pair{max-width:420px;margin:60px auto;display:flex;flex-direction:column;gap:10px;padding:0 16px}
 .pair input{background:var(--raise);border:1px solid var(--line);border-radius:8px;padding:8px}
@@ -892,7 +916,8 @@ body.oncards .drop{display:none}
   .srow:disabled,.srow .tx:disabled,.srow .tog:disabled{opacity:1;color:inherit;-webkit-text-fill-color:currentColor}
   .rows>.chips{padding:4px 14px 12px}
   .dn{font-size:13px}
-  div.month{grid-auto-rows:minmax(92px,1fr)}.mday{padding:4px 3px}.mday .p{font-size:10.5px;padding:1px}.mday .p .meta{display:none}
+  div.month{grid-auto-rows:minmax(92px,1fr)}.mday{padding:4px 3px}.mday .p{font-size:10.5px;padding:1px}.mday .msp{font-size:10.5px}.mday .p .meta{display:none}
+  div.month>.mbar{font-size:10.5px;margin:0 3px 0 4px}div.month>.mbar.cl{margin-left:0}div.month>.mbar.cr{margin-right:0}
   .page{grid-column:1;padding:16px max(16px,env(safe-area-inset-right,0px)) 96px max(16px,env(safe-area-inset-left,0px))}
 }
 /* The iPhone home screen app only (2026-11-12): the page script puts html.hs on in a home screen app on a phone sized
@@ -1207,7 +1232,7 @@ if (TOUCH) for (const g of ["gesturestart", "gesturechange"]) document.addEventL
    which shows this build, the phone's answers and a log of every day change with its cause. Until then CalHook.on is
    null and diag() does nothing. BUILD names this copy of the page, so a screenshot proves which copy ran: change it on
    every change to this page or calendar-readout.js (the date plus a letter). */
-const BUILD = "2026-11-29b todoist look";
+const BUILD = "2026-11-29c all-day bars";
 const CalHook = window.CalHook = { BUILD, on: null };
 const diag = (kind, msg) => { if (CalHook.on) CalHook.on(kind, msg); };
 /* The iPhone home screen app's fit (2026-11-12): html.hs in a home screen app on touch, html.hsfill and --hsgap when
@@ -1589,16 +1614,25 @@ function strip(v) {
   const hours = (tz) => { let s = ""; for (let h = 1; h < 24 + tail; h++) s += `<span style="top:calc(${h} * var(--H))">${C.hm(C.wall(C.instant(S.cur, h * 60, S.tz), tz).min)}</span>`; return s; };
   let h = `<div class="gut"><div><div class="corner" title="Times in ${esc(zoneName(S.tz))}"><span>${esc(zoneName(S.tz))}</span></div><div class="hours">${hours(S.tz)}<span class="nowlbl" id="nowlbl" style="top:${nowY}" ${days.includes(t) ? "" : "hidden"}>${nowText(nowW.min)}</span></div></div>
     ${two() ? `<div class="second"><div class="corner" title="Times in ${esc(zoneName(S.tz2))}"><span>${esc(zoneName(S.tz2))}</span></div><div class="hours">${hours(S.tz2)}</div></div>` : ""}</div>`;
-  for (const k of days) {
-    const ad = allDay.filter((a) => C.coversDay(a, k)), ps = [], staff = [];
+  /* All-day rows (wf22): an event over several days is one bar in the layer above the headers; a one-day event stays a pill in its
+     day's own header, on the row the layout gave it, with an empty line wherever a bar passes. At most 2 rows, then "N more". */
+  const lay = C.allDayRows(days, allDay, 2), cls = (a) => `k-${a.k}${a.ghost ? " ghost" : ""}${C.isHers(a, calOf(a.calId)) ? " her" : ""}`;
+  const lines = days.map((k, c) => Array.from({ length: lay.rows[c] }, (_, r) => (lay.more[c] && r === 1 ? `<button class="pill more" data-allday="${k}">${lay.more[c]} more</button>` : `<span class="adsp" data-r="${r}" aria-hidden="true">&nbsp;</span>`)));
+  let bars = "";
+  for (const b of lay.bars) {
+    if (!C.manyDays(b.ev)) { lines[b.col][b.row] = `<button class="pill ${cls(b.ev)}" data-key="${esc(keyOf(b.ev))}">${esc(b.ev.title)}</button>`; continue; }
+    bars += `<button class="pill adbar ${cls(b.ev)}${b.cutL ? " cl" : ""}${b.cutR ? " cr" : ""}" data-key="${esc(keyOf(b.ev))}" data-day="${days[b.col]}" data-r="${b.row}" style="--bc:${b.col};--bn:${b.span};--br:${b.row}"><span class="bt">${esc(b.ev.title)}</span></button>`;
+  }
+  h = `<div class="adlayer">${bars}</div>` + h;
+  days.forEach((k, c) => {
+    const ps = [], staff = [];
     for (const e of timed) for (const p of C.floats(e) ? [C.floatPiece(e, S.tz)].filter((x) => x.day === k) : C.pieces({ start: e.s, end: e.e }, [k], S.tz)) (isStaff(e) ? staff : ps).push({ id: keyOf(e), s: p.top, e: Math.max(p.bottom, p.top + 20), top: p.top, bot: p.bottom, ev: e });
     const shape = ps.map((p) => { const a = stripAt(p.top), b = stripAt(p.bot); return b > a ? `<i class="k-${p.ev.k}" style="left:${a * 100}%;width:${(b - a) * 100}%"></i>` : ""; }).join("");
     const bd = birthdaysOn(k).length;
-    const pill = (a) => `<button class="pill k-${a.k}${a.ghost ? " ghost" : ""}${C.isHers(a, calOf(a.calId)) ? " her" : ""}" data-key="${esc(keyOf(a))}">${esc(a.title)}</button>`;
-    h += `<section class="day ${k === t ? "today" : ""} ${k < t ? "past" : ""}" data-day="${k}" data-ad="${Math.min(ad.length, 2)}"><header class="dhead${bd ? " hasbd" : ""}">
+    h += `<section class="day ${k === t ? "today" : ""} ${k < t ? "past" : ""}" data-day="${k}" data-ad="${lay.rows[c]}"><header class="dhead${bd ? " hasbd" : ""}">
       <div class="dn"><span data-open="${k}">${DOW[C.dowOf(k)]} <b>${+k.slice(8)}</b></span>${staff.length ? `<button class="keys" data-staff="${k}" title="Studio shifts">🔑 ${staff.length}</button>` : ""}${bdayChip(k)}</div>
       <div class="shape" title="The shape of the day, 6 am to 10 pm"${k === t ? ` id="nowshape" style="--nowfrac:${stripAt(nowW.min)}"` : ""}>${shape}</div>
-      ${ad.length <= 2 ? ad.map(pill).join("") : pill(ad[0]) + `<button class="pill more" data-allday="${k}">${ad.length - 1} more</button>`}</header><div class="col" data-day="${k}">`;
+      ${lines[c].join("")}</header><div class="col" data-day="${k}">`;
     if (k === t) h += `<div class="shade" id="shade" style="height:${nowY}"></div>`;
     const rr = staff.length ? 22 : 4;
     for (const p of C.layout(ps)) {
@@ -1610,7 +1644,7 @@ function strip(v) {
     for (const p of staff) h += `<button class="pip" data-key="${esc(p.id)}" title="${esc(p.ev.title)} · ${C.hm(p.top)}" style="top:${atMin(p.top)};height:max(16px, calc(${(p.bot - p.top) / 60} * var(--H) - 2px))">${staffIcon(p.ev.title)}</button>`;
     if (k === t) h += `<div class="nowline" id="nowline" style="top:${nowY}"></div>`;
     h += "</div></section>";
-  }
+  });
   const keepTop = v.querySelector(".strip") ? v.scrollTop : S.top;
   v.classList.add("snap");
   v.innerHTML = `<div class="pane"><div class="strip${tail ? " tail" : ""}" id="strip">${h}</div></div>`;
@@ -1625,9 +1659,33 @@ function size() {
   dw = (v.clientWidth - g) / S.n; st.style.setProperty("--dw", dw + "px");
   st.classList.toggle("narrow", dw < 72);
   st.classList.toggle("tight", dw < 110); st.classList.toggle("snug", dw < 160);
-  fitHead();
+  fitHead(); placeBars(g);
   if (TOUCH && !pinch) { const lo = hourLow(v); if (S.h < lo) setHour(lo, $$("#strip .ev[data-m]")); }   // a taller screen (a turn): the day never fits loosely
-  if (TOUCH) slideTo(dayDiff(S.cur, S.win0) * dw); else v.scrollLeft = dayDiff(S.cur, S.win0) * dw;
+  if (TOUCH) slideTo(dayDiff(S.cur, S.win0) * dw); else { v.scrollLeft = dayDiff(S.cur, S.win0) * dw; pinBars(v.scrollLeft); }
+}
+/* The all-day bars (wf22). placeBars: each bar's top is read from the empty line its first day's header keeps for it, so the bar sits
+   exactly where a pill on that row sits, at any width. barGeo remembers where each bar starts (px from the first day of the strip) and
+   how much room its title has, so pinBars only writes. */
+let barGeo = [];
+function placeBars(gutW) {
+  const st = $("#strip"); if (!st) { barGeo = []; return; }
+  const read = [...st.querySelectorAll(".pill.adbar")].map((el) => {
+    const sp = st.querySelector(`.day[data-day="${el.dataset.day}"] .adsp[data-r="${el.dataset.r}"]`), cs = getComputedStyle(el);
+    return { el, bt: el.firstElementChild, top: sp ? sp.offsetTop : null, left: el.offsetLeft - gutW, room: el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) };
+  });
+  for (const b of read) if (b.top != null) b.el.style.top = b.top + "px";
+  barGeo = read;
+}
+/** A bar that starts before the first day on screen keeps its title at the left edge of what is on screen. `x`: how far the days
+    have moved from the strip's first day; `ms`: the slide's time (touch), so the title glides with the days. */
+function pinBars(x, ms = 0) {
+  for (const b of barGeo) {
+    const off = Math.max(0, Math.min(x - b.left, b.room - 24));
+    b.bt.style.maxWidth = Math.max(0, b.room - off) + "px";
+    if (!TOUCH) continue;   // a computer: the title is sticky (CSS); only its room changes
+    b.bt.style.transition = ms ? `transform ${ms}ms cubic-bezier(.2,.7,.2,1)` : "none";
+    b.bt.style.transform = off ? `translateX(${off}px)` : "";
+  }
 }
 /** The day header is as tall as the shown days need: one line, plus a row per all-day event (at most 2). */
 function fitHead() {
@@ -1673,6 +1731,7 @@ function slideTo(x, ms = 0) {
   slideX = x;
   st.style.transition = gut.style.transition = ms ? `transform ${ms}ms cubic-bezier(.2,.7,.2,1)` : "none";
   st.style.transform = `translateX(${-x}px)`; gut.style.transform = `translateX(${x}px)`;
+  pinBars(x, ms);
 }
 /** Touch: how far the strip sits from its first day on screen right now, partway through a slide too (slideX is
     where the slide is going). */
@@ -1685,7 +1744,7 @@ function wireStrip(v) {
   v.onscroll = function onScroll() {
     if (TOUCH) { S.top = v.scrollTop; return; }   // a phone: only up/down scrolls; the day comes only from goTo
     if (v.scrollLeft === lastLeft) { S.top = v.scrollTop; return; }   // up/down only: the day stays
-    lastLeft = v.scrollLeft; lastScroll = Date.now();
+    lastLeft = v.scrollLeft; lastScroll = Date.now(); pinBars(lastLeft);
     if (raf) return;
     raf = requestAnimationFrame(function scrollFrame() {
       raf = 0; if (S.page !== "cal" || S.n === "m" || !v.clientWidth || !dw) return;
@@ -1921,17 +1980,40 @@ function goToday(smooth = true) {
 function monthView(v) {
   const first = S.cur.slice(0, 8) + "01", s = C.weekStart(first), t = today(), mo = first.slice(5, 7);
   const evs = [...eventsFor(s, C.addDays(s, 41)), ...ghosts()].filter((e) => !isStaff(e) && !e.auto);
+  const allDay = evs.filter((e) => e.allDay), cls = (a) => `k-${a.k}${C.isHers(a, calOf(a.calId)) ? " her" : ""}`;
   let h = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map((x) => `<div class="mh">${x}</div>`).join("");
-  for (let i = 0; i < 42; i++) {
-    const k = C.addDays(s, i);
-    const ad = evs.filter((e) => e.allDay && C.coversDay(e, k));
-    const tm = evs.filter((e) => !e.allDay && C.wall(e.s, S.tz).day === k).sort((a, b) => a.s - b.s);
-    const all = [...ad.map((a) => `<div class="p ad k-${a.k}${C.isHers(a, calOf(a.calId)) ? " her" : ""}">${esc(a.title)}</div>`),
-      ...tm.map((e) => `<div class="p k-${e.k}${C.isHers(e, calOf(e.calId)) ? " her" : ""}" ${e.ghost ? 'style="opacity:.7;font-style:italic"' : ""}><i></i><span class="t">${esc(e.title)}</span> <span class="meta">${C.hm(C.wall(e.s, S.tz).min)}</span></div>`)];
-    h += `<div class="mday ${k.slice(5, 7) !== mo ? "out" : ""} ${k === t ? "today" : ""}" data-k="${k}"><div class="n">${birthdaysOn(k).length ? '<em class="bd" title="Birthdays" aria-hidden="true">🎂</em>' : ""}<span>${+k.slice(8)}</span></div>${all.slice(0, 4).join("")}${all.length > 4 ? `<div class="more">${all.length - 4} more</div>` : ""}</div>`;
+  for (let w = 0; w < 6; w++) {
+    /* a week at a time (wf22): an all-day event over several days is one chip across its cells (.mbar, a child of the grid), and each
+       of those cells keeps an empty line on the chip's row; a one-day event is a chip in its own cell, as before */
+    const wk = Array.from({ length: 7 }, (_, i) => C.addDays(s, w * 7 + i)), lay = C.allDayRows(wk, allDay);
+    const rows = wk.map(() => []);
+    for (const b of lay.bars) {
+      if (!C.manyDays(b.ev)) { rows[b.col][b.row] = `<div class="p ad ${cls(b.ev)}">${esc(b.ev.title)}</div>`; continue; }
+      for (let c = b.col; c < b.col + b.span; c++) rows[c][b.row] = `<div class="msp" data-r="${b.row}" aria-hidden="true">&nbsp;</div>`;
+      if (b.row < 4) h += `<div class="p ad mbar ${cls(b.ev)}${b.cutL ? " cl" : ""}${b.cutR ? " cr" : ""}${wk.slice(b.col, b.col + b.span).every((k) => k.slice(5, 7) !== mo) ? " out" : ""}" data-k="${wk[b.col]}" data-r="${b.row}" style="grid-row:${w + 2};grid-column:${b.col + 1} / span ${b.span}">${esc(b.ev.title)}</div>`;
+    }
+    wk.forEach((k, i) => {
+      const tm = evs.filter((e) => !e.allDay && C.wall(e.s, S.tz).day === k).sort((a, b) => a.s - b.s)
+        .map((e) => `<div class="p k-${e.k}${C.isHers(e, calOf(e.calId)) ? " her" : ""}" ${e.ghost ? 'style="opacity:.7;font-style:italic"' : ""}><i></i><span class="t">${esc(e.title)}</span> <span class="meta">${C.hm(C.wall(e.s, S.tz).min)}</span></div>`);
+      /* a row no all-day event uses on this day takes the day's next timed line, so no line is wasted; a line that stays empty is not counted in "N more" */
+      const all = [];
+      for (let r = 0; r < lay.rows[i]; r++) all.push(rows[i][r] || tm.shift() || "");
+      all.push(...tm);
+      const blank = '<div class="msp" aria-hidden="true">&nbsp;</div>', hidden = all.slice(4).filter(Boolean).length;
+      h += `<div class="mday ${k.slice(5, 7) !== mo ? "out" : ""} ${k === t ? "today" : ""}" data-k="${k}" style="grid-area:${w + 2} / ${i + 1}"><div class="n">${birthdaysOn(k).length ? '<em class="bd" title="Birthdays" aria-hidden="true">🎂</em>' : ""}<span>${+k.slice(8)}</span></div>${all.slice(0, 4).map((x) => x || blank).join("")}${hidden ? `<div class="more">${hidden} more</div>` : ""}</div>`;
+    });
   }
   v.innerHTML = `<div class="month">${h}</div>`;
+  placeMonthBars();
   v.querySelectorAll(".mday").forEach((m) => m.onclick = () => { S.cur = m.dataset.k; setN(3); });
+}
+/** Month: each chip across several cells sits on the empty line its first cell keeps for it (the same top a chip in the cell has). */
+function placeMonthBars() {
+  const read = $$("div.month > .mbar").map((el) => {
+    const cell = document.querySelector(`.mday[data-k="${el.dataset.k}"]`), sp = cell && cell.querySelector(`.msp[data-r="${el.dataset.r}"]`);
+    return { el, top: sp && cell.offsetHeight ? sp.getBoundingClientRect().top - cell.getBoundingClientRect().top : null };
+  });
+  for (const b of read) if (b.top != null) b.el.style.marginTop = b.top + "px";
 }
 
 /* ---------- the right panel: Now, event details, Settings, Shortcuts ---------- */
@@ -4157,7 +4239,7 @@ function setup() {
   });
   addEventListener("resize", () => { if (S.tab === "set") stFit(); });   // a turned phone decides again whether ", used …" fits
   wireSwipe($("#view")); wirePinch($("#view")); wirePacking(); tripWire(); dlWire();
-  addEventListener("resize", function onResize() { size(); });
+  addEventListener("resize", function onResize() { size(); placeMonthBars(); });
   addEventListener("focus", () => { if (S.tab !== "event" && authed()) { refresh(); loadSide(); } });
   setInterval(() => { showLook(); tickNow(); if (S.tab === "now" && S.page === "cal" && !dragging) paintPanel(); renderRail(); }, 30000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) showLook(); });

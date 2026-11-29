@@ -348,10 +348,12 @@ try {
     await clickIn(page, '#rail [data-page="cal"]'); await has(page, ['#rail [data-page="cal"][aria-pressed="true"]', ".col .ev"]);
 
     /* ---- Month ---- */
+    /* slice 03 (wf22): an all-day event over several days is one chip across its cells, a child of the month grid itself, so the
+       all-day chips are read from the whole month (.month .p.ad), not only from inside the day cells */
     await page.keyboard.press("m"); await has(page, [".mday .p.ad:not(.her)", ".mday .p.ad.her", ".mday .p.her i", ".mday .p:not(.ad):not(.her) i"]);
     const month = await page.evaluate(([face, blueHex, , , greyHex]) => {
       OC.face(face);
-      const blue = OC.hex(blueHex), grey = OC.hex(greyHex), chip = OC.probe("var(--chip)"), dots = [...document.querySelectorAll(".mday .p:not(.ad):not(.her)")], ad = [...document.querySelectorAll(".mday .p.ad:not(.her)")], adHer = [...document.querySelectorAll(".mday .p.ad.her")], hers = [...document.querySelectorAll(".mday .p.her i")];
+      const blue = OC.hex(blueHex), grey = OC.hex(greyHex), chip = OC.probe("var(--chip)"), dots = [...document.querySelectorAll(".mday .p:not(.ad):not(.her)")], ad = [...document.querySelectorAll(".month .p.ad:not(.her)")], adHer = [...document.querySelectorAll(".month .p.ad.her")], hers = [...document.querySelectorAll(".mday .p.her i")];
       const line = (p) => OC.herLine(p, blue);
       return { dots: dots.length, kinds: [...new Set(dots.map(OC.kind))], dotCols: [...new Set(dots.map((d) => OC.rgb(OC.paint(d.querySelector("i"), "backgroundColor"))))], blue: OC.rgb(blue),
         ad: ad.length, adKinds: [...new Set(ad.map(OC.kind))], adFills: [...new Set(ad.map((a) => OC.rgb(OC.paint(a, "backgroundColor"))))], adBlue: ad.every((a) => OC.share(OC.paint(a, "backgroundColor"), chip, blue) > 0 && OC.css(a, "boxShadow") === "none"),

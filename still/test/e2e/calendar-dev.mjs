@@ -55,6 +55,13 @@ if (process.env.DEV_CANEY_TODAY) events.push(E(0, 2, 0, 3, 0, "Her early plan", 
 if (process.env.DEV_CANEY_ALLDAY) events.push(A(1, 1, "Caney at her mom's", "caney"));
 if (NO_WIND) events = events.filter((x) => x.title !== "Wind down" && x.title !== "Morning Yoga");
 let sugg = [{ id: "sg_1", status: "open", title: "Pack for FICTION stay", start: at(2, 19), end: at(2, 20), calId: "joint", by: "Desk Hand session", why: "You drive out at 10:30 Friday" }];
+/* DEV_ALLDAY_BARS=1 (wf22, 2026-11-29, all-day events over several days draw as one bar): his "Montreal trip" over today and the next
+   two days, Caney's "Caney at her sister's" over the last two of those, a one-day "Pay hydro" on today, and a Suggested all-day
+   "Hold for recital" over days 6 and 7. Not for use with DEV_CANEY_ALLDAY (day 1 would then need a third row). */
+if (process.env.DEV_ALLDAY_BARS) {
+  events.push(A(0, 3, "Montreal trip"), A(1, 2, "Caney at her sister's", "caney"), A(0, 1, "Pay hydro"));
+  sugg.push({ id: "sg_ad", status: "open", title: "Hold for recital", start: ymd(6), end: ymd(8), allDay: true, calId: "joint", by: "Desk Hand session", why: "The recital weekend is not on the calendar yet" });
+}
 const tasks = [];
 let places = [];
 const commuteNotes = [], commuteFiles = {}, commuteRoutes = [];   // still-api /quest/commute/*, in memory

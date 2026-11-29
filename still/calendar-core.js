@@ -160,6 +160,48 @@
   }
   /** An all-day event {start, end: "YYYY-MM-DD", end exclusive} covers day? */
   const coversDay = (ev, day) => ev.start <= day && day < ev.end;
+  /** An all-day event that covers two or more days: the kind drawn as one bar across its days (wf22). */
+  const manyDays = (ev) => ev.end > addDays(ev.start, 1);
+  /** The all-day events of a run of days, laid out as bars (Junyan, 2026-11-29, wf22: "for the all day thigns taht are multiple day
+      they should be merged across the dates"). days: day keys in order, one per column. events: all-day events ({start, end}, end
+      exclusive), in the order the page lists them. max: the most rows a day may show (none when left out).
+      Gives { bars, rows, more }. A bar is { ev, row, col, span, cutL, cutR }: the event, its row from the top (0 first), its first
+      column, how many columns it runs, and whether the event carries on to the left of the bar's first column or to the right of
+      its last. rows[c] is how many rows column c needs and more[c] how many events column c hides (0 when none).
+      An event keeps one row on every day it covers: the one that starts first takes the top row, then the longer one, then the
+      order given, each in the highest row free on all its days. A day with more events than max shows its top max - 1 rows and
+      hides the rest behind "N more" in its last row; a bar in that last row is cut around such a day (two bars, each marked as
+      carrying on), and an event below the last row is not drawn at all. */
+  function allDayRows(days, events, max = Infinity) {
+    const taken = [];   // taken[row][col] = the event there
+    const order = events.map((ev, i) => ({ ev, i })).sort((a, b) => (a.ev.start < b.ev.start ? -1 : a.ev.start > b.ev.start ? 1 : a.ev.end > b.ev.end ? -1 : a.ev.end < b.ev.end ? 1 : a.i - b.i));
+    const placed = [];
+    for (const { ev } of order) {
+      const cols = days.map((d, c) => (coversDay(ev, d) ? c : -1)).filter((c) => c >= 0);
+      if (!cols.length) continue;
+      let row = 0;
+      while (taken[row] && cols.some((c) => taken[row][c])) row++;
+      taken[row] = taken[row] || [];
+      for (const c of cols) taken[row][c] = ev;
+      placed.push({ ev, row, cols });
+    }
+    const count = (c, from) => taken.filter((r, i) => i >= from && r[c]).length;
+    const over = days.map((_, c) => count(c, max) > 0);
+    const more = days.map((_, c) => (over[c] ? count(c, max - 1) : 0));
+    const rows = days.map((_, c) => (over[c] ? max : taken.reduce((n, r, i) => (r[c] ? i + 1 : n), 0)));
+    const bars = [];
+    for (const { ev, row, cols } of placed) {
+      if (row >= max) continue;
+      const shown = row === max - 1 ? cols.filter((c) => !over[c]) : cols;
+      for (let i = 0; i < shown.length;) {
+        let j = i;
+        while (j + 1 < shown.length && shown[j + 1] === shown[j] + 1) j++;
+        bars.push({ ev, row, col: shown[i], span: j - i + 1, cutL: ev.start < days[shown[i]], cutR: addDays(days[shown[j]], 1) < ev.end });
+        i = j + 1;
+      }
+    }
+    return { bars, rows, more };
+  }
 
   /* ---- the day's own blocks: Domestic, and Wind Down, Sleep, Morning Routine back to back ----
      (Junyan, 2026-11-21: "suggestions in the day for a Domestic block (1 hr if possible but less if necessary) a Wind
@@ -617,7 +659,7 @@
   const clock = (min) => { const h = Math.floor(min / 60) % 24; return `${h % 12 || 12}:${String(min % 60).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 
   root.CalCore = { wall, instant, offset, addDays, dowOf, weekStart, isoWeek, addMonths, monthKey, monthsFor,
-    KINDS, MODES, modeOf, guessKind, kindOf, layout, pieces, coversDay, routineBlocks, mealBlocks, mealIcon, MEALS, ROUTINE, BEDTIME, bedtimeOf, nightIcon, floats, floatPiece, tailHours, orderBetween, groupOf, dropTask, blockMinutes, hm, dur, SWIPE, swipeLock, swipeCommit, HOUR, pinchHeight, hourMin, pinchMinute, pinchScroll, cardFit, cardTime, startHour, LOOKS, lookId, startLook, LOOK_RESET, placeOf, sunTimes, sunHalf, lookFace, tripCards, tripLinks, homeFit, homeShift,
+    KINDS, MODES, modeOf, guessKind, kindOf, layout, pieces, coversDay, manyDays, allDayRows, routineBlocks, mealBlocks, mealIcon, MEALS, ROUTINE, BEDTIME, bedtimeOf, nightIcon, floats, floatPiece, tailHours, orderBetween, groupOf, dropTask, blockMinutes, hm, dur, SWIPE, swipeLock, swipeCommit, HOUR, pinchHeight, hourMin, pinchMinute, pinchScroll, cardFit, cardTime, startHour, LOOKS, lookId, startLook, LOOK_RESET, placeOf, sunTimes, sunHalf, lookFace, tripCards, tripLinks, homeFit, homeShift,
     sheetForm, sheetWhen, sheetPatch, locationPatch, sheetLength, sheetLen, sheetStart, sheetEnd, sheetDay, sheetEndDay, sheetAllDay, notesRich, notesText, dayText, clock, toMin };
 })(typeof window !== "undefined" ? window : globalThis);
 

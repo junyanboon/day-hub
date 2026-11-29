@@ -673,8 +673,11 @@ test("the page draws a Caney card, month chip and list row with the her class, f
   assert.match(html, /\bher = C\.isHers\(e, cal\)/, "the card decides from the calendar the event is on");
   assert.match(html, /\$\{her \? "her" : ""\}/);
   assert.match(html, /<div class="p k-\$\{e\.k\}\$\{C\.isHers\(e, calOf\(e\.calId\)\) \? " her" : ""\}"/, "month chip");
-  assert.ok(html.includes('`<div class="p ad k-${a.k}${C.isHers(a, calOf(a.calId)) ? " her" : ""}">'), "month all-day chip (oc2)");
-  assert.ok(html.includes('`<button class="pill k-${a.k}${a.ghost ? " ghost" : ""}${C.isHers(a, calOf(a.calId)) ? " her" : ""}"'), "all-day pill (oc2)");
+  /* slice 03 (wf22): the all-day chip, pill and bar take their classes from one helper each, and that helper still asks the calendar */
+  assert.ok(html.includes('cls = (a) => `k-${a.k}${C.isHers(a, calOf(a.calId)) ? " her" : ""}`'), "month all-day chip and bar (oc2)");
+  assert.ok(html.includes('`<div class="p ad ${cls(b.ev)}">') && html.includes('`<div class="p ad mbar ${cls(b.ev)}'), "month chip and bar use it");
+  assert.ok(html.includes('cls = (a) => `k-${a.k}${a.ghost ? " ghost" : ""}${C.isHers(a, calOf(a.calId)) ? " her" : ""}`'), "all-day pill and bar (oc2)");
+  assert.ok(html.includes('`<button class="pill ${cls(b.ev)}"') && html.includes('`<button class="pill adbar ${cls(b.ev)}'), "pill and bar use it");
   assert.match(html, /const rowHTML = \(e, withDay\) => `<button class="row k-\$\{e\.k\}\$\{C\.isHers\(e, calOf\(e\.calId\)\) \? " her" : ""\}"/, "list row");
   assert.doesNotMatch(html, /isCaney[^\n]*127|junyan\.boon@gmail/i, "no guessed id or address in the page");
 });
