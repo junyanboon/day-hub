@@ -184,6 +184,16 @@ try {
     check(`${look}: his title reads 4.5 to 1 or better on every card of the week, coming, over, dashed or striped (${cards.minTitle})`, cards.low.length === 0 && cards.minTitle >= 4.5, cards.low.slice(0, 3).join("; "));
     const weekLines = await page.evaluate(() => OC.timeLines());
     check(`${look}: the week's day columns are close (under 160 wide), so no card shows a time line: his, Caney's, a Suggested block or a Commute (wf20); each still shows its title, his its type icon, and the time is still in the page`, weekLines.snug && weekLines.shown.length === 0 && weekLines.his >= 20 && weekLines.hers >= 1 && weekLines.dashed >= 3 && weekLines.commute >= 3 && weekLines.kept && weekLines.noTitle.length === 0 && weekLines.noIcon.length === 0 && weekLines.icons >= 15, `a time line on: ${weekLines.shown.slice(0, 3).join("; ") || "none"}; no title: ${weekLines.noTitle.slice(0, 3).join("; ") || "none"}; icon gone: ${weekLines.noIcon.slice(0, 3).join("; ") || "none"}; ${weekLines.icons} icons`);
+    /* a card the mouse is moving on a close column still shows its new time while it moves, as on main (once: the look does not change a drag) */
+    if (face === FACES[0][0]) {
+      const g = await page.evaluate(() => { const el = OC.card("Visit Mom"), r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 10, hour: S.h, start: findByKey(el.dataset.key).s }; });
+      await page.mouse.move(g.x, g.y); await page.mouse.down(); await page.mouse.move(g.x, g.y + g.hour / 2, { steps: 4 }); await page.mouse.move(g.x, g.y + g.hour, { steps: 4 });
+      const held = await page.evaluate(() => { const el = document.querySelector(".col .ev.dragging"), sm = el && el.querySelector("small"); return { dragging: !!el, shown: !!sm && sm.getClientRects().length > 0, text: sm ? sm.textContent : "" }; });
+      await page.mouse.move(g.x, g.y, { steps: 4 }); await page.mouse.up(); await page.mouse.move(5, 5);
+      await page.waitForFunction(() => !document.querySelector(".col .ev.dragging") && !document.querySelector(".col .ev:hover"));
+      const after = await page.evaluate(() => { const el = OC.card("Visit Mom"); return { start: findByKey(el.dataset.key).s, shown: el.querySelector("small").getClientRects().length > 0, open: !!S.ev }; });
+      check(`${look}, week: a card the mouse holds mid-move shows its new time (${held.text}) while it moves, as on main; put back where it was, nothing changes and its time line is out of sight again`, held.dragging && held.shown && held.text === "1:30 pm" && after.start === g.start && !after.shown && !after.open, JSON.stringify({ held, after }));
+    }
 
     /* ---- the gold key marks ---- */
     const keys = await page.evaluate(([face, blueHex, goldHex]) => {

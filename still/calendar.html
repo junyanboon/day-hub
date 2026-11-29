@@ -332,6 +332,8 @@ body.touch .pane{overflow-x:clip}
 /* wf20 (Junyan, 2026-11-29: "20 1"): on a close day column (under 160 wide: the phone at 3 and 7 days, the computer's week) a card shows its type
    icon and its title and no time line: his, Caney's, a Suggested block and a Commute alike. The time stays in the page and in the event's sheet. */
 .strip.snug .ev small{display:none}
+/* the one exception: a card the mouse is moving or stretching shows its new time or length while it moves, as it always has */
+.strip.snug .ev.dragging:not(.sm) small{display:block}
 .ev.sm{padding-top:0;padding-bottom:0;display:flex;align-items:center}.ev.sm small{display:none}.ev.sm b{flex:1}
 /* the card's time: the start (.t1), or on a phone's tall card start and end, "1:45 to 2:15 pm" (.t2, slice 01) */
 .ev small .t2{display:none}body.touch .ev.tall small .t1{display:none}body.touch .ev.tall small .t2{display:inline}body.touch .ev.tall small{white-space:normal}.ev small .z2{display:block;color:var(--k-travel)}
