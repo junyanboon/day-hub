@@ -51,8 +51,17 @@ for (let d = -30; d <= 45; d++) events.push(E(d, 18, 0, 19, 0, "Dinner", "joint"
 if (DEV_CANEY) events.push(E(2, 15, 30, 16, 30, "Prep focaccia", "caney"), E(-1, 12, 0, 13, 0, "Caney past plan", "caney"), E(9, 15, 0, 16, 0, "Caney errand", "caney"));
 /* DEV_CANEY_TODAY=1 (the box-on-today check, 2026-11-29): two of hers on today, one in the hours already gone and one in the hours still to come when the clock reads 12:00 */
 if (process.env.DEV_CANEY_TODAY) events.push(E(0, 2, 0, 3, 0, "Her early plan", "caney"), E(0, 20, 0, 21, 0, "Her evening plan", "caney"));
+/* DEV_CANEY_ALLDAY=1 (oc2, 2026-11-29): an all-day event of hers on a day with no other all-day pill, so her pill shows by itself (the one on day 3 sits behind "2 more") */
+if (process.env.DEV_CANEY_ALLDAY) events.push(A(1, 1, "Caney at her mom's", "caney"));
 if (NO_WIND) events = events.filter((x) => x.title !== "Wind down" && x.title !== "Morning Yoga");
 let sugg = [{ id: "sg_1", status: "open", title: "Pack for FICTION stay", start: at(2, 19), end: at(2, 20), calId: "joint", by: "Desk Hand session", why: "You drive out at 10:30 Friday" }];
+/* DEV_ALLDAY_BARS=1 (wf22, 2026-11-29, all-day events over several days draw as one bar): his "Montreal trip" over today and the next
+   two days, Caney's "Caney at her sister's" over the last two of those, a one-day "Pay hydro" on today, and a Suggested all-day
+   "Hold for recital" over days 6 and 7. Not for use with DEV_CANEY_ALLDAY (day 1 would then need a third row). */
+if (process.env.DEV_ALLDAY_BARS) {
+  events.push(A(0, 3, "Montreal trip"), A(1, 2, "Caney at her sister's", "caney"), A(0, 1, "Pay hydro"));
+  sugg.push({ id: "sg_ad", status: "open", title: "Hold for recital", start: ymd(6), end: ymd(8), allDay: true, calId: "joint", by: "Desk Hand session", why: "The recital weekend is not on the calendar yet" });
+}
 const tasks = [];
 let places = [];
 const commuteNotes = [], commuteFiles = {}, commuteRoutes = [];   // still-api /quest/commute/*, in memory

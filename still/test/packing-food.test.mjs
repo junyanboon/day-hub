@@ -293,7 +293,7 @@ test("food stays computer only (d14): its styles sit inside the Packing page's p
 });
 
 test("the BUILD label names this copy, with a new stamp for the changed core", () => {
-  assert.match(html, /const BUILD = "2026-11-28a settings cards";/);
+  assert.match(html, /const BUILD = "2026-11-29c all-day bars";/);
   assert.match(html, /calendar-core\.js\?v=\d+"/);
 });
 
