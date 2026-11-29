@@ -1092,7 +1092,7 @@ html.hsfill .x-toast{bottom:calc(22px + env(safe-area-inset-bottom,0px) - var(--
 .dl-blocks{border-color:color-mix(in srgb,var(--c) 22%,var(--line));margin-top:8px}.dl-blocks .wkd{margin:0 0 8px}
 .page.dl .row{min-height:44px}
 #dlLayer[hidden],.dl-fab[hidden]{display:none}
-.left .x-phone[data-page="deep"]{min-height:44px}
+#pbody .x-phone[data-page="deep"]{min-height:44px}   /* phone only (.x-phone shows under 761px): the way into the list is the triple bar menu (Junyan, 2026-11-28, pl50) */
 .page.dl :focus-visible,#dlLayer :focus-visible{outline-color:var(--c)}   /* the ring in the Deep Work colour, not the red "now" one */
 .dl-fab{position:fixed;right:max(18px,env(safe-area-inset-right,0px));bottom:calc(22px + env(safe-area-inset-bottom,0px));width:56px;height:56px;border-radius:50%;border:0;background:var(--c);color:var(--bg);font-size:32px;font-weight:500;line-height:1;z-index:20;display:grid;place-items:center;padding:0 0 4px;box-shadow:0 8px 24px color-mix(in srgb,var(--lift) calc(45% * var(--lift-k)),transparent)}
 .dl-toast{position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;background:var(--ink);color:var(--bg);border-radius:999px;padding:0 4px 0 18px;font-weight:600;display:flex;gap:10px;align-items:center;min-height:52px;white-space:nowrap;max-width:calc(100vw - 32px)}
@@ -1128,7 +1128,6 @@ html.hsfill .dl-sheet,html.hsfill .dl-scrim{bottom:calc(-1 * var(--hsshift,0px))
     <div class="mm"><div class="mhead"><span id="mmTitle"></span><span><button class="icon" id="mmPrev" aria-label="Previous month">&#8249;</button><button class="icon" id="mmNext" aria-label="Next month">&#8250;</button></span></div><div class="mini" id="mini"></div></div>
     <div><p class="lbl">Calendars</p><div class="cals" id="cals"></div></div>
     <button class="btn x-phone" data-page="cards">💳 Cards</button>
-    <button class="btn x-phone" data-page="deep">🎯 Deep Work</button>
   </aside>
   <div class="main">
     <div class="bar">
@@ -1938,7 +1937,7 @@ function pNow() {
   if (cur) { frac = (now - cur.s) / (cur.e - cur.s); big = untilText((cur.e - now) / 60000) + " left"; sub = "in " + cur.title; ico = kicon(cur) || "●"; k = cur.k; lbl = "Right now"; }
   else if (next) { const mins = (next.s - now) / 60000; frac = Math.max(0, 1 - mins / 180); big = untilText(mins); sub = "free until " + next.title; ico = kicon(next) || "●"; k = next.k; }
   const R = 2 * Math.PI * 32;
-  return `<div class="card nowcard"><div class="ring"><svg width="76" height="76" viewBox="0 0 76 76"><circle cx="38" cy="38" r="32" fill="none" style="stroke:var(--track)" stroke-width="6"/><circle cx="38" cy="38" r="32" fill="none" stroke="var(--k-${k})" stroke-width="6" stroke-linecap="round" stroke-dasharray="${R}" stroke-dashoffset="${R * (1 - frac)}"/></svg><span>${ico}</span></div>
+  return `<button class="btn x-phone" data-page="deep">🎯 Deep Work</button><div class="card nowcard"><div class="ring"><svg width="76" height="76" viewBox="0 0 76 76"><circle cx="38" cy="38" r="32" fill="none" style="stroke:var(--track)" stroke-width="6"/><circle cx="38" cy="38" r="32" fill="none" stroke="var(--k-${k})" stroke-width="6" stroke-linecap="round" stroke-dasharray="${R}" stroke-dashoffset="${R * (1 - frac)}"/></svg><span>${ico}</span></div>
       <div style="min-width:0"><p class="lbl" style="margin:0 0 4px">${lbl}</p><div class="big">${esc(big)}</div><div style="font-size:13px;color:var(--soft);overflow-wrap:anywhere">${esc(sub)}</div></div></div>
     ${cur && next ? `<div><p class="lbl">Then</p>${rowHTML(next, C.wall(next.s, S.tz).day !== t)}</div>` : ""}
     <div><p class="lbl">Rest of today</p>${rest.map((e) => rowHTML(e)).join("") || '<span class="meta">Clear. Nothing left on the calendar today.</span>'}</div>

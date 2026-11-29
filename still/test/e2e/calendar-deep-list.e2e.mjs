@@ -2,7 +2,7 @@
 // GET and POST /planner/list (the route contract in fleet/wayfinder/mini-apps/project-list/SPEC.md § The store).
 // Junyan: "Let's try by starting to reverse engineer an app like Todoist ... and combine it directly into my app
 // calendar app" and "I need context. What project is it connected to? What is the purpose behind it."
-// It walks the page the way he will: tap the month title, tap "🎯 Deep Work", then
+// It walks the page the way he will: tap the triple bar (☰), tap "🎯 Deep Work", then
 //   the three views and their one plain line when empty; the round + and its sheet (Enter saves and keeps it open);
 //   tick, "Done" with Undo; a task's own sheet (day chips, Delete); a project (its screen always shows what it is,
 //   "Why:" and "Part of:", with "not written yet" and "no goal yet" when empty), Edit, Close project;
@@ -53,11 +53,11 @@ async function open(ctx, { at = "2026-11-14T01:30:00Z" } = {}) {
   await page.goto(URL_); await page.waitForSelector("#title", { state: "attached" }); await sleep(500);
   return page;
 }
-/** The way in on a phone: the month title opens the drop-down, "🎯 Deep Work" is in it. */
+/** The way in on a phone (pl50): the triple bar opens the menu sheet, "🎯 Deep Work" is in it. */
 async function enter(page) {
-  await page.locator("#title").tap();
-  await page.waitForFunction(() => document.body.classList.contains("month"), null, { timeout: 4000 });
-  await page.locator('.left [data-page="deep"]').tap();
+  await page.locator("#panelBtn").tap();
+  await page.waitForFunction(() => document.body.classList.contains("popen"), null, { timeout: 4000 }); await sleep(350);
+  await page.locator('#pbody [data-page="deep"]').tap();
   await page.waitForSelector("#page .dl-in", { timeout: 4000 }); await sleep(250);
 }
 const text = (page, sel = "#page") => page.evaluate((s) => document.querySelector(s)?.innerText || "", sel).then(flat);
@@ -91,8 +91,17 @@ try {
   await dev("?reset=1");
   const ctx = await browser.newContext(PHONE);
   const page = await open(ctx);
-  const way = await page.evaluate(() => { document.body.classList.add("month"); const b = document.querySelector('.left [data-page="deep"]'), r = b.getBoundingClientRect(); document.body.classList.remove("month"); return { text: b.textContent, h: Math.round(r.height) }; });
-  check("the month drop-down has a \"🎯 Deep Work\" button, 44 high or more", way.text === "🎯 Deep Work" && way.h >= 44, JSON.stringify(way));
+  const way = await page.evaluate(async () => { document.querySelector("#panelBtn").click(); await new Promise((r) => setTimeout(r, 400)); const b = document.querySelector('#pbody [data-page="deep"]'), r = b.getBoundingClientRect(), pr = document.querySelector("#panel").getBoundingClientRect();
+    const out = { text: b.textContent, h: Math.round(r.height), inView: r.bottom <= innerHeight && r.top >= pr.top, wide: document.documentElement.scrollWidth - innerWidth, pbodyWide: document.querySelector("#pbody").scrollWidth - document.querySelector("#pbody").clientWidth };
+    document.body.classList.remove("popen"); return out; });
+  check("the triple bar menu has a \"🎯 Deep Work\" button, 44 high or more, in view, no sideways scroll", way.text === "🎯 Deep Work" && way.h >= 44 && way.inView && way.wide <= 0 && way.pbodyWide <= 0, JSON.stringify(way));
+  const menuH = () => page.evaluate(() => [...document.querySelectorAll('#pbody [data-page="deep"], #pbody .row, #pbody .nowcard')].map((r) => Math.round(r.getBoundingClientRect().height * 10) / 10));
+  await page.evaluate(() => document.querySelector("#panelBtn").click()); await sleep(400);
+  const mh0 = await menuH(); await page.locator('#pbody [data-page="deep"]').hover(); await sleep(150); const mh1 = await menuH();
+  check("pressing the menu's Deep Work button changes no row's height", mh0.length > 1 && JSON.stringify(mh0) === JSON.stringify(mh1), `before ${mh0} after ${mh1}`);
+  await page.evaluate(() => document.body.classList.remove("popen"));
+  const drop = await page.evaluate(() => { document.body.classList.add("month"); const o = { deep: document.querySelectorAll('.left [data-page="deep"]').length, cards: document.querySelectorAll('.left [data-page="cards"]').length }; document.body.classList.remove("month"); return o; });
+  check("the month drop-down no longer has \"Deep Work\" and still has Cards", drop.deep === 0 && drop.cards === 1, JSON.stringify(drop));
   await enter(page);
   const tabs0 = await page.evaluate(() => [...document.querySelectorAll("#page .dl-tabs button")].map((b) => [b.textContent, b.getAttribute("aria-pressed")]));
   check("it opens on Today, with the tabs Today, Inbox and Projects", JSON.stringify(tabs0) === JSON.stringify([["Today", "true"], ["Inbox", "false"], ["Projects", "false"]]), JSON.stringify(tabs0));
