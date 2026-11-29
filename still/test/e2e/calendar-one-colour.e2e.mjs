@@ -359,6 +359,7 @@ try {
     /* ---- Month ---- */
     /* slice 03 (wf22): an all-day event over several days is one chip across its cells, a child of the month grid itself, so the
        all-day chips are read from the whole month (.month .p.ad), not only from inside the day cells */
+    /* slice 04 (wf27): Month writes only what stands out, so the daily things have no dot there any more: 23 dots of 7 types, where it was 40 or more */
     await page.keyboard.press("m"); await has(page, [".mday .p.ad:not(.her)", ".mday .p.ad.her", ".mday .p.her i", ".mday .p:not(.ad):not(.her) i"]);
     const month = await page.evaluate(([face, blueHex, , , greyHex]) => {
       OC.face(face);
@@ -371,7 +372,7 @@ try {
         adHerRead: adHer[0] ? `ink ${OC.rgb(OC.paint(adHer[0], "color"))} fill ${OC.css(adHer[0], "backgroundColor")} shadow ${OC.css(adHer[0], "boxShadow")}` : "none",
         hers: hers.length, hersBlue: hers.some((h) => OC.same(OC.paint(h, "backgroundColor"), blue)), hersRead: [...new Set(hers.map((h) => OC.rgb(OC.paint(h, "backgroundColor"))))].join(" | ") };
     }, args);
-    check(`${look}: Month: every dot of his is the blue, whatever the type`, month.dots >= 40 && month.kinds.length >= 6 && month.dotCols.length === 1 && month.dotCols[0] === month.blue, `${month.dots} dots, ${month.kinds.length} types, colours ${month.dotCols.join(" | ")}`);
+    check(`${look}: Month: every dot of his is the blue, whatever the type`, month.dots >= 20 && month.kinds.length >= 6 && month.dotCols.length === 1 && month.dotCols[0] === month.blue, `${month.dots} dots, ${month.kinds.length} types, colours ${month.dotCols.join(" | ")}`);
     check(`${look}: Month: his all-day chip is the same quiet card (one soft blue fill, no bar) and reads 4.5 to 1 or better (${month.adReads})`, month.ad >= 2 && month.adFills.length === 1 && month.adBlue && month.adReads >= 4.5, `${month.ad} chips, types ${month.adKinds.join(" ")}, fills ${month.adFills.join(" | ")}`);
     check(`${look}: Month: Caney's all-day chip takes her look (oc2): her grey ${greyHex}, no fill, her thin grey line, no blue, and it reads 3 to 1 or better (${month.adHerReads})`, month.adHer >= 2 && month.adHerOk && month.adHerReads >= 3, `Caney: ${month.adHer} chips (${month.adHerTitles}): ${month.adHerRead}`);
     check(`${look}: Month: Caney's dot is still grey, not blue`, month.hers >= 2 && !month.hersBlue, `Caney: month dot ${month.hersRead}`);

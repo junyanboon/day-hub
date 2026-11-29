@@ -217,6 +217,47 @@
      midnight; a pick before noon (12:30 am) is after midnight, on the next calendar day. */
   const BEDTIME = { default: 23 * 60, choices: [21 * 60, 21 * 60 + 30, 22 * 60, 22 * 60 + 30, 23 * 60, 23 * 60 + 30, 24 * 60, 24 * 60 + 30, 25 * 60] };
   function bedtimeOf(raw) { const n = Math.round(Number(raw)); return raw != null && raw !== "" && Number.isFinite(n) && n >= 0 && n < 1440 ? n : BEDTIME.default; }
+
+  /* ---- Month: only what stands out (Junyan, 2026-11-29, wf27: "27 B"; wf28: "28 yes" to "hide what repeats on 3 or more days a
+     week; weekly and monthly things show; an all-day event always shows") ---- */
+  const EVERYDAY_DAYS = 3;   // on this many days of one Monday to Sunday week, a thing is everyday
+  /** The name a title groups under: capitals and spaces do not matter, and the goal tracker's count ("Work block · 🎯 1/3") is not part of it. */
+  const sameName = (title) => String(title || "").replace(/\s*·\s*🎯\s*\d+\s*\/\s*\d+\s*$/u, "").trim().replace(/\s+/g, " ").toLowerCase();
+  /** The events Month writes. days: the day keys on screen in order, Monday first (whole weeks). events: as the page holds them
+      ({ title, calId, allDay, s, e, recurringEventId, ghost }). Gives the events that stand out, the same objects in the order given.
+      An all-day event always stands out. A suggested (dashed) timed block is never written. A timed event is left out when it is
+      everyday: its series (the feed's recurringEventId, on every copy of a repeat) lands on 3 or more days of any one week on
+      screen, or the events with its title on its calendar do. The second half is for the calendar's own daily blocks (Sleep,
+      Morning Routine, Wind Down, meals): Accept saves each as an event of its own with no series id (wf40); opts.sameTitle: false
+      turns it off. Nothing is decided by a type guessed from the title (block types are gone, oc1). */
+  function standOut(days, events, tz, opts = {}) {
+    const byTitle = opts.sameTitle !== false, col = new Map(days.map((d, i) => [d, i]));
+    const keys = (ev) => [ev.recurringEventId ? "id|" + ev.recurringEventId : "", byTitle ? `t|${ev.calId}|${sameName(ev.title)}` : ""].filter(Boolean);
+    const seen = new Map();   // key -> week on screen -> the days it lands on
+    for (const ev of events) {
+      if (ev.allDay || ev.ghost) continue;
+      const i = col.get(wall(ev.s, tz).day); if (i === undefined) continue;
+      for (const k of keys(ev)) {
+        if (!seen.has(k)) seen.set(k, new Map());
+        const wk = seen.get(k), w = Math.floor(i / 7);
+        if (!wk.has(w)) wk.set(w, new Set());
+        wk.get(w).add(i);
+      }
+    }
+    const everyday = (k) => seen.has(k) && [...seen.get(k).values()].some((d) => d.size >= EVERYDAY_DAYS);
+    return events.filter((ev) => ev.allDay || (!ev.ghost && !keys(ev).some(everyday)));
+  }
+  /** How full a day is, 0 to 1: the share of its waking day covered by timed events, each minute counted once. The waking day is
+      the hours he is not asleep: it ends at bedtime (opts.bedtime, as the night blocks read it) and starts a night's sleep
+      (ROUTINE.sleep) after the bedtime before, so 7 am to 11 pm when bedtime is 11 pm. events: timed events ({ s, e } in ms);
+      all-day ones are passed over. Everyday events and suggested blocks count like any other. */
+  function dayFull(day, events, tz, opts = {}) {
+    const bed = bedtimeOf(opts.bedtime), to = instant(day, bed < 12 * 60 ? bed + 1440 : bed, tz), from = to - (1440 - ROUTINE.sleep) * 60000;
+    const cut = events.filter((e) => !e.allDay && e.e > from && e.s < to).map((e) => [Math.max(e.s, from), Math.min(e.e, to)]).sort((a, b) => a[0] - b[0]);
+    let sum = 0, end = from;
+    for (const [s, e] of cut) { if (e > end) { sum += e - Math.max(s, end); end = e; } }
+    return sum / (to - from);
+  }
   function routineBlocks(day, events, tz, opts = {}) {
     const R = ROUTINE, M = 60000, next = addDays(day, 1), [d0, d1] = dayBounds(day, tz), [, n1] = dayBounds(next, tz);
     const bed = bedtimeOf(opts.bedtime), bedAt = instant(day, bed < 12 * 60 ? bed + 1440 : bed, tz);
@@ -659,7 +700,7 @@
   const clock = (min) => { const h = Math.floor(min / 60) % 24; return `${h % 12 || 12}:${String(min % 60).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 
   root.CalCore = { wall, instant, offset, addDays, dowOf, weekStart, isoWeek, addMonths, monthKey, monthsFor,
-    KINDS, MODES, modeOf, guessKind, kindOf, layout, pieces, coversDay, manyDays, allDayRows, routineBlocks, mealBlocks, mealIcon, MEALS, ROUTINE, BEDTIME, bedtimeOf, nightIcon, floats, floatPiece, tailHours, orderBetween, groupOf, dropTask, blockMinutes, hm, dur, SWIPE, swipeLock, swipeCommit, HOUR, pinchHeight, hourMin, pinchMinute, pinchScroll, cardFit, cardTime, startHour, LOOKS, lookId, startLook, LOOK_RESET, placeOf, sunTimes, sunHalf, lookFace, tripCards, tripLinks, homeFit, homeShift,
+    KINDS, MODES, modeOf, guessKind, kindOf, layout, pieces, coversDay, manyDays, allDayRows, standOut, dayFull, routineBlocks, mealBlocks, mealIcon, MEALS, ROUTINE, BEDTIME, bedtimeOf, nightIcon, floats, floatPiece, tailHours, orderBetween, groupOf, dropTask, blockMinutes, hm, dur, SWIPE, swipeLock, swipeCommit, HOUR, pinchHeight, hourMin, pinchMinute, pinchScroll, cardFit, cardTime, startHour, LOOKS, lookId, startLook, LOOK_RESET, placeOf, sunTimes, sunHalf, lookFace, tripCards, tripLinks, homeFit, homeShift,
     sheetForm, sheetWhen, sheetPatch, locationPatch, sheetLength, sheetLen, sheetStart, sheetEnd, sheetDay, sheetEndDay, sheetAllDay, notesRich, notesText, dayText, clock, toMin };
 })(typeof window !== "undefined" ? window : globalThis);
 

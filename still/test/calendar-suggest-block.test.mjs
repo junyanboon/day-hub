@@ -31,5 +31,5 @@ test("the notes are the approved ones: Skipped for today / that day with Undo, a
 });
 
 test("BUILD names this copy", () => {
-  assert.match(html, /const BUILD = "2026-11-29f now card";/);
+  assert.match(html, /const BUILD = "2026-11-29g month stands out";/);
 });

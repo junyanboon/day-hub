@@ -105,8 +105,8 @@ try {
 
   /* month view and the Now list (computer, one look) */
   { const { ctx, page, errors } = await open(desktop, "m", "ink", ".mday .p");
-    const chips = await page.evaluate(() => { const f = (t) => { const e = [...document.querySelectorAll(".mday .p")].find((x) => x.textContent.includes(t)); return e ? { cls: e.className, color: getComputedStyle(e).color, dot: getComputedStyle(e.querySelector("i")).backgroundColor } : null; }; return { her: f("Caney errand"), mine: f("Dinner") }; });
-    check("month: Caney errand's chip is grey (title and dot), Junyan's is not", !!chips.her && /\bher\b/.test(chips.her.cls) && !/\bher\b/.test(chips.mine.cls) && chips.her.color !== chips.mine.color, JSON.stringify(chips));
+    const chips = await page.evaluate(() => { const f = (t) => { const e = [...document.querySelectorAll(".mday .p")].find((x) => x.textContent.includes(t)); return e ? { cls: e.className, color: getComputedStyle(e).color, dot: getComputedStyle(e.querySelector("i")).backgroundColor } : null; }; return { her: f("Caney errand"), mine: f("Super Veggie") }; });   /* his one-off of Wed Nov 25: the daily "Dinner" is not written in Month since slice 04 (only what stands out) */
+    check("month: Caney errand's chip is grey (title and dot), Junyan's is not", !!chips.her && !!chips.mine && /\bher\b/.test(chips.her.cls) && !/\bher\b/.test(chips.mine.cls) && chips.her.color !== chips.mine.color, JSON.stringify(chips));
     check("month: no page errors", errors.length === 0, errors.join(" | "));
     await ctx.close(); }
   /* The Now tab is one card since 2026-11-29 (Junyan, li10), so the rows are read from the panel's own plain list (the one a day's

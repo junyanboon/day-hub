@@ -62,6 +62,26 @@ if (process.env.DEV_ALLDAY_BARS) {
   events.push(A(0, 3, "Montreal trip"), A(1, 2, "Caney at her sister's", "caney"), A(0, 1, "Pay hydro"));
   sugg.push({ id: "sg_ad", status: "open", title: "Hold for recital", start: ymd(6), end: ymd(8), allDay: true, calId: "joint", by: "Desk Hand session", why: "The recital weekend is not on the calendar yet" });
 }
+/* DEV_MONTH=1 (wf27, 2026-11-29, Month writes only what stands out): a month that looks like his. Everyday things in the two shapes
+   the real feed has: a repeating series (Morning Routine on weekdays, Caney's work) and the calendar's own blocks, which Accept saves
+   one day at a time with NO series id (Sleep every night, like the sample Dinner's neighbours Morning Yoga and Wind down). Then what
+   should stand out: a class every Tuesday and a bill on the 1st of each month (both series), and one-offs with real-length titles.
+   Day 8 is booked from morning to night and day 10 has nothing timed in the waking day (the "how full" line: long, and none). */
+if (process.env.DEV_MONTH) {
+  const dow = (d) => new Date(day0.getTime() + d * 86400000).getDay(), dom = (d) => new Date(day0.getTime() + d * 86400000).getDate();
+  for (let d = -45; d <= 60; d++) {
+    if (d < -30 || d > 45) events.push(E(d, 18, 0, 19, 0, "Dinner", "joint", { recurringEventId: "dinner" }), E(d, 6, 45, 8, 0, "Morning Yoga"), E(d, 21, 45, 22, 30, "Wind down"));
+    events.push(E(d, 23, 0, 31, 0, "Sleep", "junyan"));
+    if (dow(d) >= 1 && dow(d) <= 5) events.push(E(d, 8, 0, 8, 45, "Morning Routine", "junyan", { recurringEventId: "morning" }), E(d, 9, 0, 17, 0, "Her work", "caney", { recurringEventId: "her-work" }));
+    if (dow(d) === 2) events.push(E(d, 19, 30, 21, 0, "Zouk class with Bruno", "joint", { recurringEventId: "zouk-tue" }));
+    if (dom(d) === 1) events.push(E(d, 9, 0, 9, 15, "Pay the Visa bill", "junyan", { recurringEventId: "visa" }));
+  }
+  events.push(E(-27, 10, 0, 11, 0, "Car service: winter tires"), E(-23, 18, 30, 21, 0, "Mom's birthday dinner at Scaramouche"), E(-16, 16, 0, 16, 45, "Haircut"),
+    E(-12, 20, 0, 23, 30, "Halloween party at Sam's"), E(-9, 14, 0, 15, 0, "Dentist"), E(-5, 13, 0, 16, 0, "Recital rehearsal at the studio"),
+    E(2, 20, 0, 21, 30, "Dinner with Mom and Dad at Pai"), E(6, 15, 0, 16, 0, "Dress fitting", "caney"), E(8, 9, 0, 21, 0, "Toronto Zouk Festival: workshops"),
+    E(13, 10, 0, 11, 0, "Accountant: year-end papers"), E(16, 19, 30, 21, 0, "Book club"), E(20, 8, 5, 9, 25, "Flight to Montreal (AC 412)"), A(14, 3, "Mom visits"), A(23, 1, "Renew car insurance"));
+  events = events.filter((x) => x.allDay || x.title === "Sleep" || Math.floor((Date.parse(x.start) - day0.getTime()) / 86400000) !== 10);
+}
 const tasks = [];
 let places = [];
 const commuteNotes = [], commuteFiles = {}, commuteRoutes = [];   // still-api /quest/commute/*, in memory
