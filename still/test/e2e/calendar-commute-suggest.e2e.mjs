@@ -3,7 +3,7 @@
 // Covered, on a computer and a phone width: they show before a Location plan and a remembered-name plan; none before a plan at Home, after a
 // Commute block, after a plan at the same place, or for staff and read-only calendars; no directions, places-search or weather request is
 // sent while they are on screen (and exactly one GET /quest/places is); a failed places load is quiet; Accept writes a real Commute (same
-// times, Joint Plans) and the suggestion is gone; Skip hides it for good (after a reload too); the new Settings switch turns them off and on
+// times, Joint Plans) and the suggestion is gone; Cancel hides it for that day (after a reload too); the new Settings switch turns them off and on
 // and leaves the four routine suggestions alone; gym sessions share one place taught once ("Remember for every gym session"), the accepted
 // block is Walk and its To shows the place's name over its address. The clock is fixed (page.clock) and every event is a fixed instant.
 // Not covered: WebKit (not installed for this Playwright) and a real iPhone. Not part of `node --test`: it needs playwright-core.
@@ -186,14 +186,14 @@ try {
       check(`${label}: the trip home block's panel: From is the place he is leaving (Tutoring's), To is Home`, /7 Hill St, Toronto/.test(fromH) && /^Home\b/.test(toH), fromH + " | " + toH);
       await closeSheet();
 
-      // 4. Skip: hides it, and it stays hidden after a reload
+      // 4. Cancel: hides it, and it stays hidden after a reload
       const choir = await openGhost("2026-11-26", "To Choir");
       check(`${label}: the Choir suggestion opens`, !!choir);
       await tap("#pSkip"); await sleep(600);
-      check(`${label}: Skip hides it`, !(await whys("2026-11-26")).includes("To Choir") && /Skipped/.test(await toastText()));
+      check(`${label}: Cancel hides it and says "Cancelled for that day" with Undo`, !(await whys("2026-11-26")).includes("To Choir") && /^Cancelled for that day\s*Undo$/.test(await toastText()), await toastText());
       await load();
       check(`${label}: ...and after a reload it stays hidden (kept in this browser)`, !(await whys("2026-11-26")).includes("To Choir") && (await whys("2026-11-26")).length === 1 && (await whys("2026-11-26"))[0] === "To Studio hour 1");
-      check(`${label}: ...the skip is kept with the other suggestions' skips`, await page.evaluate((id) => !!JSON.parse(localStorage.getItem("cal-routine-skip") || "{}")[id], choir.id));
+      check(`${label}: ...the cancel is kept with the other suggestions' cancels`, await page.evaluate((id) => !!JSON.parse(localStorage.getItem("cal-routine-skip") || "{}")[id], choir.id));
 
       // 5. the Settings switch
       await openSettings();

@@ -33,10 +33,10 @@ test("the computer panel has a Location box wired to the same places list as the
   assert.match(pick, /CalCommute\.locationText\(/, "a pick fills the box with the same text as on the phone");
   assert.match(pick, /#pLoc/, "and it can fill the computer box");
 });
-test("the box is disabled on a read-only calendar and on a suggestion, and the plain location line is dropped when the box shows", () => {
+test("the box is disabled on a read-only calendar and not drawn for a suggestion, and the plain location line is dropped when the box shows", () => {
   const tag = pEvent.match(/<input[^>]*id="pLoc"[^>]*>/)[0];
   assert.match(tag, /\$\{dis\}|disabled/, "disabled by the same switch as the title");
-  assert.match(pEvent, /ev\.ghost \|\| !canEdit/, "a suggestion is not edited here");
+  assert.match(pEvent, /\$\{ev\.ghost \? "" : `<div class="field"><label class="lbl" style="margin:0" for="pLoc">/, "a suggestion's panel has no Location box (Junyan, 2026-11-28: title, time, calendar, Cancel and Accept)");
   assert.doesNotMatch(pEvent, /ev\.location \? esc\(ev\.location\)/, "no second printing of the location in the lines");
 });
 test("Save puts the location in a new event and in a changed one, through the one rule", () => {
