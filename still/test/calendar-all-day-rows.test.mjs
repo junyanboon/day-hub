@@ -83,6 +83,15 @@ test("an event below the second row is hidden on every day it covers, and counte
   assert.deepEqual(out.more, [0, 0, 2, 2, 0, 0, 0]);
 });
 
+test("a staircase of three: the one pushed below the second row stays behind \"more\" on each of its days, also on a day with only two events", () => {
+  /* A known edge, kept on purpose: a bar keeps one row on every day, so B (third row) cannot step up on Wednesday, where only C and B
+     fall. Wednesday reads "C, 1 more" and the list behind "1 more" names B. Google Calendar lays this case out the same way. */
+  const out = C.allDayRows(WEEK, [ev("A", "2026-11-23", "2026-11-25"), ev("B", "2026-11-24", "2026-11-26"), ev("C", "2026-11-23", "2026-11-26")], 2);
+  assert.deepEqual(lines(out), ["C r0 c0 x3", "A r1 c0 x1 >"]);
+  assert.deepEqual(out.more, [0, 2, 1, 0, 0, 0, 0], "Tuesday hides A and B, Wednesday hides B");
+  assert.deepEqual(out.rows, [2, 2, 2, 0, 0, 0, 0]);
+});
+
 test("the slice's own picture: his three days, Caney's two days over them, and a one-day pill on his first day all show, in two rows", () => {
   const stay = ev("Stay at FICTION", "2026-11-24", "2026-11-27"), hers = ev("Caney at her mom's", "2026-11-25", "2026-11-27", { calId: "caney" }), pill = ev("Pay rent", "2026-11-24", "2026-11-25");
   const out = C.allDayRows(WEEK, [stay, pill, hers], 2);

@@ -192,6 +192,24 @@ try {
     const mt = m.items.filter((x) => x.text === "Montreal trip");
     check("phone, Month: the trip is one chip across the cells of Thu 26 to Sat 28", mt.length === 1 && near(mt[0].l, m.cells["2026-11-26"].l, 8) && near(mt[0].r, m.cells["2026-11-28"].r, 8), mt[0] ? `chip ${r1(mt[0].l)} to ${r1(mt[0].r)}, cells ${r1(m.cells["2026-11-26"].l)} to ${r1(m.cells["2026-11-28"].r)}` : `${mt.length} chips`);
     await shot(page, "phone-month-bars");
+    /* a bar never hangs below the day header. Mon 23, Tue 24 and Wed 25 have no all-day event, so the header is short. A finger drags
+       Thu 26 (the trip, Pay hydro) half into view and holds: the short header cuts Thursday's pill off, and it cuts the bars off too. */
+    await page.evaluate(() => setN(3)); await go(page, "2026-11-23");
+    const short = await look(page);
+    await touch("touchStart", [{ x: x0, y }]);
+    for (let i = 1; i <= 12; i++) { await touch("touchMove", [{ x: x0 - (0.6 * dw) * i / 12, y }]); await sleep(16); }
+    await sleep(120);
+    const hang = await page.evaluate(() => {
+      const view = document.querySelector("#view").getBoundingClientRect(), gut = document.querySelector("#strip .gut").getBoundingClientRect().right;
+      const head = document.querySelector('.day[data-day="2026-11-23"] .dhead').getBoundingClientRect();
+      const on = [...document.querySelectorAll("#strip .pill.adbar")].map((el) => ({ el, r: el.getBoundingClientRect() })).filter(({ r }) => r.right > gut + 20 && r.left < view.right - 20);
+      const low = on.filter(({ r }) => r.bottom > head.bottom + 2);
+      const hit = low.filter(({ el, r }) => { const at = document.elementFromPoint(Math.max(r.left, gut) + 12, r.top + r.height / 2); return !!at && at.closest(".adbar") === el; });
+      return { head: head.height, on: on.length, low: low.length, hanging: hit.map(({ el }) => el.textContent.trim()) };
+    });
+    check("finger down, days with no all-day event, the trip's day half in view: no bar shows below the short header", short.hh === 46 && hang.on >= 1 && !hang.hanging.length, `header ${hang.head}px (--hh ${short.hh}); ${hang.on} bars in view, ${hang.low} reach below the header; showing there: ${hang.hanging.join(", ") || "none"}`);
+    for (let i = 1; i <= 6; i++) { await touch("touchMove", [{ x: x0 - 0.6 * dw + (0.6 * dw) * i / 6, y }]); await sleep(16); }
+    await touch("touchEnd", []); await sleep(600);
     check("phone: no page errors", !errors.length, errors.join(" | "));
     await ctx.close(); if (old) await old.ctx.close();
   }
@@ -250,6 +268,17 @@ try {
     check("Month: every chip sits inside its week's cells, under the date", m.items.length > 0 && m.items.every((x) => x.t >= x.rowTop + 14 && x.b <= x.rowBottom), m.items.filter((x) => !(x.t >= x.rowTop + 14 && x.b <= x.rowBottom)).map((x) => `${x.text} ${r1(x.t)}-${r1(x.b)} in ${r1(x.rowTop)}-${r1(x.rowBottom)}`).join("; "));
     check("Month: no timed line sits under a chip", !m.overlaps.length, m.overlaps.join("; "));
     await shot(page, "computer-month-bars");
+    /* the pointer over a cell lights the cell up; the chip that crosses that cell must stay on top of it (also in a cell of the next month, which is faded) */
+    const dot = async (x, y) => (await page.screenshot({ clip: { x: Math.round(x) - 3, y: Math.round(y) - 3, width: 6, height: 6 } })).toString("base64");
+    for (const [name, chip, day] of [["the trip over Fri 27", mt[0], "2026-11-27"], ["the stay over Tue Dec 1", ms[1], "2026-12-01"]]) {
+      if (!chip) { check(`Month: the pointer over a cell does not cover ${name}`, false, "no chip"); continue; }
+      const x = c[day].l + c[day].w * 0.7, y = (chip.t + chip.b) / 2;
+      await page.mouse.move(4, 4); await sleep(150); const calm = await dot(x, y);
+      await page.mouse.move(c[day].l + c[day].w / 2, chip.rowBottom - 8); await sleep(150); const over = await dot(x, y);
+      const lit = await page.evaluate((k) => document.querySelector(`.mday[data-k="${k}"]`).matches(":hover"), day);
+      check(`Month: the pointer over a cell does not cover ${name}`, lit && calm === over, lit ? (calm === over ? "the chip's fill is unchanged" : "the chip's fill changed under the pointer's cell") : "the cell is not under the pointer");
+    }
+    await page.mouse.move(4, 4);
     if (mt[0]) { await page.mouse.click(c["2026-11-27"].l + c["2026-11-27"].w / 2, (mt[0].t + mt[0].b) / 2); await sleep(600); }
     check("Month: a click on the chip over Fri 27 still opens that day", await page.evaluate(() => S.n === 3 && S.cur === "2026-11-27"), await page.evaluate(() => `${S.n} days from ${S.cur}`));
     check("computer: no page errors", !errors.length, errors.join(" | "));

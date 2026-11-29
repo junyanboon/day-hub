@@ -282,8 +282,10 @@ body.touch .pane{overflow-x:clip}
    multiple day they should be merged across the dates"). The bars live in one layer over the day headers (.adlayer, a child of the strip, so
    they move with the day columns on a swipe or a sideways scroll, and slide under the hour gutter). Each day's header keeps an empty
    line (.adsp) where a bar passes, so a one-day pill sits on the row C.allDayRows gave it; placeBars() reads the bar's top from that line.
-   --bc: the bar's first column, --bn: how many columns, --br: its row. .cl / .cr: the event carries on before / after this piece. */
-.adlayer{position:sticky;top:0;z-index:6;width:0;height:0;flex:none;align-self:flex-start}
+   --bc: the bar's first column, --bn: how many columns, --br: its row. .cl / .cr: the event carries on before / after this piece.
+   The layer is cut off at the header's height (--hh), as a pill inside a header is: while the days slide, a bar of a day that is coming
+   into view never hangs below a header that is still short. */
+.adlayer{position:sticky;top:0;z-index:6;width:0;height:0;flex:none;align-self:flex-start;clip-path:inset(0 -100000px calc(var(--hh) * -1) -100000px)}
 .adsp{display:block;flex:none;font-size:11.5px;font-weight:600;padding:3px 7px;white-space:nowrap;overflow:hidden;visibility:hidden}
 .pill.adbar{--pad:6px;--pl:calc(1px + var(--pad));--pr:var(--pad);position:absolute;top:calc(45px + var(--br) * 25px);left:calc(var(--gut) + var(--bc) * var(--dw) + var(--pl));width:calc(var(--bn) * var(--dw) - var(--pl) - var(--pr));overflow:clip}
 .strip.tight .pill.adbar{--pad:3px}
@@ -392,11 +394,12 @@ div.month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-templa
 .mday .p.ad.her{background:none;color:var(--her-ink);box-shadow:inset 1px 0 0 color-mix(in srgb,var(--her-ink) var(--her-edge),transparent)}
 /* Month: an all-day event over several days is one chip across the cells of its week, and carries on in the next week's row (wf22). The
    chip (.mbar) is a child of the month grid laid over its cells; each cell keeps an empty line (.msp, not an event line .p) on the chip's row, and placeMonthBars()
-   reads the chip's top from it. A tap goes through the chip to the day under it, as a tap on a cell always did. */
+   reads the chip's top from it. A tap goes through the chip to the day under it, as a tap on a cell always did. z-index 1 keeps the chip
+   painted over its cells (one under the pointer, a faded one of the next month) and under the sticky weekday names (.mh, 2). */
 .mday .msp{visibility:hidden;font-size:11.5px;padding:1px 5px;white-space:nowrap;overflow:hidden}
 /* today's date sits in a filled box 2px taller than a plain date; its cell gives those 2px back, so a chip across today and the days beside it sits on one line in all of them */
 .mday.today .n{margin-bottom:1px}
-div.month>.mbar{align-self:start;min-width:0;margin:0 5px 0 6px;pointer-events:none;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:1px 5px;border-radius:4px;background:color-mix(in srgb,var(--c) var(--tint),var(--chip));color:var(--ink)}
+div.month>.mbar{z-index:1;align-self:start;min-width:0;margin:0 5px 0 6px;pointer-events:none;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:1px 5px;border-radius:4px;background:color-mix(in srgb,var(--c) var(--tint),var(--chip));color:var(--ink)}
 div.month>.mbar.her{background:none;color:var(--her-ink);box-shadow:inset 1px 0 0 color-mix(in srgb,var(--her-ink) var(--her-edge),transparent)}
 div.month>.mbar.cl{margin-left:0;border-top-left-radius:0;border-bottom-left-radius:0}div.month>.mbar.cr{margin-right:0;border-top-right-radius:0;border-bottom-right-radius:0}
 div.month>.mbar.out{opacity:.4}
@@ -1599,6 +1602,7 @@ let dw = 200, stripDays = [];
 /* How far along the strip under a date (6 am to 10 pm) a minute of the day falls: 0 at or before 6 am, 1 at or after 10 pm. */
 const stripAt = (min) => Math.max(0, Math.min(1, (min - 360) / 960));
 function strip(v) {
+  barGeo = [];   // the old bars are about to go; size() reads the new ones once the view has a width
   const t = today(), nowW = C.wall(Date.now(), S.tz), nowY = atMin(nowW.min);
   v.style.setProperty("--H", S.h + "px");
   const days = stripDays = Array.from({ length: WIN }, (_, i) => C.addDays(S.win0, i));
@@ -1616,12 +1620,12 @@ function strip(v) {
     ${two() ? `<div class="second"><div class="corner" title="Times in ${esc(zoneName(S.tz2))}"><span>${esc(zoneName(S.tz2))}</span></div><div class="hours">${hours(S.tz2)}</div></div>` : ""}</div>`;
   /* All-day rows (wf22): an event over several days is one bar in the layer above the headers; a one-day event stays a pill in its
      day's own header, on the row the layout gave it, with an empty line wherever a bar passes. At most 2 rows, then "N more". */
-  const lay = C.allDayRows(days, allDay, 2), cls = (a) => `k-${a.k}${a.ghost ? " ghost" : ""}${C.isHers(a, calOf(a.calId)) ? " her" : ""}`;
-  const lines = days.map((k, c) => Array.from({ length: lay.rows[c] }, (_, r) => (lay.more[c] && r === 1 ? `<button class="pill more" data-allday="${k}">${lay.more[c]} more</button>` : `<span class="adsp" data-r="${r}" aria-hidden="true">&nbsp;</span>`)));
+  const lay = C.allDayRows(days, allDay, AD_ROWS), cls = (a) => `k-${a.k}${a.ghost ? " ghost" : ""}${C.isHers(a, calOf(a.calId)) ? " her" : ""}`;
+  const lines = days.map((k, c) => Array.from({ length: lay.rows[c] }, (_, r) => (lay.more[c] && r === AD_ROWS - 1 ? `<button class="pill more" data-allday="${k}">${lay.more[c]} more</button>` : `<span class="adsp" data-r="${r}" aria-hidden="true">&nbsp;</span>`)));
   let bars = "";
   for (const b of lay.bars) {
     if (!C.manyDays(b.ev)) { lines[b.col][b.row] = `<button class="pill ${cls(b.ev)}" data-key="${esc(keyOf(b.ev))}">${esc(b.ev.title)}</button>`; continue; }
-    bars += `<button class="pill adbar ${cls(b.ev)}${b.cutL ? " cl" : ""}${b.cutR ? " cr" : ""}" data-key="${esc(keyOf(b.ev))}" data-day="${days[b.col]}" data-r="${b.row}" style="--bc:${b.col};--bn:${b.span};--br:${b.row}"><span class="bt">${esc(b.ev.title)}</span></button>`;
+    bars += `<button class="pill adbar ${cls(b.ev)}${b.cutL ? " cl" : ""}${b.cutR ? " cr" : ""}" data-key="${esc(keyOf(b.ev))}" data-day="${days[b.col]}" data-r="${b.row}" aria-label="${esc(`${b.ev.title}, ${dayLabel(b.ev.start)} to ${dayLabel(C.addDays(b.ev.end, -1))}`)}" style="--bc:${b.col};--bn:${b.span};--br:${b.row}"><span class="bt">${esc(b.ev.title)}</span></button>`;
   }
   h = `<div class="adlayer">${bars}</div>` + h;
   days.forEach((k, c) => {
@@ -1665,7 +1669,9 @@ function size() {
 }
 /* The all-day bars (wf22). placeBars: each bar's top is read from the empty line its first day's header keeps for it, so the bar sits
    exactly where a pill on that row sits, at any width. barGeo remembers where each bar starts (px from the first day of the strip) and
-   how much room its title has, so pinBars only writes. */
+   how much room its title has, so pinBars only writes, and only when a title's place changes. */
+const AD_ROWS = 2;      // all-day rows a day header shows; the last one reads "N more" when a day has more
+const BAR_TITLE = 24;   // px of title a bar always keeps in view when it starts before the first day on screen
 let barGeo = [];
 function placeBars(gutW) {
   const st = $("#strip"); if (!st) { barGeo = []; return; }
@@ -1680,14 +1686,16 @@ function placeBars(gutW) {
     have moved from the strip's first day; `ms`: the slide's time (touch), so the title glides with the days. */
 function pinBars(x, ms = 0) {
   for (const b of barGeo) {
-    const off = Math.max(0, Math.min(x - b.left, b.room - 24));
+    const off = Math.max(0, Math.min(x - b.left, b.room - BAR_TITLE));
+    if (off === b.off) continue;   // most bars are off screen or not cut: nothing to write on a scroll or a finger move
+    b.off = off;
     b.bt.style.maxWidth = Math.max(0, b.room - off) + "px";
     if (!TOUCH) continue;   // a computer: the title is sticky (CSS); only its room changes
     b.bt.style.transition = ms ? `transform ${ms}ms cubic-bezier(.2,.7,.2,1)` : "none";
     b.bt.style.transform = off ? `translateX(${off}px)` : "";
   }
 }
-/** The day header is as tall as the shown days need: one line, plus a row per all-day event (at most 2). */
+/** The day header is as tall as the shown days need: the date line, plus the all-day rows of the fullest shown day (at most AD_ROWS). */
 function fitHead() {
   const v = $("#view"), i = dayDiff(S.cur, S.win0), n = S.n === "m" ? 0 : S.n;
   let rows = 0;
@@ -1978,6 +1986,7 @@ function goToday(smooth = true) {
   if (S.n !== "m") $("#view").scrollTo({ top: Math.max(0, C.wall(Date.now(), S.tz).min / 60 * S.h - 220), behavior: smooth ? "smooth" : "auto" });
 }
 function monthView(v) {
+  barGeo = [];   // no day strip in Month: nothing for pinBars to write to
   const first = S.cur.slice(0, 8) + "01", s = C.weekStart(first), t = today(), mo = first.slice(5, 7);
   const evs = [...eventsFor(s, C.addDays(s, 41)), ...ghosts()].filter((e) => !isStaff(e) && !e.auto);
   const allDay = evs.filter((e) => e.allDay), cls = (a) => `k-${a.k}${C.isHers(a, calOf(a.calId)) ? " her" : ""}`;
@@ -2009,8 +2018,9 @@ function monthView(v) {
 }
 /** Month: each chip across several cells sits on the empty line its first cell keeps for it (the same top a chip in the cell has). */
 function placeMonthBars() {
-  const read = $$("div.month > .mbar").map((el) => {
-    const cell = document.querySelector(`.mday[data-k="${el.dataset.k}"]`), sp = cell && cell.querySelector(`.msp[data-r="${el.dataset.r}"]`);
+  const mo = $("div.month"); if (!mo) return;
+  const read = [...mo.querySelectorAll(":scope > .mbar")].map((el) => {
+    const cell = mo.querySelector(`.mday[data-k="${el.dataset.k}"]`), sp = cell && cell.querySelector(`.msp[data-r="${el.dataset.r}"]`);
     return { el, top: sp && cell.offsetHeight ? sp.getBoundingClientRect().top - cell.getBoundingClientRect().top : null };
   });
   for (const b of read) if (b.top != null) b.el.style.marginTop = b.top + "px";
