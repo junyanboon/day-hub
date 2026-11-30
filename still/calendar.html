@@ -13,8 +13,8 @@
 <meta name="apple-mobile-web-app-title" content="Calendar">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Calendar</title>
-<script src="calendar-core.js?v=48"></script>
-<script src="calendar-commute.js?v=12"></script>
+<script src="calendar-core.js?v=49"></script>
+<script src="calendar-commute.js?v=13"></script>
 <script src="cards-vault.js?v=2"></script><script src="cards.js?v=7"></script>
 <script src="deep-list.js?v=1"></script>
 <script src="quest-trips.js?v=20261121a" data-helpers></script>
@@ -1262,7 +1262,7 @@ if (TOUCH) for (const g of ["gesturestart", "gesturechange"]) document.addEventL
    which shows this build, the phone's answers and a log of every day change with its cause. Until then CalHook.on is
    null and diag() does nothing. BUILD names this copy of the page, so a screenshot proves which copy ran: change it on
    every change to this page or calendar-readout.js (the date plus a letter). */
-const BUILD = "2026-11-29m no suggested by lines";
+const BUILD = "2026-11-30a gone once the start passes";
 const CalHook = window.CalHook = { BUILD, on: null };
 const diag = (kind, msg) => { if (CalHook.on) CalHook.on(kind, msg); };
 /* The iPhone home screen app's fit (2026-11-12): html.hs in a home screen app on touch, html.hsfill and --hsgap when
@@ -1441,53 +1441,63 @@ const bdayChip = (k) => { const n = birthdaysOn(k).length; return n ? `<button c
     calendar "cards". They come from his locked cards, not Google, and a tap opens the Cards page. While the cards are
     locked the pills say only that something is due ("Card payment due"), with no card names. */
 function cardEvents(fromDay, toDay) { return window.Cards ? window.Cards.calEvents(store, fromDay, toDay, today()) : []; }
+/* A server suggestion whose start has passed is not drawn either (slice 03, e6), the calendar's own ones are dropped in autoGhosts. It still
+   keeps its room in that fitting (autoGhosts reads S.sugg, not this list), so nothing slides into its place. */
 function ghosts() {
+  const now = Date.now();
   return S.sugg.filter((g) => g.status === "open" && !SGCUT.has(g.id)).map((g) => ({ ...g, ghost: true,
     s: g.allDay ? null : Date.parse(g.start), e: g.allDay ? null : Date.parse(g.end), k: C.kindOf({ title: g.title, kind: g.kind, calName: calOf(g.calId).name }) }))
+    .filter((g) => g.allDay || !(g.s < now))
     .concat(S.autoG);
 }
 /* The day's own blocks (C.routineBlocks): Domestic, and Wind Down, Sleep and Morning Routine back to back, suggested on
-   today and later days from his free time (today's Domestic and Commute suggestions stay after their time has passed, d68 and d70). They are worked out here, not stored: Accept writes the event to his own
+   today and later days from his free time; each one goes once its start passes (slice 03, e6). They are worked out here, not stored: Accept writes the event to his own
    calendar, Skip is kept in this browser for that day (Junyan, 2026-11-21; 2026-11-28, "9 yes"). Settings can turn them off. */
 const RSKIP = "cal-routine-skip";
 const ownCal = () => S.cals.find((c) => c.writable && c.name === "Junyan") || homeCal();
 function routineSkips() { try { return JSON.parse(store.get(RSKIP) || "{}"); } catch { return {}; } }
-function autoGhosts(days, evs) {
-  if (!authed()) return [];
+/** days: the days on screen. The events are read here from the day before the first one, so that night's Sleep and the next morning's
+    Morning Routine are worked out from the same plans every time. */
+function autoGhosts(days) {
+  if (!authed() || !days.length) return [];
   const cm0 = CM.places !== null || CM.placesTried;   // the Commute suggestions wait for the places read to finish (found or failed), so none flashes up and goes
   const cal = S.routine && ownCal(), cmCal = S.cmSuggest && cm0 && homeCal(); if (!cal && !cmCal) return [];
-  const t = today(), now = Date.now(), skip = routineSkips(), want = [];
+  const t = today(), now = Date.now(), skip = routineSkips(), want = [], lead = C.addDays(days[0], -1), evs = eventsFor(lead, days[days.length - 1]);
   /* his own time: timed plans on calendars he can write, not studio shifts (they are other people's) and not Caney's calendar (cs12, Junyan, 2026-11-29:
      "12 suggestions can go on top of Caney's blocks"), so her blocks never shorten, move or hide one of his suggestions */
   const mine = evs.filter((e) => !e.allDay && !e.ghost && calOf(e.calId).writable && !/staff/i.test(calOf(e.calId).name) && !C.isCaneyCal(calOf(e.calId)));
-  /* ends: a block that is dropped once its end has passed (the night blocks and meals; Domestic and Commute stay, d70 and d68). The drop comes after
-     the fitting below, so a past block keeps its room and nothing slides into its place. */
-  const add = (b, d, c, ends) => want.push({ id: `auto:${b.key}:${d}`, auto: true, ghost: true, status: "open", allDay: false, calId: c.id, title: b.title, kind: b.kind, k: b.kind,
-    s: b.s, e: b.e, by: "the calendar", why: b.why, ends });
-  for (const d of days) {
-    if (d < t) continue;
+  const add = (b, d, c) => want.push({ id: `auto:${b.key}:${d}`, auto: true, ghost: true, status: "open", allDay: false, calId: c.id, title: b.title, kind: b.kind, k: b.kind,
+    s: b.s, e: b.e, by: "the calendar", why: b.why });
+  /* The night before counts too (slice 03): yesterday's routine holds this morning's Morning Routine, and the day before the first one on screen
+     holds that day's. Its own Domestic, meals and Commutes are never on screen, so only its routine is worked out. Each block keeps its room in the
+     fitting below even once its start has passed, so Domestic never pops up under a Morning Routine that has started (story 9). */
+  for (const d of [lead, ...days]) {
+    if (d < C.addDays(t, -1)) continue;
     const a = C.instant(d, 0, S.tz), z = C.instant(C.addDays(d, 2), 0, S.tz);   // that day and the next morning only
     for (const b of cal ? C.routineBlocks(d, mine.filter((e) => e.e > a && e.s < z), S.tz, { bedtime: S.bedtime }) : []) {
-      if (!skip[`auto:${b.key}:${d}`]) add(b, d, cal, b.key !== "domestic");   // Domestic stays after its time has passed, so it can be accepted late (d70)
+      if (!skip[`auto:${b.key}:${d}`] && (d >= t || b.key !== "domestic")) add(b, d, cal);
     }
+    if (d < t || d === lead) continue;
     /* Meals he has not put in the day (Junyan, 2026-11-27): Super Veggie right after Morning Routine, Nutty Pudding near 12:30, Dinner near 6 pm, each left out
-       when the day already has one by that name or no free time fits. Same Daily blocks switch; a past meal is dropped, like Wind Down. */
+       when the day already has one by that name or no free time fits. Same Daily blocks switch. */
     const ma = C.instant(C.addDays(d, -1), 0, S.tz);
     for (const b of cal ? C.mealBlocks(d, mine.filter((e) => e.e > ma && e.s < z), S.tz, { bedtime: S.bedtime }) : []) {
-      if (!skip[`auto:${b.key}:${d}`]) add(b, d, cal, true);
+      if (!skip[`auto:${b.key}:${d}`]) add(b, d, cal);
     }
     /* A Commute block before each plan away from Home (Junyan, 2026-11-25, d48): worked out here from the Location text and the places he
        taught, so drawing one asks Google for nothing; Accept writes it to the calendar new events go to, and only opening it asks for directions. */
     for (const b of cmCal ? CalCommute.commuteSuggestions({ day: d, events: mine, remembered: CM.places || [], home: cmHome(), tz: S.tz, now }) : []) {
-      if (!skip[`auto:${b.key}:${d}`]) add(b, d, cmCal, false);   // an earlier Commute suggestion stays until the day ends (d68; the rule already drops past days)
+      if (!skip[`auto:${b.key}:${d}`]) add(b, d, cmCal);
     }
   }
   /* Suggestions never overlap (slice 02, C.placeSuggestions): every one is fitted at once, by clock time, round his own blocks and the server's
      suggestions (they keep their time like a real block). Each shows its earliest free piece of 15 minutes or more inside its wanted time, else it is
-     not drawn. start and end are the shown time, so Accept saves what he sees. */
+     not drawn. start and end are the shown time, so Accept saves what he sees. Then the clock (slice 03; Junyan, 2026-11-28: "yes if it passes it
+     will just disappear", e6, which reverses d70 and d68): one whose shown start has passed is not drawn, Domestic and Commute too, but it kept its
+     room in the fitting, so the clock moving on never makes another one appear, grow or shift. */
   const server = S.sugg.filter((g) => g.status === "open" && !SGCUT.has(g.id) && !g.allDay).map((g) => ({ s: Date.parse(g.start), e: Date.parse(g.end) }));
-  return C.placeSuggestions([...mine, ...server], want).filter((g) => !g.hidden && !(g.ends && g.e <= now))
-    .map(({ ends, ...g }) => ({ ...g, start: new Date(g.s).toISOString(), end: new Date(g.e).toISOString() }));
+  return C.placeSuggestions([...mine, ...server], want, now).filter((g) => !g.hidden)
+    .map((g) => ({ ...g, start: new Date(g.s).toISOString(), end: new Date(g.e).toISOString() }));
 }
 /** Studio shifts: timed events on a Staff Scheduling calendar. They sit in the slim rail, not as blocks. */
 const isStaff = (e) => S.rail && !e.ghost && !e.allDay && /staff/i.test(calOf(e.calId).name);
@@ -1653,8 +1663,8 @@ function strip(v) {
   v.style.setProperty("--H", S.h + "px");
   const days = stripDays = Array.from({ length: WIN }, (_, i) => C.addDays(S.win0, i));
   const evs = eventsFor(days[0], days[WIN - 1]);
-  S.autoG = autoGhosts(days, evs);
-  const gh = ghosts();
+  S.autoG = autoGhosts(days);
+  const gh = S.drawnG = ghosts();
   const allDay = [...evs.filter((e) => e.allDay), ...gh.filter((g) => g.allDay)];
   const timed = [...evs.filter((e) => !e.allDay), ...gh.filter((g) => !g.allDay)];
   /* The night blocks float (Junyan, 2026-11-27): each is drawn once, in the column of the day it starts, and the columns grow below midnight
@@ -1757,6 +1767,14 @@ function tickNow() {
   const l = $("#nowlbl"); if (l) l.textContent = nowText(w.min);
   const sh = $("#shade"); if (sh) sh.style.height = y;
   const st = $("#nowshape"); if (st) st.style.setProperty("--nowfrac", String(stripAt(w.min)));
+}
+/* A drawn suggestion whose start has passed goes without a reload (slice 03): the half-minute tick, and the page coming back to the front (a phone
+   that slept throttles the tick), redraw the day once one has passed. Not under a finger (drag, swipe, pinch) and not while that suggestion's own
+   panel or sheet is open: it goes when the panel closes. */
+function dropPassed() {
+  if (S.page !== "cal" || S.n === "m" || dragging || swiping || pinch || (S.tab === "event" && S.ev && S.ev.ghost)) return;
+  const now = Date.now();
+  if ((S.drawnG || []).some((g) => !g.allDay && g.s < now)) render();
 }
 const keyOf = (e) => (e.ghost ? "g|" : "e|") + e.calId + "|" + e.id;
 function findByKey(key) {
@@ -2043,7 +2061,7 @@ function monthView(v) {
      Caney's. No timed thing is written. How full a day is still counts all of his own timed things, the suggested ones too; Caney's are her day,
      not his. The calendar's own suggested blocks are worked out here for the six weeks (S.autoG holds only the days the day view last drew), and
      only for the line. */
-  const mine = [...evs, ...autoGhosts(days, real)].filter((e) => !e.allDay && !C.isHers(e, calOf(e.calId)));
+  const mine = [...evs, ...autoGhosts(days)].filter((e) => !e.allDay && !C.isHers(e, calOf(e.calId)));
   const allDay = evs.filter((e) => e.allDay), cls = (a) => `k-${a.k}${C.isHers(a, calOf(a.calId)) ? " her" : ""}`;
   let h = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map((x) => `<div class="mh">${x}</div>`).join("");
   for (let w = 0; w < 6; w++) {
@@ -4261,7 +4279,7 @@ function setup() {
     else if (t.id === "pDel") { const ev = S.ev, sh = !!(S.form && S.form.sheet); panel("now"); if (sh) document.body.classList.remove("popen"); deleteEvent(ev); }
     else if (t.id === "pAcc") {   // the time shown now (slice 02): a refit since the panel opened may have moved it, or hidden it (then nothing is saved)
       const g = S.ev.auto ? findByKey(keyOf(S.ev)) : S.ev;
-      if (!g) { closeSheet(); toast("That suggestion no longer fits, so nothing was added"); }
+      if (!g) { closeSheet(); toast(S.ev.s < Date.now() ? "Its time has passed, so nothing was added" : "That suggestion no longer fits, so nothing was added"); }
       else acceptSugg(g, { calId: $("#pCal").value, title: $("#pTitle").value.trim() || S.ev.title });
     }
     else if (t.id === "pSkip") skipSugg(S.ev);
@@ -4345,8 +4363,9 @@ function setup() {
   wireSwipe($("#view")); wirePinch($("#view")); wirePacking(); tripWire(); dlWire();
   addEventListener("resize", function onResize() { size(); placeMonthBars(); });
   addEventListener("focus", () => { if (S.tab !== "event" && authed()) { refresh(); loadSide(); } });
-  setInterval(() => { showLook(); tickNow(); if (S.tab === "now" && S.page === "cal" && !dragging) paintPanel(); renderRail(); }, 30000);
+  setInterval(() => { showLook(); tickNow(); dropPassed(); if (S.tab === "now" && S.page === "cal" && !dragging) paintPanel(); renderRail(); }, 30000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) showLook(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) dropPassed(); });   // a phone that slept: a passed suggestion goes at once (slice 03)
   document.addEventListener("visibilitychange", () => { if (document.hidden) sgFlush(); });
   addEventListener("pagehide", sgFlush);
 }

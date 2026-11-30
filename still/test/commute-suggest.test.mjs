@@ -131,10 +131,10 @@ test("when the block before ends inside the 30 minutes the suggestion starts whe
   assert.equal(d.e - d.s, 30 * MIN, "ended well before: the full 30");
 });
 
-test("d68: on today's date the suggestion stays after its event has started or ended; a day before today has none", () => {
+test("the wanted Commute does not hang on the clock within the day (the page hides it once its start passes, slice 03); a day before today has none", () => {
   const e = dm({ location: "388 Carlaw Ave" });
   for (const now of ["2026-11-26T15:00:00Z", "2026-11-26T15:30:00Z", "2026-11-26T22:45:00Z", "2026-11-27T04:59:00Z"]) {
-    assert.equal(one([e], { now: at(now) }).length, 1, "still shown at " + now + " (until the day ends in Toronto)");
+    assert.equal(one([e], { now: at(now) }).length, 1, "still worked out at " + now + ", so it keeps its room; C.placeSuggestions hides it");
   }
   assert.equal(one([e], { now: at("2026-11-26T14:59:00Z") }).length, 1, "one minute before it starts");
   assert.equal(one([e], { now: at("2026-11-27T05:00:00Z") }).length, 0, "the day is over (midnight in Toronto): a past day shows none");
@@ -235,8 +235,8 @@ test("the To line shows the place's name over its address when one was picked, f
 
 test("page: the second switch, the load of places, the suggestion draw, the gym wording and the stamps", () => {
   const html = fs.readFileSync(fileURLToPath(new URL("../calendar.html", import.meta.url)), "utf8");
-  assert.match(html, /const BUILD = "2026-11-29m no suggested by lines";/);
-  assert.match(html, /calendar-commute\.js\?v=12/);
+  assert.match(html, /const BUILD = "2026-11-30a gone once the start passes";/);
+  assert.match(html, /calendar-commute\.js\?v=13/);
   assert.match(html, /calendar-core\.js\?v=\d+"/, "the core moved on (d70 Domestic)");
   assert.match(html, /id="cmSuggSw"/);
   assert.match(html, /stSwitch\("Commute blocks", `<input type="checkbox" role="switch" id="cmSuggSw"/, "the switch reads Commute blocks since the Settings cards (Junyan, 2026-11-28, li7)");
@@ -365,16 +365,17 @@ test("d67: a trip home never overlaps a 'To X' suggestion; it stops at the day's
   assert.equal(home(run([dm({})])).length, 0, "a plan with no place needs none");
 });
 
-test("d67: the page draws it from the same switch, Skip and calendar as the To suggestions, and Domestic stays after it has passed", () => {
+test("d67: the page draws it from the same switch, Skip and calendar as the To suggestions; slice 03: every suggestion goes once its start passes (d68 and d70 reversed)", () => {
   const html = fs.readFileSync(fileURLToPath(new URL("../calendar.html", import.meta.url)), "utf8");
   const draw = html.slice(html.indexOf("function autoGhosts"), html.indexOf("/** Studio shifts"));
   assert.match(draw, /CalCommute\.commuteSuggestions\(/, "one call draws both kinds, behind S.cmSuggest, skip[id] and homeCal()");
-  // slice 02: the clock drop comes after the fitting (C.placeSuggestions), read from each block's "ends" flag
-  assert.match(draw, /add\(b, d, cal, b\.key !== "domestic"\)/, "an ended Domestic stays; the night blocks still go");
-  assert.match(draw, /!\(g\.ends && g\.e <= now\)/);
+  // slice 03 (Junyan, 2026-11-28: "yes if it passes it will just disappear", e6): one clock rule, in C.placeSuggestions after the fitting
+  assert.match(draw, /C\.placeSuggestions\(\[\.\.\.mine, \.\.\.server\], want, now\)\.filter\(\(g\) => !g\.hidden\)/);
+  assert.doesNotMatch(draw, /ends/, "no block keeps its own clock rule (the night blocks and meals at their end, Domestic d70, Commute d68)");
+  assert.doesNotMatch(draw, /until the day ends|accepted late/i, "the d68 and d70 comments are gone");
   const commuteLoop = draw.slice(draw.indexOf("commuteSuggestions"));
-  assert.match(commuteLoop, /if \(!skip\[`auto:\$\{b\.key\}:\$\{d\}`\]\) add\(b, d, cmCal, false\);/, "an earlier Commute suggestion is not hidden by the clock; a skipped one is");
-  assert.match(draw, /C\.routineBlocks\(d, mine\.filter\(\(e\) => e\.e > a && e\.s < z\), S\.tz, \{ bedtime: S\.bedtime \}\)/, "the routine search no longer takes the clock");
+  assert.match(commuteLoop, /if \(!skip\[`auto:\$\{b\.key\}:\$\{d\}`\]\) add\(b, d, cmCal\);/, "a skipped Commute is not drawn");
+  assert.match(draw, /C\.routineBlocks\(d, mine\.filter\(\(e\) => e\.e > a && e\.s < z\), S\.tz, \{ bedtime: S\.bedtime \}\)/, "the routine search does not take the clock");
 });
 
 test("d67: an accepted trip home block opens with From the place he is leaving and To Home", () => {

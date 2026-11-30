@@ -212,7 +212,7 @@
   const RX_WIND = /\b(wind.?down|bedtime)\b/i, RX_SLEEP = /\bsleep\b/i, RX_MORNING = /\bmorning routine\b/i;
   /** Suggested blocks for one day. events: his own timed events {title, s, e} in ms (no all-day, no studio shifts, no
       suggestions), covering the day and the next morning. Domestic is searched over the whole day from 9 am, today included,
-      so it stays where it was and can be accepted late (Junyan, 2026-11-25, d70). Returns [{key, kind, title, s, e, why}]; a block he already has (by title) is left out, the rest keep their times. */
+      so it never moves as the day goes (the page hides it once its start passes, slice 03, e6). Returns [{key, kind, title, s, e, why}]; a block he already has (by title) is left out, the rest keep their times. */
   /* Bedtime (Junyan, 2026-11-27, d3: "3 11pm is bed time"): the night starts at bedtime, not 8 hours before the morning. Minutes after
      midnight; a pick before noon (12:30 am) is after midnight, on the next calendar day. */
   const BEDTIME = { default: 23 * 60, choices: [21 * 60, 21 * 60 + 30, 22 * 60, 22 * 60 + 30, 23 * 60, 23 * 60 + 30, 24 * 60, 24 * 60 + 30, 25 * 60] };
@@ -262,7 +262,7 @@
       why: sleepEnd - sleepStart < R.sleep * M ? `${h(sleepEnd - sleepStart)}, ${sleepEnd === latestWake ? "the evening runs late" : "your own wind down runs late"}` : "8 hours" });
     if (!has(RX_MORNING, d1, n1)) out.push({ key: "morning", kind: "yoga", title: "Morning Routine", s: mStart, e: mEnd2,
       why: sleepEnd === latestWake ? (first ? `Before ${first.title}` : "Before your day starts") : "Right after you wake" });
-    // Domestic (d70): the EARLIEST free window of 30 min or more between 9 am and wind down, an hour long when the hour fits there,
+    // Domestic: the EARLIEST free window of 30 min or more between 9 am and wind down, an hour long when the hour fits there,
     // else the window's length rounded down to 15 minutes. Today is searched from 9 am too, so the block does not move as the day goes.
     if (!has(RX_DOMESTIC, d0, d1)) {
       const q = 15 * M, from = Math.ceil(instant(day, R.dayFrom, tz) / q) * q, to = Math.min(windStart, d1);
@@ -340,9 +340,13 @@
      Nothing is moved later than its wanted end or earlier than its wanted start, and nothing grows. ---- */
   const PLACE_MIN = 15;
   const PLACE_RANK = { commute: 1, wind: 2, yoga: 2, cook: 3, home: 4 };
+  /* Then the clock (suggestions slice 03; Junyan, 2026-11-28: "yes if it passes it will just disappear", e6, which reverses d70 and d68): after
+     the fitting, a suggestion whose SHOWN start is before now is hidden (passed: true), Domestic and Commute too. It keeps its room in the fitting,
+     so the clock moving on never makes another one appear, grow or shift; only his own acts refit the rest. */
   /** fixed: blocks that keep their time ({s, e} ms): his own real blocks and the server's suggestions. sugg: [{id, kind, s, e, ...}] wanted times.
-      Returns one copy per suggestion, in the order given, with wantS and wantE (the wanted time) and s and e (the shown time), or hidden: true. */
-  function placeSuggestions(fixed, sugg) {
+      now: ms (left out: nothing has passed). Returns one copy per suggestion, in the order given, with wantS and wantE (the wanted time) and s and
+      e (the shown time), or hidden: true (with passed: true when it had room but its start is before now). */
+  function placeSuggestions(fixed, sugg, now) {
     const M = 60000, busy = (fixed || []).filter((x) => x.e > x.s).map((x) => [x.s, x.e]);
     const out = (sugg || []).map((g) => ({ ...g, wantS: g.s, wantE: g.e }));
     const rank = (o) => PLACE_RANK[o.kind] || 9;
@@ -363,6 +367,7 @@
       if (!p) { o.hidden = true; continue; }
       o.s = p[0]; o.e = p[1]; busy.push(p);
     }
+    for (const o of out) if (!o.hidden && o.s < now) { o.hidden = true; o.passed = true; }
     return out;
   }
 

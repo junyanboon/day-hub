@@ -45,7 +45,7 @@ test("Domestic: the first free hour after 9 am; less when no hour is free; none 
   assert.equal(by(C.routineBlocks(DAY, packed, TO)).domestic, undefined);
 });
 
-test("d70: Domestic takes the EARLIEST free window of 30 min or more, an hour when it fits, else the window rounded down to 15", () => {
+test("Domestic takes the EARLIEST free window of 30 min or more, an hour when it fits, else the window rounded down to 15", () => {
   // his day: nothing free from 9 am until 11:30, then 11:30 to noon free before the 12 pm Drive
   const day = [ev("Work", DAY, 9, 0, 11, 30), ev("Drive", DAY, 12, 0, 12, 30), ev("Samba", DAY, 12, 30, 14, 0), ev("Pickup", DAY, 14, 0, 14, 30), ev("Nutty pudding", DAY, 15, 0, 16, 0)];
   const d = by(C.routineBlocks(DAY, day, TO)).domestic;
@@ -60,7 +60,7 @@ test("d70: Domestic takes the EARLIEST free window of 30 min or more, an hour wh
   assert.equal(m50.e - m50.s, 45 * 60000);
 });
 
-test("d70: today is searched from 9 am too, so the suggestion stays where it was (the clock is no longer an input)", () => {
+test("today is searched from 9 am too, so Domestic never moves as the day goes (the clock is not an input; the page hides it once its start passes, slice 03)", () => {
   assert.equal(C.routineBlocks.length, 3, "routineBlocks(day, events, tz): no now");
   assert.equal(hm(by(C.routineBlocks(DAY, [], TO)).domestic.s), "21 9:00 am");
 });

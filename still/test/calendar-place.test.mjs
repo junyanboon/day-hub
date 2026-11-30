@@ -98,18 +98,81 @@ test("no result starts before or ends after its wanted time, none grows, and non
   }
 });
 
-test("placeSuggestions takes no clock and leaves its input alone", () => {
-  assert.equal(C.placeSuggestions.length, 2);
+test("placeSuggestions has no clock of its own (now is passed in) and leaves its input alone", () => {
+  assert.equal(C.placeSuggestions.length, 3, "placeSuggestions(fixed, sugg, now)");
   const g = sg("Dinner", "cook", FRI, 18, 0, 19, 0), copy = { ...g };
-  C.placeSuggestions([real("Call", FRI, 18, 0, 18, 30)], [g]);
+  C.placeSuggestions([real("Call", FRI, 18, 0, 18, 30)], [g], at(FRI, 18, 40));
   assert.deepEqual(g, copy);
+  assert.equal(shown(place([], [g])["Dinner"]), "27 6:00 pm to 27 7:00 pm", "no now: nothing has passed");
+});
+
+/* ---- slice 03, "A suggestion is gone once its start passes" (Junyan, 2026-11-28: "yes if it passes it will just disappear", e6; d70 and d68
+   reversed). After the fitting, a suggestion whose shown start is before now is not drawn, but it keeps its room, so the clock moving on never
+   makes another one appear, grow or shift (story 9). ---- */
+const placeAt = (now, r, s) => Object.fromEntries(C.placeSuggestions(r, s, now).map((o) => [o.id, o]));
+const lateMorning = () => [
+  sg("Morning Routine", "yoga", FRI, 8, 45, 9, 45),
+  sg("Domestic", "home", FRI, 9, 0, 10, 0),
+  sg("Super Veggie", "cook", FRI, 9, 45, 10, 45),
+];
+
+test("at 9:01 am the 8:45 Morning Routine and the 9:00 Domestic are gone and the 9:45 Super Veggie stays", () => {
+  const p = placeAt(at(FRI, 9, 1), [], lateMorning());
+  assert.equal(shown(p["Morning Routine"]), "hidden");
+  assert.equal(shown(p.Domestic), "hidden");
+  assert.equal(shown(p["Super Veggie"]), "27 9:45 am to 27 10:45 am");
+  // a Domestic that was drawn at 9:00 (a free morning) goes at 9:01 too: it no longer stays to be accepted late (d70 reversed)
+  const free = placeAt(at(FRI, 9, 1), [], [sg("Domestic", "home", FRI, 9, 0, 10, 0)]);
+  assert.equal(shown(free.Domestic), "hidden");
+  assert.equal(free.Domestic.passed, true, "gone because its start passed, not for want of room");
+  assert.equal(shown(placeAt(at(FRI, 8, 59), [], [sg("Domestic", "home", FRI, 9, 0, 10, 0)]).Domestic), "27 9:00 am to 27 10:00 am", "a minute before: still drawn");
+});
+
+test("at 4:01 pm the 4:00 Commute is gone and the 4:45 one stays (d68 reversed: no Commute stays until the day ends)", () => {
+  const p = placeAt(at(FRI, 16, 1), [real("Dentist", FRI, 16, 30, 16, 45), real("Class", FRI, 17, 15, 18, 0)], [
+    sg("Commute 4", "commute", FRI, 16, 0, 16, 30),
+    sg("Commute 445", "commute", FRI, 16, 45, 17, 15),
+  ]);
+  assert.equal(shown(p["Commute 4"]), "hidden");
+  assert.equal(shown(p["Commute 445"]), "27 4:45 pm to 27 5:15 pm");
+});
+
+test("on his late morning at 8:50 am Morning Routine is gone and Domestic does NOT appear at 9:00 (its room is kept)", () => {
+  const p = placeAt(at(FRI, 8, 50), [], lateMorning());
+  assert.equal(shown(p["Morning Routine"]), "hidden");
+  assert.equal(p["Morning Routine"].passed, true);
+  assert.equal(shown(p.Domestic), "hidden", "Morning Routine still holds 9:00 to 9:45, Super Veggie 9:45 to 10:45");
+  assert.equal(shown(p["Super Veggie"]), "27 9:45 am to 27 10:45 am");
+});
+
+test("the clock reads the SHOWN start, not the wanted one: a shortened Nutty Pudding drawn 12:45 is still there at 12:40", () => {
+  const pud = [sg("Nutty Pudding", "cook", FRI, 12, 30, 13, 0)], rbc = [real("RBC", FRI, 12, 15, 12, 45)];
+  assert.equal(shown(placeAt(at(FRI, 12, 40), rbc, pud)["Nutty Pudding"]), "27 12:45 pm to 27 1:00 pm");
+  assert.equal(shown(placeAt(at(FRI, 12, 46), rbc, pud)["Nutty Pudding"]), "hidden");
+});
+
+test("as the clock moves on, no suggestion still drawn ever changes its time, and none appears that was hidden before", () => {
+  const kinds = ["commute", "wind", "yoga", "cook", "home"];
+  let seed = 11; const rnd = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
+  for (let round = 0; round < 200; round++) {
+    const fixed = Array.from({ length: rnd(4) }, (_, i) => { const s = 360 + rnd(64) * 15; return { title: "r" + i, s: at(FRI, 0, s), e: at(FRI, 0, s + 15 + rnd(8) * 15) }; });
+    const sugg = Array.from({ length: 1 + rnd(8) }, (_, i) => { const s = 360 + rnd(64) * 15; return { id: "g" + i, kind: kinds[rnd(5)], s: at(FRI, 0, s), e: at(FRI, 0, s + 15 + rnd(8) * 15) }; });
+    const none = place(fixed, sugg);
+    for (let m = 360; m <= 1440; m += 5) {
+      const now = at(FRI, 0, m), p = placeAt(now, fixed, sugg);
+      for (const id of Object.keys(p)) {
+        if (p[id].hidden) { if (!none[id].hidden) assert.ok(none[id].s < now, `${id} hidden at ${hm(now)} but its start ${hm(none[id].s)} has not passed`); continue; }
+        assert.ok(!none[id].hidden && p[id].s === none[id].s && p[id].e === none[id].e && p[id].s >= now, `${id} at ${hm(now)} moved or appeared`);
+      }
+    }
+  }
 });
 
 test("the page: BUILD names this copy, the core file's cache tag moved on, and a suggestion's panel has no Shortened line (Junyan, 2026-11-29: \"dropp that suggested and short from stuff this is obvious to me\")", async () => {
   const { readFileSync } = await import("node:fs");
   const html = readFileSync(new URL("../calendar.html", import.meta.url), "utf8");
-  assert.match(html, /const BUILD = "2026-11-29m no suggested by lines";/);
-  assert.match(html, /<script src="calendar-core\.js\?v=48"><\/script>/);
+  assert.match(html, /const BUILD = "2026-11-30a gone once the start passes";/);
+  assert.match(html, /<script src="calendar-core\.js\?v=49"><\/script>/);
   assert.doesNotMatch(html, /so nothing overlaps/);
   assert.doesNotMatch(html, /function shortLine/);
   assert.doesNotMatch(html, /Suggested by/, "no suggestion, the server's included, shows a Suggested by line (cs13)");
