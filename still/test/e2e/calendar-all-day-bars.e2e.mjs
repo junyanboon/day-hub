@@ -296,7 +296,7 @@ function month(page) {
     const els = [...document.querySelectorAll("div.month .p.ad")].filter((el) => getComputedStyle(el).visibility !== "hidden");
     const items = els.map((el) => { const cs = getComputedStyle(el), b = box(el), mid = (b.t + b.b) / 2, row = Object.values(cells).find((c) => mid >= c.t && mid <= c.b) || { t: 0, b: 0 };
       return { text: el.textContent.trim(), cell: el.closest(".mday")?.dataset.k || "", ...b, color: cs.color, bg: cs.backgroundColor, rowTop: row.t, rowBottom: row.b }; });
-    const lines = [...document.querySelectorAll(".mday .p:not(.ad), .mday .more")].map((el) => ({ text: el.textContent.trim(), ...box(el) }));
+    const lines = [...document.querySelectorAll(".mday .more")].map((el) => ({ text: el.textContent.trim(), ...box(el) }));
     const overlaps = [];
     for (const x of items) for (const y of lines) if (x.l < y.r - 1 && y.l < x.r - 1 && x.t < y.b - 1 && y.t < x.b - 1) overlaps.push(`${x.text} over ${y.text}`);
     const probe = document.createElement("i"); probe.style.color = "var(--her-ink)"; document.body.append(probe); const herInk = getComputedStyle(probe).color; probe.remove();

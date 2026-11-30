@@ -359,23 +359,21 @@ try {
     /* ---- Month ---- */
     /* slice 03 (wf22): an all-day event over several days is one chip across its cells, a child of the month grid itself, so the
        all-day chips are read from the whole month (.month .p.ad), not only from inside the day cells */
-    /* slice 04 (wf27): Month writes only what stands out, so the daily things have no dot there any more: 23 dots of 7 types, where it was 40 or more */
-    await page.keyboard.press("m"); await has(page, [".mday .p.ad:not(.her)", ".mday .p.ad.her", ".mday .p.her i", ".mday .p:not(.ad):not(.her) i"]);
+    /* slice 04 (wf38): Month writes only all-day things, so no timed thing has a dot there any more: the chips and bars are all its colour */
+    await page.keyboard.press("m"); await has(page, [".mday .p.ad:not(.her)", ".mday .p.ad.her"]);
     const month = await page.evaluate(([face, blueHex, , , greyHex]) => {
       OC.face(face);
-      const blue = OC.hex(blueHex), grey = OC.hex(greyHex), chip = OC.probe("var(--chip)"), dots = [...document.querySelectorAll(".mday .p:not(.ad):not(.her)")], ad = [...document.querySelectorAll(".month .p.ad:not(.her)")], adHer = [...document.querySelectorAll(".month .p.ad.her")], hers = [...document.querySelectorAll(".mday .p.her i")];
+      const blue = OC.hex(blueHex), grey = OC.hex(greyHex), chip = OC.probe("var(--chip)"), ad = [...document.querySelectorAll(".month .p.ad:not(.her)")], adHer = [...document.querySelectorAll(".month .p.ad.her")];
       const line = (p) => OC.herLine(p, blue);
-      return { dots: dots.length, kinds: [...new Set(dots.map(OC.kind))], dotCols: [...new Set(dots.map((d) => OC.rgb(OC.paint(d.querySelector("i"), "backgroundColor"))))], blue: OC.rgb(blue),
+      return { timed: document.querySelectorAll("div.month .p:not(.ad)").length, dotEls: document.querySelectorAll("div.month .p i").length,
         ad: ad.length, adKinds: [...new Set(ad.map(OC.kind))], adFills: [...new Set(ad.map((a) => OC.rgb(OC.paint(a, "backgroundColor"))))], adBlue: ad.every((a) => OC.share(OC.paint(a, "backgroundColor"), chip, blue) > 0 && OC.css(a, "boxShadow") === "none"),
         adReads: Math.min(...ad.map((a) => OC.ratio(OC.paint(a, "color"), OC.paint(a, "backgroundColor")))),
         adHer: adHer.length, adHerTitles: [...new Set(adHer.map((a) => a.textContent))].join(" | "), adHerOk: adHer.every((a) => OC.same(OC.paint(a, "color"), grey, 0.6) && OC.paint(a, "backgroundColor")[3] === 0 && line(a)), adHerReads: Math.min(...adHer.map((a) => OC.ratio(OC.paint(a, "color"), OC.behind(a)))),
-        adHerRead: adHer[0] ? `ink ${OC.rgb(OC.paint(adHer[0], "color"))} fill ${OC.css(adHer[0], "backgroundColor")} shadow ${OC.css(adHer[0], "boxShadow")}` : "none",
-        hers: hers.length, hersBlue: hers.some((h) => OC.same(OC.paint(h, "backgroundColor"), blue)), hersRead: [...new Set(hers.map((h) => OC.rgb(OC.paint(h, "backgroundColor"))))].join(" | ") };
+        adHerRead: adHer[0] ? `ink ${OC.rgb(OC.paint(adHer[0], "color"))} fill ${OC.css(adHer[0], "backgroundColor")} shadow ${OC.css(adHer[0], "boxShadow")}` : "none" };
     }, args);
-    check(`${look}: Month: every dot of his is the blue, whatever the type`, month.dots >= 23 && month.kinds.length >= 6 && month.dotCols.length === 1 && month.dotCols[0] === month.blue, `${month.dots} dots, ${month.kinds.length} types, colours ${month.dotCols.join(" | ")}`);
+    check(`${look}: Month: no timed thing is written, so there is no dot to colour`, month.timed === 0 && month.dotEls === 0, `${month.timed} timed lines, ${month.dotEls} dots`);
     check(`${look}: Month: his all-day chip is the same quiet card (one soft blue fill, no bar) and reads 4.5 to 1 or better (${month.adReads})`, month.ad >= 2 && month.adFills.length === 1 && month.adBlue && month.adReads >= 4.5, `${month.ad} chips, types ${month.adKinds.join(" ")}, fills ${month.adFills.join(" | ")}`);
     check(`${look}: Month: Caney's all-day chip takes her look (oc2): her grey ${greyHex}, no fill, her thin grey line, no blue, and it reads 3 to 1 or better (${month.adHerReads})`, month.adHer >= 2 && month.adHerOk && month.adHerReads >= 3, `Caney: ${month.adHer} chips (${month.adHerTitles}): ${month.adHerRead}`);
-    check(`${look}: Month: Caney's dot is still grey, not blue`, month.hers >= 2 && !month.hersBlue, `Caney: month dot ${month.hersRead}`);
 
     /* ---- Settings: no Block types (oc1) ---- */
     await clickIn(page, '.ptabs [data-p="set"]'); await has(page, ["#pbody .st-card", "#pbody button[data-look]"]);

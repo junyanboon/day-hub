@@ -218,36 +218,8 @@
   const BEDTIME = { default: 23 * 60, choices: [21 * 60, 21 * 60 + 30, 22 * 60, 22 * 60 + 30, 23 * 60, 23 * 60 + 30, 24 * 60, 24 * 60 + 30, 25 * 60] };
   function bedtimeOf(raw) { const n = Math.round(Number(raw)); return raw != null && raw !== "" && Number.isFinite(n) && n >= 0 && n < 1440 ? n : BEDTIME.default; }
 
-  /* ---- Month: only what stands out (Junyan, 2026-11-29, wf27: "27 B"; wf28: "28 yes" to "hide what repeats on 3 or more days a
-     week; weekly and monthly things show; an all-day event always shows") ---- */
-  const EVERYDAY_DAYS = 3;   // on this many days of one Monday to Sunday week, a thing is everyday
-  /** The name a title groups under: capitals and spaces do not matter, and the goal tracker's count ("Work block · 🎯 1/3") is not part of it. */
-  const sameName = (title) => String(title || "").replace(/\s*·\s*🎯\s*\d+\s*\/\s*\d+\s*$/u, "").trim().replace(/\s+/g, " ").toLowerCase();
-  /** The events Month writes. days: the day keys on screen in order, Monday first (whole weeks). events: as the page holds them
-      ({ title, calId, allDay, s, e, recurringEventId, ghost }). Gives the events that stand out, the same objects in the order given.
-      An all-day event always stands out. A suggested (dashed) timed block is never written. A timed event is left out when it is
-      everyday: its series (the feed's recurringEventId, on every copy of a repeat) lands on 3 or more days of any one week on
-      screen, or the events with its title on its calendar do. The second half is for the calendar's own daily blocks (Sleep,
-      Morning Routine, Wind Down, meals): Accept saves each as an event of its own with no series id (wf40); opts.sameTitle: false
-      turns it off. Nothing is decided by a type guessed from the title (block types are gone, oc1). */
-  function standOut(days, events, tz, opts = {}) {
-    const byTitle = opts.sameTitle !== false, col = new Map(days.map((d, i) => [d, i]));
-    /* an event with no title has no name to share: it is never grouped by title, only by its series id */
-    const keys = (ev) => { const name = byTitle ? sameName(ev.title) : ""; return [ev.recurringEventId ? "id|" + ev.recurringEventId : "", name ? `t|${ev.calId}|${name}` : ""].filter(Boolean); };
-    const seen = new Map();   // key -> week on screen -> the days it lands on
-    for (const ev of events) {
-      if (ev.allDay || ev.ghost) continue;
-      const i = col.get(wall(ev.s, tz).day); if (i === undefined) continue;
-      for (const k of keys(ev)) {
-        if (!seen.has(k)) seen.set(k, new Map());
-        const wk = seen.get(k), w = Math.floor(i / 7);
-        if (!wk.has(w)) wk.set(w, new Set());
-        wk.get(w).add(i);
-      }
-    }
-    const everyday = (k) => seen.has(k) && [...seen.get(k).values()].some((d) => d.size >= EVERYDAY_DAYS);
-    return events.filter((ev) => ev.allDay || (!ev.ghost && !keys(ev).some(everyday)));
-  }
+  /* ---- Month: how full a day is. Month writes only all-day things (Junyan, 2026-11-29, wf38: "let's drop all but allday activities
+     actually"), so no rule picks timed things for it any more; the thin line in each day's box still measures them. ---- */
   /* The day window Month measures on: 6 am to 10 pm, the same one the strip under each date draws (stripAt in calendar.html;
      a unit test holds the two together). */
   const DAY_FROM = 6 * 60, DAY_TO = 22 * 60;
@@ -703,7 +675,7 @@
   const clock = (min) => { const h = Math.floor(min / 60) % 24; return `${h % 12 || 12}:${String(min % 60).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 
   root.CalCore = { wall, instant, offset, addDays, dowOf, weekStart, isoWeek, addMonths, monthKey, monthsFor,
-    KINDS, MODES, modeOf, guessKind, kindOf, layout, pieces, coversDay, manyDays, allDayRows, standOut, dayFull, DAY_FROM, DAY_TO, routineBlocks, mealBlocks, mealIcon, MEALS, ROUTINE, BEDTIME, bedtimeOf, nightIcon, floats, floatPiece, tailHours, orderBetween, groupOf, dropTask, blockMinutes, hm, dur, SWIPE, swipeLock, swipeCommit, HOUR, pinchHeight, hourMin, pinchMinute, pinchScroll, cardFit, cardTime, startHour, LOOKS, lookId, startLook, LOOK_RESET, placeOf, sunTimes, sunHalf, lookFace, tripCards, tripLinks, homeFit, homeShift,
+    KINDS, MODES, modeOf, guessKind, kindOf, layout, pieces, coversDay, manyDays, allDayRows, dayFull, DAY_FROM, DAY_TO, routineBlocks, mealBlocks, mealIcon, MEALS, ROUTINE, BEDTIME, bedtimeOf, nightIcon, floats, floatPiece, tailHours, orderBetween, groupOf, dropTask, blockMinutes, hm, dur, SWIPE, swipeLock, swipeCommit, HOUR, pinchHeight, hourMin, pinchMinute, pinchScroll, cardFit, cardTime, startHour, LOOKS, lookId, startLook, LOOK_RESET, placeOf, sunTimes, sunHalf, lookFace, tripCards, tripLinks, homeFit, homeShift,
     sheetForm, sheetWhen, sheetPatch, locationPatch, sheetLength, sheetLen, sheetStart, sheetEnd, sheetDay, sheetEndDay, sheetAllDay, notesRich, notesText, dayText, clock, toMin };
 })(typeof window !== "undefined" ? window : globalThis);
 

@@ -1,12 +1,11 @@
-// Month shows only what stands out (Junyan, 2026-11-29, wf25: "th emonth view is kind of useless"; wf27: "27 B"; wf28: "28 yes" to
-// "hide what repeats on 3 or more days a week; weekly and monthly things show; an all-day event always shows"; wf29: "29 two", a
-// title may run onto two lines). Checked in a real browser on a phone 375 wide and a computer 1280 wide:
-//   a day's box writes all-day things first, then the timed ones that stand out by start time, with no clock times; everyday things
-//   (a daily series, and the calendar's own daily blocks saved with no series id) and suggested blocks are not written; "N more"
-//   counts only what stands out; a title takes at most two lines; a thin line at the foot of the box shows how full the day is
-//   (the share of 6 am to 10 pm his timed things cover, the calendar's own suggested blocks included; none on an empty day); one
-//   line of help under the grid; a tap on a day still opens 3 days; a week row is one height; nothing
-//   scrolls sideways; and the line is the look's own grey in all three faces.
+// Month writes only all-day things (Junyan, 2026-11-29, wf25: "th emonth view is kind of useless"; then, after his iPhone look at the
+// first build, wf38 at 7:49 pm: "let's drop all but allday activities actually"). Checked in a real browser on a phone 375 wide and a
+// computer 1280 wide:
+//   a day's box writes only its all-day things: the bars across days and the all-day chips, as they were drawn before; no timed thing
+//   is written, one-off or repeating, his or Caney's; "N more" counts only all-day things; a thin line at the foot of the box still
+//   shows how full the day is (the share of 6 am to 10 pm his timed things cover, the calendar's own suggested blocks included; none
+//   on an empty day); one line of help under the grid; a tap on a day still opens 3 days; a week row is one height; nothing scrolls
+//   sideways; and the line is the look's own grey in all three faces.
 // Made-up data: DEV_MONTH (with DEV_ALLDAY_BARS and DEV_CANEY) in calendar-dev.mjs, today pinned to Thu Nov 12 2026.
 // Daily blocks and Commute suggestions are switched off for the minutes counted by hand, and on for one check of their own.
 // Not part of `node --test`: needs playwright-core and the test browser.
@@ -28,7 +27,10 @@ const URL_ = `${BASE}/still/calendar.html?api=${encodeURIComponent(BASE)}`;
 const SHOTS = process.env.SHOTS || "";
 const NOW = new Date("2026-11-12T17:00:00Z");   // Thu Nov 12, 12:00 in Toronto
 const HELP = "The line shows how full the day is";
-const EVERYDAY = ["Dinner", "Morning Yoga", "Wind down", "Sleep", "Morning Routine", "Her work"];
+/* timed things in the made-up month, everyday ones, weekly, monthly and one-offs, his and Caney's: none may be written */
+const TIMED = ["Dinner", "Morning Yoga", "Wind down", "Sleep", "Morning Routine", "Her work", "Zouk class with Bruno", "Pay the Visa bill", "Dentist", "Work block", "Drive", "Check-in", "Zouk WS", "Recital rehearsal at the studio", "Toronto Zouk Festival: workshops", "Dress fitting", "Caney errand", "Farmers market with Mom", "Book club", "Subway to class", "Commute", "Flight to Montreal (AC 412)", "Zouk Training"];
+/* the six one-day all-day things on Mon Nov 9 */
+const SIX = ["Renew passport", "Order costumes", "Call the landlord", "Book the hall", "Pay studio insurance", "Mail the cheques"];
 const results = [];
 const check = (name, ok, detail = "") => { results.push({ name, ok }); console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? "  (" + detail + ")" : ""}`); };
 const near = (a, b, by = 0.012) => Math.abs(a - b) <= by;
@@ -47,8 +49,8 @@ async function open(ctxOpts, look = "ink", blocks = false) {
     if (!blocks) { localStorage.setItem("cal-routine", "0"); localStorage.setItem("cal-commute-suggest", "0"); }
     addEventListener("DOMContentLoaded", () => { const s = document.createElement("style"); s.textContent = "*,*::before,*::after{transition:none!important;animation:none!important}"; document.head.appendChild(s); }); }, [look, blocks]);
   await page.goto(URL_);
-  /* the month is drawn once his events, the suggestions and the fonts are in: a one-off far from today and the suggested all-day bar */
-  await page.waitForFunction(() => [...document.querySelectorAll(".mday .p")].some((p) => p.textContent.includes("Dentist")) && [...document.querySelectorAll("div.month .p.ad")].some((p) => p.textContent.includes("Hold for recital")) && document.fonts.status === "loaded");
+  /* the month is drawn once his events, the suggestions and the fonts are in: the line on a past day (only his timed events draw one there) and the suggested all-day bar */
+  await page.waitForFunction(() => document.querySelector('.mday[data-k="2026-11-03"] .mfull') && [...document.querySelectorAll("div.month .p.ad")].some((p) => p.textContent.includes("Hold for recital")) && document.fonts.status === "loaded");
   return { ctx, page, errors };
 }
 
@@ -64,18 +66,17 @@ const read = (page) => page.evaluate(() => {
       full: full ? box(full) : null, share: full && fill ? fill.getBoundingClientRect().width / full.getBoundingClientRect().width : 0, fullCount: m.querySelectorAll(".mfull").length,
       nB: m.querySelector(".n").getBoundingClientRect().bottom, last: Math.max(0, ...[...m.querySelectorAll(".p,.more,.msp")].map((x) => x.getBoundingClientRect().bottom)) };
   }
-  const titles = [...document.querySelectorAll(".mday .p:not(.ad) .t")].map((t) => { const lh = parseFloat(getComputedStyle(t).lineHeight); return { text: t.textContent.trim(), rows: Math.round(t.getBoundingClientRect().height / lh), cutOff: t.scrollHeight > t.clientHeight + 1, lh }; });
-  const chips = [...document.querySelectorAll("div.month .p.ad")].filter((el) => getComputedStyle(el).visibility !== "hidden").map((el) => ({ text: el.textContent.trim(), bar: el.classList.contains("mbar"), ...box(el) }));
-  const under = [...document.querySelectorAll(".mday .p:not(.ad), .mday .more")].map((el) => ({ text: el.textContent.trim(), ...box(el) }));
+  const chips = [...document.querySelectorAll("div.month .p.ad")].filter((el) => getComputedStyle(el).visibility !== "hidden").map((el) => ({ text: el.textContent.trim(), bar: el.classList.contains("mbar"), her: el.classList.contains("her"), ...box(el) }));
+  const under = [...document.querySelectorAll(".mday .more")].map((el) => ({ text: el.textContent.trim(), ...box(el) }));
   const overlaps = []; for (const x of chips) for (const y of under) if (x.l < y.r - 1 && y.l < x.r - 1 && x.t < y.b - 1 && y.t < x.b - 1) overlaps.push(`${x.text} over ${y.text}`);
   const help = [...document.querySelectorAll(".mhelp")], grid = document.querySelector("div.month");
   const probe = (expr) => { const x = document.createElement("i"); x.style.color = expr; document.body.appendChild(x); const c = getComputedStyle(x).color; x.remove(); return c; };
-  const mark = document.querySelector(".mday.today .n span"), fillEl = document.querySelector(".mday .mfull i"), dot = document.querySelector(".mday .p:not(.ad):not(.her) i"), herDot = document.querySelector(".mday .p.her:not(.ad) i");
-  return { days, titles, chips, overlaps, metas: document.querySelectorAll(".mday .meta").length, text: [...document.querySelectorAll(".mday .p, div.month > .mbar")].map((p) => p.textContent.trim()),
+  const mark = document.querySelector(".mday.today .n span"), fillEl = document.querySelector(".mday .mfull i");
+  return { days, chips, overlaps, metas: document.querySelectorAll(".mday .meta").length, timedInGrid: document.querySelectorAll("div.month .p:not(.ad)").length, text: [...document.querySelectorAll(".mday .p, div.month > .mbar")].map((p) => p.textContent.trim()),
     help: help.map((h) => ({ text: h.textContent.trim(), ...box(h), shown: getComputedStyle(h).display !== "none" && h.getBoundingClientRect().height > 0 })), gridB: grid.getBoundingClientRect().bottom,
     view: { sw: view.scrollWidth, cw: view.clientWidth, sh: view.scrollHeight, ch: view.clientHeight, t: view.getBoundingClientRect().top }, docW: document.documentElement.scrollWidth, winW: innerWidth,
     today: document.querySelector(".mday.today")?.dataset.k || "", markBg: mark ? getComputedStyle(mark).backgroundColor : "", accent: probe("var(--accent)"),
-    fill: fillEl ? getComputedStyle(fillEl).backgroundColor : "", dot: dot ? getComputedStyle(dot).backgroundColor : "", herDot: herDot ? getComputedStyle(herDot).backgroundColor : "", faint: probe("var(--faint)"), n: S.n, cur: S.cur };
+    fill: fillEl ? getComputedStyle(fillEl).backgroundColor : "", faint: probe("var(--faint)"), n: S.n, cur: S.cur };
 });
 const rgb = (hex) => { const n = hex.replace("#", ""); return `rgb(${[0, 2, 4].map((i) => parseInt(n.slice(i, i + 2), 16)).join(", ")})`; };
 const rowsOf = (m) => { const by = {}; for (const [k, d] of Object.entries(m.days)) (by[Math.round(d.t)] = by[Math.round(d.t)] || []).push({ k, ...d }); return Object.values(by); };
@@ -84,23 +85,23 @@ const rowsOf = (m) => { const by = {}; for (const [k, d] of Object.entries(m.day
 function common(m, where) {
   const all = Object.keys(m.days).sort();
   check(`${where}: six weeks, Mon Oct 26 to Sun Dec 6`, all.length === 42 && all[0] === "2026-10-26" && all[41] === "2026-12-06", `${all.length} days, ${all[0]} to ${all[41]}`);
-  const everyday = m.text.filter((t) => EVERYDAY.includes(t));
-  check(`${where}: no everyday thing is written (${EVERYDAY.join(", ")})`, everyday.length === 0, [...new Set(everyday)].join(", "));
-  check(`${where}: a plain day (Wed Nov 4) writes nothing and has no "more"`, m.days["2026-11-04"].lines.length === 0 && !m.days["2026-11-04"].more, JSON.stringify(m.days["2026-11-04"].lines));
-  /* Tue Nov 17 has a chip and five timed things: three are written, the class is one of its "2 more" */
-  check(`${where}: the weekly class is written on the five Tuesdays with room for it`, ["2026-10-27", "2026-11-03", "2026-11-10", "2026-11-24", "2026-12-01"].every((k) => m.days[k].timed.includes("Zouk class with Bruno")) && m.text.filter((t) => t === "Zouk class with Bruno").length === 5 && m.days["2026-11-17"].more === "2 more", `${m.text.filter((t) => t === "Zouk class with Bruno").length} written; Nov 17 ${m.days["2026-11-17"].more}`);
-  check(`${where}: the monthly bill shows on the 1st of each month`, same(m.days["2026-11-01"].timed, ["Pay the Visa bill"]) && m.days["2026-12-01"].timed[0] === "Pay the Visa bill" && m.text.filter((t) => t === "Pay the Visa bill").length === 2, JSON.stringify([m.days["2026-11-01"].timed, m.days["2026-12-01"].timed]));
-  check(`${where}: one-offs are written, by start time (Tue Nov 3: Dentist at 2, then the class at 7:30)`, same(m.days["2026-11-03"].lines, ["Dentist", "Zouk class with Bruno"]) && same(m.days["2026-11-07"].lines, ["Recital rehearsal at the studio"]) && same(m.days["2026-11-20"].lines, ["Toronto Zouk Festival: workshops"]), JSON.stringify([m.days["2026-11-03"].lines, m.days["2026-11-07"].lines, m.days["2026-11-20"].lines]));
-  check(`${where}: all-day things come first, then timed ones by start time (Sun Nov 15 under its bar, Mon Nov 16)`, same(m.days["2026-11-16"].lines, ["Zouk WS", "Lambada WS", "Solo Battle WS"]) && same(m.days["2026-11-15"].lines, ["Caney away", "Pay rent", "Drive"]) && m.days["2026-11-15"].more === "1 more" && m.chips.some((c) => c.text === "Stay at FICTION" && c.bar && c.t < m.days["2026-11-15"].full.t && near(c.l, m.days["2026-11-15"].l, 8)), JSON.stringify([m.days["2026-11-16"].lines, m.days["2026-11-15"].lines]));
+  const novBars = ["Caney at her sister's", "Conference", "Hold for recital", "Mom visits", "Montreal trip", "Stay at FICTION", "Stay at FICTION"];
+  const want = { "2026-11-12": ["Pay hydro"], "2026-11-15": ["Caney away", "Pay rent"], "2026-12-05": ["Renew car insurance"] };
+  const written = m.text.filter((t) => TIMED.includes(t)), withTimed = all.filter((k) => m.days[k].timed.length);
+  check(`${where}: no timed thing is written in any day's box, one-off or repeating, his or Caney's`, written.length === 0 && withTimed.length === 0 && m.timedInGrid === 0, `${[...new Set(written)].join(", ")} ${withTimed.join(" ")}`);
+  check(`${where}: a day with only timed things writes nothing and has no "more" (Tue Nov 3: the dentist and the class; Sat Nov 14: seven timed; Tue Nov 17: five)`, ["2026-11-03", "2026-11-04", "2026-11-14", "2026-11-17", "2026-11-20", "2026-11-28"].every((k) => m.days[k].lines.length === 0 && !m.days[k].more), JSON.stringify(["2026-11-03", "2026-11-14", "2026-11-17"].map((k) => [m.days[k].lines, m.days[k].more])));
+  check(`${where}: the all-day chips are still written, each in its own day (Pay hydro Thu Nov 12; Caney away and Pay rent Sun Nov 15; Renew car insurance Sat Dec 5), and no other day but Mon Nov 9 writes anything`, all.filter((k) => k !== "2026-11-09").every((k) => same(m.days[k].lines, want[k] || [])), JSON.stringify(all.filter((k) => m.days[k].lines.length).map((k) => [k, m.days[k].lines])));
+  check(`${where}: the bars across days are still drawn, one piece a week (Stay at FICTION, Sun Nov 15 to Tue Nov 17, is two)`, same(m.chips.filter((c) => c.bar).map((c) => c.text).sort(), novBars), JSON.stringify(m.chips.filter((c) => c.bar).map((c) => c.text).sort()));
   check(`${where}: no clock time is written in a box`, m.metas === 0 && !m.text.some((t) => /\d{1,2}:\d\d/.test(t)), m.text.filter((t) => /\d{1,2}:\d\d/.test(t)).join(", "));
-  check(`${where}: a suggested block is not written (Pack for FICTION stay); a suggested all-day event is (Hold for recital)`, !m.text.includes("Pack for FICTION stay") && m.chips.some((c) => c.text === "Hold for recital"));
-  check(`${where}: "N more" counts only what stands out (Sat Nov 14: 2 all-day and 7 timed, 4 written, "5 more")`, m.days["2026-11-14"].more === "5 more" && same(m.days["2026-11-14"].timed, ["Subway to class", "Commute"]), `${m.days["2026-11-14"].more}; ${JSON.stringify(m.days["2026-11-14"].timed)}`);
-  check(`${where}: Caney's one-off is written in her look; her daily work is not`, same(m.days["2026-11-18"].hers, ["Dress fitting"]) && same(m.days["2026-11-21"].hers, ["Caney errand"]), JSON.stringify([m.days["2026-11-18"].hers, m.days["2026-11-21"].hers]));
+  check(`${where}: a suggested block is not written (Pack for FICTION stay); a suggested all-day event is (Hold for recital, Wed Nov 18 and Thu Nov 19)`, !m.text.includes("Pack for FICTION stay") && m.chips.some((c) => c.text === "Hold for recital" && c.bar && near(c.l, m.days["2026-11-18"].l, 8) && near(c.r, m.days["2026-11-19"].r, 8)));
+  /* Mon Nov 9 has six one-day all-day things and four timed ones (yoga, the morning routine, dinner, wind down; sleep too) */
+  const nine = m.days["2026-11-09"];
+  check(`${where}: "N more" counts only all-day things (Mon Nov 9: six all-day and timed things too, four written, "2 more"); no other day has a "more"`, nine.lines.length === 4 && new Set(nine.lines).size === 4 && nine.lines.every((t) => SIX.includes(t)) && nine.more === "2 more" && all.filter((k) => m.days[k].more).join() === "2026-11-09", `${JSON.stringify(nine.lines)} ${nine.more}; more on ${all.filter((k) => m.days[k].more).join(" ")}`);
+  check(`${where}: Caney's all-day things are written in her look (her chip Sun Nov 15, her bar Fri Nov 13 and Sat Nov 14); her timed ones are not`, same(m.days["2026-11-15"].hers, ["Caney away"]) && same(m.chips.filter((c) => c.her).map((c) => c.text).sort(), ["Caney at her sister's", "Caney away"]) && m.days["2026-11-18"].lines.length === 0 && m.days["2026-11-21"].lines.length === 0, JSON.stringify(m.chips.filter((c) => c.her).map((c) => c.text)));
   check(`${where}: a multi-day all-day event is still one bar (Montreal trip, Thu 12 to Sat 14)`, m.chips.filter((c) => c.text === "Montreal trip").length === 1 && m.chips.find((c) => c.text === "Montreal trip").bar && near(m.chips.find((c) => c.text === "Montreal trip").l, m.days["2026-11-12"].l, 8) && near(m.chips.find((c) => c.text === "Montreal trip").r, m.days["2026-11-14"].r, 8));
-  check(`${where}: no timed line or "more" sits under an all-day chip`, !m.overlaps.length, m.overlaps.join("; "));
-  /* Sat Nov 28: "Conference" (Wed, Thu) holds the week's first row, so "Mom visits" (Thu to Sat) is on the second and Sat keeps an empty
-     line above it. The empty line is not one of the four written lines: the bar and all three timed things are written */
-  check(`${where}: an empty line above a bar does not use up one of the four written lines (Sat Nov 28: the bar and three timed, no "more")`, same(m.days["2026-11-28"].timed, ["Farmers market with Mom", "AGO with Mom", "Book club"]) && !m.days["2026-11-28"].more && m.chips.some((c) => c.text === "Mom visits" && c.bar && near(c.r, m.days["2026-11-28"].r, 8)), `${JSON.stringify(m.days["2026-11-28"].timed)} ${m.days["2026-11-28"].more}`);
+  check(`${where}: no "more" sits under an all-day chip`, !m.overlaps.length, m.overlaps.join("; "));
+  /* "Conference" (Wed, Thu) holds the week's first row, so "Mom visits" (Thu to Sat) is on the second and ends on Sat Nov 28 */
+  check(`${where}: a bar on the week's second row still ends on its last day (Mom visits, to Sat Nov 28)`, m.chips.some((c) => c.text === "Mom visits" && c.bar && near(c.l, m.days["2026-11-26"].l, 8) && near(c.r, m.days["2026-11-28"].r, 8)) && m.chips.find((c) => c.text === "Mom visits").t > m.chips.find((c) => c.text === "Conference").t + 8);
   /* how full: the day window is 6 am to 10 pm (960 minutes), the one the strip under each date draws. A plain weekday: Sleep and
      Morning Yoga 6:00 to 8:00 (120), Morning Routine 45, Dinner 60, Wind down to 10 pm 15 = 240 */
   const share = (k) => m.days[k].share;
@@ -117,7 +118,7 @@ function common(m, where) {
   const rows = rowsOf(m);
   check(`${where}: a week row is one height, as tall as its tallest day`, rows.length === 6 && rows.every((r) => r.length === 7 && r.every((d) => near(d.h, r[0].h, 0.5) && near(d.t, r[0].t, 0.5))), rows.map((r) => r.map((d) => r1(d.h)).join("/")).join(" | "));
   check(`${where}: nothing written in a day's box is cut off at the bottom`, all.every((k) => m.days[k].cut <= 1), all.filter((k) => m.days[k].cut > 1).map((k) => `${k} by ${m.days[k].cut}`).join(", "));
-  check(`${where}: a title takes at most two lines`, m.titles.length > 10 && m.titles.every((t) => t.rows >= 1 && t.rows <= 2), m.titles.filter((t) => t.rows > 2).map((t) => `${t.text}: ${t.rows}`).join(", "));
+  check(`${where}: an all-day chip or bar is one line high`, m.chips.length >= 13 && m.chips.every((c) => c.h >= 12 && c.h <= 20), m.chips.filter((c) => !(c.h >= 12 && c.h <= 20)).map((c) => `${c.text}: ${r1(c.h)}`).join(", "));
   check(`${where}: today's number keeps its mark`, m.today === "2026-11-12" && m.markBg === m.accent && m.markBg !== "rgba(0, 0, 0, 0)", `${m.today} ${m.markBg} vs ${m.accent}`);
 }
 
@@ -129,16 +130,17 @@ try {
     common(m, "phone");
     check("phone: nothing scrolls sideways", m.docW <= m.winW && m.view.sw <= m.view.cw, `page ${m.docW} of ${m.winW}, view ${m.view.sw} of ${m.view.cw}`);
     check("phone: a day's box is as big to tap as before (a seventh of the width, 92 or more high)", Object.values(m.days).every((d) => d.w >= 52 && d.h >= 92 && d.wide <= 0), Object.entries(m.days).filter(([, d]) => !(d.w >= 52 && d.h >= 92)).map(([k, d]) => `${k} ${r1(d.w)}x${r1(d.h)}`).join(", "));
-    const long = m.titles.find((t) => t.text === "Recital rehearsal at the studio"), short = m.titles.find((t) => t.text === "Dentist");
-    check("phone: a long title runs onto a second line and is cut there; a short one stays on one", !!long && long.rows === 2 && long.cutOff && !!short && short.rows === 1 && !short.cutOff, JSON.stringify([long, short]));
+    /* with only all-day things written, this month fits a phone screen 812 tall: the weeks share the room evenly, and only the week with six all-day things on one day (Mon Nov 9) is taller */
+    const plainRows = rowsOf(m).filter((r) => !r.some((d) => d.k === "2026-11-09"));
+    check("phone: the month fits the screen with nothing to scroll down, and the weeks without a crowded day are one height", m.view.sh <= m.view.ch + 1 && plainRows.length === 5 && plainRows.every((r) => near(r[0].h, plainRows[0][0].h, 0.5)), `view ${m.view.sh} of ${m.view.ch}; rows ${rowsOf(m).map((r) => r1(r[0].h)).join(" ")}`);
     const fest = m.days["2026-11-20"], plain = m.days["2026-11-04"];
     check("phone: the festival day's line is about four times as long as a plain day's", fest.share > plain.share * 3.5, `${r1(fest.share * 100)}% and ${r1(plain.share * 100)}%`);
 
-    /* the three faces: the line is the look's own grey, his dot the look's blue, hers grey */
-    for (const [face, name, blue, grey] of [["ink", "Ink", "#60a5fa", "#6e7686"], ["studio-day", "Studio by day", "#2563c8", "#736a5e"], ["studio-night", "Studio at night", "#60a5fa", "#8c8c8c"]]) {
+    /* the three faces: the line is the look's own grey (the chips' colours are checked in calendar-one-colour) */
+    for (const [face, name, grey] of [["ink", "Ink", "#6e7686"], ["studio-day", "Studio by day", "#736a5e"], ["studio-night", "Studio at night", "#8c8c8c"]]) {
       await page.evaluate((f) => { const r = document.documentElement; if (f === "ink") delete r.dataset.look; else r.dataset.look = f; }, face);
       const c = await read(page);
-      check(`phone, ${name}: the line is the look's grey (${grey}), his dot the look's blue (${blue}), her dot not blue`, c.fill === rgb(grey) && c.dot === rgb(blue) && !!c.herDot && c.herDot !== rgb(blue), `line ${c.fill}, dot ${c.dot}, hers ${c.herDot}`);
+      check(`phone, ${name}: the line is the look's grey (${grey})`, c.fill === rgb(grey), `line ${c.fill}`);
       if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, `month-phone-${face}.png`), scale: "css" }); }
     }
     await page.evaluate(() => { delete document.documentElement.dataset.look; });
@@ -150,25 +152,34 @@ try {
     const after = await page.evaluate(() => ({ n: S.n, cur: S.cur }));
     check("phone: a tap on Tue Nov 10 opens 3 days from that day", after.n === 3 && after.cur === "2026-11-10", JSON.stringify(after));
 
-    /* back to Month from the day view, which is scrolled well down the day: Month starts at its top, week one in full under the weekday names
-       (a week row is as tall as its tallest day now, so Month can be taller than the screen and must not keep the day view's place;
-       this sample month is taller than the 812 screen, which both checks need) */
-    const dayTop = await page.evaluate(() => { const v = document.querySelector("#view"); v.scrollTop = 600; return v.scrollTop; });
-    await page.locator('button[data-n="m"]').tap();
-    await page.waitForFunction(() => document.querySelector('.mday[data-k="2026-11-10"]'));
-    const back = await page.evaluate(() => { const v = document.querySelector("#view"), b = (el) => el.getBoundingClientRect();
-      return { top: v.scrollTop, taller: v.scrollHeight - v.clientHeight, names: b(document.querySelector("div.month .mh")).bottom, first: b(document.querySelector(".mday")).top }; });
-    check("phone: Month opened from a scrolled day view starts at its top, week one in full under the weekday names", dayTop >= 300 && back.taller > 9 && back.top === 0 && back.first >= back.names - 0.5, JSON.stringify({ dayTop, ...back }));
-    /* the same month drawn again (a refresh while he reads) keeps his place */
-    const kept = await page.evaluate(() => { const v = document.querySelector("#view"); v.scrollTop = 9; const at = v.scrollTop; render(); return { at, top: v.scrollTop }; });
-    check("phone: the same month drawn again keeps his place", back.taller > 9 && kept.at === 9 && kept.top === 9, JSON.stringify(kept));
-
-    /* December: the grid redraws for another month, the bill on the 1st and the class on Tuesdays still there */
+    /* December: the grid redraws for another month. Tue Dec 1 has the bill and the class, Wed Dec 2 a flight: none is written. Sat Dec 5 keeps its all-day chip */
     await page.evaluate(() => { S.cur = "2026-12-10"; setN("m"); });
-    await page.waitForFunction(() => document.querySelector('.mday[data-k="2026-12-29"]') && [...document.querySelectorAll(".mday .p")].some((p) => p.textContent.includes("Flight to Montreal")));
-    const dec = await read(page);
-    check("phone, December: Tue Dec 1 writes the bill then the class; Wed Dec 2 the flight then the training; no everyday thing", same(dec.days["2026-12-01"].lines, ["Pay the Visa bill", "Zouk class with Bruno"]) && same(dec.days["2026-12-02"].lines, ["Flight to Montreal (AC 412)", "Zouk Training"]) && !dec.text.some((t) => EVERYDAY.includes(t)), JSON.stringify([dec.days["2026-12-01"].lines, dec.days["2026-12-02"].lines]));
+    await page.waitForFunction(() => document.querySelector('.mday[data-k="2026-12-29"] .mfull'));
+    const dec = await read(page), decDays = Object.keys(dec.days);
+    check("phone, December: no timed thing is written (Tue Dec 1, Wed Dec 2 and every other day); Sat Dec 5 keeps its all-day chip", decDays.length === 42 && decDays.every((k) => dec.days[k].timed.length === 0 && same(dec.days[k].lines, k === "2026-12-05" ? ["Renew car insurance"] : [])) && !dec.text.some((t) => TIMED.includes(t)) && near(dec.days["2026-12-01"].share, 345 / 960), JSON.stringify(decDays.filter((k) => dec.days[k].lines.length).map((k) => [k, dec.days[k].lines])));
     check("phone, December: one line of help, a week row is one height, nothing scrolls sideways", dec.help.length === 1 && dec.help[0].text === HELP && rowsOf(dec).every((r) => r.length === 7 && r.every((d) => near(d.h, r[0].h, 0.5))) && dec.view.sw <= dec.view.cw);
+    check("phone: no page errors", errors.length === 0, errors.join(" | "));
+    await ctx.close();
+
+    /* Month can be taller than the screen (a week row is as tall as its tallest day). On a short phone screen (375 by 520, where this
+       sample month is taller than the view, which both checks need): back to Month from a day view scrolled well down the day, Month
+       starts at its top, week one in full under the weekday names; it must not keep the day view's place */
+    {
+      const short = await open({ viewport: { width: 375, height: 520 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+      await short.page.evaluate(() => { S.cur = "2026-11-10"; setN(3); });
+      await short.page.waitForFunction(() => S.n === 3 && document.querySelector("#view .strip"));
+      const dayTop = await short.page.evaluate(() => { const v = document.querySelector("#view"); v.scrollTop = 600; return v.scrollTop; });
+      await short.page.locator('button[data-n="m"]').tap();
+      await short.page.waitForFunction(() => document.querySelector('.mday[data-k="2026-11-10"]'));
+      const back = await short.page.evaluate(() => { const v = document.querySelector("#view"), b = (el) => el.getBoundingClientRect();
+        return { top: v.scrollTop, taller: v.scrollHeight - v.clientHeight, names: b(document.querySelector("div.month .mh")).bottom, first: b(document.querySelector(".mday")).top }; });
+      check("short phone: Month opened from a scrolled day view starts at its top, week one in full under the weekday names", dayTop >= 300 && back.taller > 9 && back.top === 0 && back.first >= back.names - 0.5, JSON.stringify({ dayTop, ...back }));
+      /* the same month drawn again (a refresh while he reads) keeps his place */
+      const kept = await short.page.evaluate(() => { const v = document.querySelector("#view"); v.scrollTop = 9; const at = v.scrollTop; render(); return { at, top: v.scrollTop }; });
+      check("short phone: the same month drawn again keeps his place", back.taller > 9 && kept.at === 9 && kept.top === 9, JSON.stringify(kept));
+      check("short phone: no page errors", short.errors.length === 0, short.errors.join(" | "));
+      await short.ctx.close();
+    }
     check("phone: no page errors", errors.length === 0, errors.join(" | "));
     await ctx.close();
 
@@ -189,8 +200,7 @@ try {
     const { ctx, page, errors } = await open({ viewport: { width: 1280, height: 900 } });
     const m = await read(page);
     common(m, "computer");
-    const two = m.titles.find((t) => t.text === "Zouk class with Bruno"), long = m.titles.find((t) => t.text === "Recital rehearsal at the studio");
-    check("computer: a title that fits on two lines is written in full; a longer one is cut after two", !!two && two.rows === 2 && !two.cutOff && !!long && long.rows === 2 && long.cutOff, JSON.stringify([two, long]));
+    check("computer: nothing scrolls sideways", m.docW <= m.winW && m.view.sw <= m.view.cw, `page ${m.docW} of ${m.winW}, view ${m.view.sw} of ${m.view.cw}`);
     if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, "month-computer-ink.png"), scale: "css" }); }
     const cell = m.days["2026-11-25"];
     await page.mouse.click((cell.l + cell.r) / 2, cell.b - 14);

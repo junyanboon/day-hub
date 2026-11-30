@@ -62,13 +62,13 @@ if (process.env.DEV_ALLDAY_BARS) {
   events.push(A(0, 3, "Montreal trip"), A(1, 2, "Caney at her sister's", "caney"), A(0, 1, "Pay hydro"));
   sugg.push({ id: "sg_ad", status: "open", title: "Hold for recital", start: ymd(6), end: ymd(8), allDay: true, calId: "joint", by: "Desk Hand session", why: "The recital weekend is not on the calendar yet" });
 }
-/* DEV_MONTH=1 (wf27, 2026-11-29, Month writes only what stands out): a month that looks like his. Everyday things in the two shapes
-   the real feed has: a repeating series (Morning Routine on weekdays, Caney's work) and the calendar's own blocks, which Accept saves
-   one day at a time with NO series id (Sleep every night, like the sample Dinner's neighbours Morning Yoga and Wind down). Then what
-   should stand out: a class every Tuesday and a bill on the 1st of each month (both series), and one-offs with real-length titles.
+/* DEV_MONTH=1 (2026-11-29, Month writes only all-day things, wf38): a month that looks like his. Timed things of every shape, none
+   of which Month writes: a repeating series (Morning Routine on weekdays, Caney's work), the calendar's own blocks, which Accept saves
+   one day at a time with NO series id (Sleep every night, like the sample Dinner's neighbours Morning Yoga and Wind down), a class
+   every Tuesday and a bill on the 1st of each month (both series), and one-offs with real-length titles.
    Day 8 is booked from morning to night and day 10 has nothing timed between 6 am and 10 pm (the "how full" line: long, and none).
    "Conference" (days 13 and 14) takes the week's first all-day row, so "Mom visits" (days 14 to 16) sits on the second and days 15
-   and 16 keep an empty line above it; day 16 has three one-offs under it (the empty line is not one of the four written lines). */
+   and 16 keep an empty line above it. Day -3 has six one-day all-day things: four are written, the rest are its "2 more". */
 if (process.env.DEV_MONTH) {
   const dow = (d) => new Date(day0.getTime() + d * 86400000).getDay(), dom = (d) => new Date(day0.getTime() + d * 86400000).getDate();
   for (let d = -45; d <= 60; d++) {
@@ -81,7 +81,8 @@ if (process.env.DEV_MONTH) {
   events.push(E(-27, 10, 0, 11, 0, "Car service: winter tires"), E(-23, 18, 30, 21, 0, "Mom's birthday dinner at Scaramouche"), E(-16, 16, 0, 16, 45, "Haircut"),
     E(-12, 20, 0, 23, 30, "Halloween party at Sam's"), E(-9, 14, 0, 15, 0, "Dentist"), E(-5, 13, 0, 16, 0, "Recital rehearsal at the studio"),
     E(2, 20, 0, 21, 30, "Dinner with Mom and Dad at Pai"), E(6, 15, 0, 16, 0, "Dress fitting", "caney"), E(8, 9, 0, 21, 0, "Toronto Zouk Festival: workshops"),
-    E(13, 10, 0, 11, 0, "Accountant: year-end papers"), E(16, 10, 0, 11, 30, "Farmers market with Mom"), E(16, 14, 0, 16, 0, "AGO with Mom"), E(16, 19, 30, 21, 0, "Book club"), E(20, 8, 5, 9, 25, "Flight to Montreal (AC 412)"), A(13, 2, "Conference"), A(14, 3, "Mom visits"), A(23, 1, "Renew car insurance"));
+    E(13, 10, 0, 11, 0, "Accountant: year-end papers"), E(16, 10, 0, 11, 30, "Farmers market with Mom"), E(16, 14, 0, 16, 0, "AGO with Mom"), E(16, 19, 30, 21, 0, "Book club"), E(20, 8, 5, 9, 25, "Flight to Montreal (AC 412)"), A(13, 2, "Conference"), A(14, 3, "Mom visits"), A(23, 1, "Renew car insurance"),
+    A(-3, 1, "Renew passport"), A(-3, 1, "Order costumes"), A(-3, 1, "Call the landlord"), A(-3, 1, "Book the hall"), A(-3, 1, "Pay studio insurance"), A(-3, 1, "Mail the cheques"));
   /* day 10 is left empty: nothing timed starts on it, and the Sleep of the night before (it would run to 7 am) is dropped too. This
      also drops what the other sample sets put on that day; only the Month test sets DEV_MONTH. */
   const dayOf = (x) => Math.floor((Date.parse(x.start) - day0.getTime()) / 86400000);
