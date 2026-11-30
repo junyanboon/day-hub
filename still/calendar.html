@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Calendar">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Calendar</title>
-<script src="calendar-core.js?v=44"></script>
+<script src="calendar-core.js?v=48"></script>
 <script src="calendar-commute.js?v=12"></script>
 <script src="cards-vault.js?v=2"></script><script src="cards.js?v=7"></script>
 <script src="deep-list.js?v=1"></script>
@@ -1262,7 +1262,7 @@ if (TOUCH) for (const g of ["gesturestart", "gesturechange"]) document.addEventL
    which shows this build, the phone's answers and a log of every day change with its cause. Until then CalHook.on is
    null and diag() does nothing. BUILD names this copy of the page, so a screenshot proves which copy ran: change it on
    every change to this page or calendar-readout.js (the date plus a letter). */
-const BUILD = "2026-11-29i month all-day only";
+const BUILD = "2026-11-29m no suggested by lines";
 const CalHook = window.CalHook = { BUILD, on: null };
 const diag = (kind, msg) => { if (CalHook.on) CalHook.on(kind, msg); };
 /* The iPhone home screen app's fit (2026-11-12): html.hs in a home screen app on touch, html.hsfill and --hsgap when
@@ -1456,37 +1456,38 @@ function autoGhosts(days, evs) {
   if (!authed()) return [];
   const cm0 = CM.places !== null || CM.placesTried;   // the Commute suggestions wait for the places read to finish (found or failed), so none flashes up and goes
   const cal = S.routine && ownCal(), cmCal = S.cmSuggest && cm0 && homeCal(); if (!cal && !cmCal) return [];
-  const t = today(), now = Date.now(), skip = routineSkips(), out = [];
-  // his own time: timed plans on calendars he can write, not studio shifts (they are other people's)
-  const mine = evs.filter((e) => !e.allDay && !e.ghost && calOf(e.calId).writable && !/staff/i.test(calOf(e.calId).name));
+  const t = today(), now = Date.now(), skip = routineSkips(), want = [];
+  /* his own time: timed plans on calendars he can write, not studio shifts (they are other people's) and not Caney's calendar (cs12, Junyan, 2026-11-29:
+     "12 suggestions can go on top of Caney's blocks"), so her blocks never shorten, move or hide one of his suggestions */
+  const mine = evs.filter((e) => !e.allDay && !e.ghost && calOf(e.calId).writable && !/staff/i.test(calOf(e.calId).name) && !C.isCaneyCal(calOf(e.calId)));
+  /* ends: a block that is dropped once its end has passed (the night blocks and meals; Domestic and Commute stay, d70 and d68). The drop comes after
+     the fitting below, so a past block keeps its room and nothing slides into its place. */
+  const add = (b, d, c, ends) => want.push({ id: `auto:${b.key}:${d}`, auto: true, ghost: true, status: "open", allDay: false, calId: c.id, title: b.title, kind: b.kind, k: b.kind,
+    s: b.s, e: b.e, by: "the calendar", why: b.why, ends });
   for (const d of days) {
     if (d < t) continue;
     const a = C.instant(d, 0, S.tz), z = C.instant(C.addDays(d, 2), 0, S.tz);   // that day and the next morning only
     for (const b of cal ? C.routineBlocks(d, mine.filter((e) => e.e > a && e.s < z), S.tz, { bedtime: S.bedtime }) : []) {
-      const id = `auto:${b.key}:${d}`;
-      if (skip[id] || (b.e <= now && b.key !== "domestic")) continue;   // Domestic stays after its time has passed, so it can be accepted late (d70)
-      out.push({ id, auto: true, ghost: true, status: "open", allDay: false, calId: cal.id, title: b.title, kind: b.kind, k: b.kind,
-        s: b.s, e: b.e, start: new Date(b.s).toISOString(), end: new Date(b.e).toISOString(), by: "the calendar", why: b.why });
+      if (!skip[`auto:${b.key}:${d}`]) add(b, d, cal, b.key !== "domestic");   // Domestic stays after its time has passed, so it can be accepted late (d70)
     }
     /* Meals he has not put in the day (Junyan, 2026-11-27): Super Veggie right after Morning Routine, Nutty Pudding near 12:30, Dinner near 6 pm, each left out
        when the day already has one by that name or no free time fits. Same Daily blocks switch; a past meal is dropped, like Wind Down. */
     const ma = C.instant(C.addDays(d, -1), 0, S.tz);
     for (const b of cal ? C.mealBlocks(d, mine.filter((e) => e.e > ma && e.s < z), S.tz, { bedtime: S.bedtime }) : []) {
-      const id = `auto:${b.key}:${d}`;
-      if (skip[id] || b.e <= now) continue;
-      out.push({ id, auto: true, ghost: true, status: "open", allDay: false, calId: cal.id, title: b.title, kind: b.kind, k: b.kind,
-        s: b.s, e: b.e, start: new Date(b.s).toISOString(), end: new Date(b.e).toISOString(), by: "the calendar", why: b.why });
+      if (!skip[`auto:${b.key}:${d}`]) add(b, d, cal, true);
     }
     /* A Commute block before each plan away from Home (Junyan, 2026-11-25, d48): worked out here from the Location text and the places he
        taught, so drawing one asks Google for nothing; Accept writes it to the calendar new events go to, and only opening it asks for directions. */
     for (const b of cmCal ? CalCommute.commuteSuggestions({ day: d, events: mine, remembered: CM.places || [], home: cmHome(), tz: S.tz, now }) : []) {
-      const id = `auto:${b.key}:${d}`;
-      if (skip[id]) continue;   // an earlier Commute suggestion stays until the day ends (d68; the rule already drops past days)
-      out.push({ id, auto: true, ghost: true, status: "open", allDay: false, calId: cmCal.id, title: b.title, kind: b.kind, k: b.kind,
-        s: b.s, e: b.e, start: new Date(b.s).toISOString(), end: new Date(b.e).toISOString(), by: "the calendar", why: b.why });
+      if (!skip[`auto:${b.key}:${d}`]) add(b, d, cmCal, false);   // an earlier Commute suggestion stays until the day ends (d68; the rule already drops past days)
     }
   }
-  return out;
+  /* Suggestions never overlap (slice 02, C.placeSuggestions): every one is fitted at once, by clock time, round his own blocks and the server's
+     suggestions (they keep their time like a real block). Each shows its earliest free piece of 15 minutes or more inside its wanted time, else it is
+     not drawn. start and end are the shown time, so Accept saves what he sees. */
+  const server = S.sugg.filter((g) => g.status === "open" && !SGCUT.has(g.id) && !g.allDay).map((g) => ({ s: Date.parse(g.start), e: Date.parse(g.end) }));
+  return C.placeSuggestions([...mine, ...server], want).filter((g) => !g.hidden && !(g.ends && g.e <= now))
+    .map(({ ends, ...g }) => ({ ...g, start: new Date(g.s).toISOString(), end: new Date(g.e).toISOString() }));
 }
 /** Studio shifts: timed events on a Staff Scheduling calendar. They sit in the slim rail, not as blocks. */
 const isStaff = (e) => S.rail && !e.ghost && !e.allDay && /staff/i.test(calOf(e.calId).name);
@@ -1675,7 +1676,10 @@ function strip(v) {
   h = `<div class="adlayer">${bars}</div>` + h;
   days.forEach((k, c) => {
     const ps = [], staff = [];
-    for (const e of timed) for (const p of C.floats(e) ? [C.floatPiece(e, S.tz)].filter((x) => x.day === k) : C.pieces({ start: e.s, end: e.e }, [k], S.tz)) (isStaff(e) ? staff : ps).push({ id: keyOf(e), s: p.top, e: Math.max(p.bottom, p.top + 20), top: p.top, bot: p.bottom, ev: e });
+    /* a calendar-made suggestion (e.auto) is laid out and drawn at its true length (slice 02): placement keeps it off his blocks and the other
+       suggestions, down to 15 minutes, and the 20 minute and 19 px floors his own short blocks get would push a 15 minute one beside its
+       neighbour at half width. The server's suggestions (sg_) are not placed, so they keep the floors like his own blocks. */
+    for (const e of timed) for (const p of C.floats(e) ? [C.floatPiece(e, S.tz)].filter((x) => x.day === k) : C.pieces({ start: e.s, end: e.e }, [k], S.tz)) (isStaff(e) ? staff : ps).push({ id: keyOf(e), s: p.top, e: e.auto ? p.bottom : Math.max(p.bottom, p.top + 20), top: p.top, bot: p.bottom, ev: e });
     const shape = ps.map((p) => { const a = stripAt(p.top), b = stripAt(p.bot); return b > a ? `<i class="k-${p.ev.k}" style="left:${a * 100}%;width:${(b - a) * 100}%"></i>` : ""; }).join("");
     const bd = birthdaysOn(k).length;
     h += `<section class="day ${k === t ? "today" : ""} ${k < t ? "past" : ""}" data-day="${k}" data-ad="${lay.rows[c]}"><header class="dhead${bd ? " hasbd" : ""}">
@@ -1687,7 +1691,7 @@ function strip(v) {
     for (const p of C.layout(ps)) {
       const e = p.ev, cal = calOf(e.calId), ro = !e.ghost && !cal.writable, her = C.isHers(e, cal), m = p.bot - p.top;
       h += `<div class="ev k-${e.k} ${C.cardFit(m, S.h)} ${e.ghost ? "ghost" : ""} ${ro ? "ro" : ""} ${her ? "her" : ""} ${k === t && p.bot <= nowW.min ? "done" : ""} ${S.ev && keyOf(S.ev) === keyOf(e) ? "on" : ""}" role="button" tabindex="0" data-key="${esc(keyOf(e))}" data-m="${m}"
-        style="top:${atMin(p.top)};height:calc(max(${m / 60} * var(--H), 19px) - 2px);left:calc((100% - ${rr}px) * ${p.col / p.cols} + 2px);width:calc((100% - ${rr}px) * ${1 / p.cols} - 3px)" title="${esc(e.title)} · ${esc(cal.name)}">
+        style="top:${atMin(p.top)};height:${e.auto ? `max(calc(${m / 60} * var(--H) - 2px), 2px)` : `calc(max(${m / 60} * var(--H), 19px) - 2px)`};left:calc((100% - ${rr}px) * ${p.col / p.cols} + 2px);width:calc((100% - ${rr}px) * ${1 / p.cols} - 3px)" title="${esc(e.title)} · ${esc(cal.name)}">
         <b>${kicon(e) && !e.title.includes(kicon(e)) ? `<span class="ei" aria-hidden="true">${kicon(e)}</span>` : ""}<span class="t">${esc(e.title)}</span></b><small><span class="t1">${C.hm(C.wall(e.s, S.tz).min)}${two() ? " · " + C.hm(C.wall(e.s, S.tz2).min) : ""}</span><span class="t2">${cardTimeOf(e, S.tz)}${two() ? `<span class="z2">${cardTimeOf(e, S.tz2)}</span>` : ""}</span></small>${ro || e.ghost ? "" : '<span class="h"></span>'}</div>`;
     }
     for (const p of staff) h += `<button class="pip" data-key="${esc(p.id)}" title="${esc(p.ev.title)} · ${C.hm(p.top)}" style="top:${atMin(p.top)};height:max(16px, calc(${(p.bot - p.top) / 60} * var(--H) - 2px))">${staffIcon(p.ev.title)}</button>`;
@@ -2145,9 +2149,8 @@ function pEvent(ev) {
   const lines = whenLines(ev);
   const typeChips = `<div class="chips" id="typeChips" ${isNew ? "" : "hidden"}><button class="chip k-${guess}" data-kind="" aria-pressed="${!S.form.kind}" ${dis}>Guess: ${esc(KNAME[guess])}</button>${C.KINDS.map(([k, n]) => `<button class="chip k-${k}" data-kind="${k}" aria-pressed="${S.form.kind === k}" ${dis}>${KICON[k] ? KICON[k] + " " : ""}${n}</button>`).join("")}</div>`;
   return `<div class="r"><button class="btn" data-p="now">&#8249; Now</button><span class="spacer"></span><span class="meta">${esc(cal.name)}</span></div>
-    ${ev.ghost ? `<div class="meta">Suggested by ${esc(ev.by)}${ev.why ? ": " + esc(ev.why) : ""}</div>` : ""}
     <div class="field"><input class="tinput" id="pTitle" value="${esc(ev.title)}" placeholder="Title" aria-label="Title" ${dis}>
-      <div style="color:var(--soft)">${lines}</div></div>
+      ${ev.ghost ? "" : `<div style="color:var(--soft)">${lines}</div>`}</div>
     ${commuteBox(ev)}
     ${ev.ghost ? "" : `<div class="field"><label class="lbl" style="margin:0" for="pLoc">Location</label><input class="locin" id="pLoc" type="text" value="${esc(ev.location || "")}" placeholder="Add location" autocomplete="off" aria-controls="locSug" ${canEdit ? "" : "disabled"}>
       <div class="cmsug locsug" id="locSug" aria-live="polite"></div></div>`}
@@ -2176,13 +2179,13 @@ function pSheet(ev) {
   const row = (lbl, inner, x = "") => `<label class="srow" ${x}><span>${lbl}</span>${inner}</label>`;
   const tx = sheetTexts(f, ev), out = (k) => `<output data-v="${k}">${esc(tx[k])}</output>`;
   const calRow = row("Calendar", `${out("cal")}<i>&#8250;</i><select class="ov" id="pCal" aria-label="Calendar" ${dis}>${writable.map((c) => `<option value="${esc(c.id)}" ${c.id === f.calId ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select>`);
-  /* A suggestion (Junyan, 2026-11-28: "I need to accept it or cancel it"): why, the title, the day and time, the calendar, then Skip and
-     Accept (the button read Cancel for a day; Junyan, 2026-11-29: "Change it to say Skip insetad of Cancel"). None of the greyed rows (Day, Starts, Ends, All-day, Location, Notes) is drawn, so both buttons are on screen when the sheet opens. */
+  /* A suggestion (Junyan, 2026-11-28: "I need to accept it or cancel it"): the title, the calendar, then Skip and Accept (the button read
+     Cancel for a day; Junyan, 2026-11-29: "Change it to say Skip insetad of Cancel"). Nothing else (Junyan, 2026-11-29: "dropp that suggested
+     and short from stuff this is obvious to me. id otn' even need the mon nov 30 or Event ehading just Domestics (calendar) skip and accept
+     are enough"): no Event heading, no why, no Shortened line, no day and time; the block on the calendar shows when. The server's
+     suggestions (sg_) have no why either (cs13, Junyan, 2026-11-29: "drop all of those suggseted by lines"). None of the greyed rows is drawn, so both buttons are on screen. */
   if (ev.ghost) return `<div class="sheet">
-    <div class="shead"><span></span><b>Event</b><span></span></div>
-    <div class="meta">Suggested by ${esc(ev.by)}${ev.why ? ": " + esc(ev.why) : ""}</div>
     <input class="tinput" id="pTitle" value="${esc(f.title)}" placeholder="Title" aria-label="Title" autocomplete="off">
-    <div style="color:var(--soft)">${whenLines(ev)}</div>
     <div class="rows">${calRow}</div>
     <div class="r"><button class="btn" id="pSkip">Skip</button><span class="spacer"></span><button class="btn pri" id="pAcc">Accept</button></div>
   </div>`;
@@ -4256,7 +4259,11 @@ function setup() {
     else if (t.id === "pGrab") closeSheet();
     else if (t.id === "pSave") saveEvent();
     else if (t.id === "pDel") { const ev = S.ev, sh = !!(S.form && S.form.sheet); panel("now"); if (sh) document.body.classList.remove("popen"); deleteEvent(ev); }
-    else if (t.id === "pAcc") acceptSugg(S.ev, { calId: $("#pCal").value, title: $("#pTitle").value.trim() || S.ev.title });
+    else if (t.id === "pAcc") {   // the time shown now (slice 02): a refit since the panel opened may have moved it, or hidden it (then nothing is saved)
+      const g = S.ev.auto ? findByKey(keyOf(S.ev)) : S.ev;
+      if (!g) { closeSheet(); toast("That suggestion no longer fits, so nothing was added"); }
+      else acceptSugg(g, { calId: $("#pCal").value, title: $("#pTitle").value.trim() || S.ev.title });
+    }
     else if (t.id === "pSkip") skipSugg(S.ev);
     else if (t.id === "soBtn") signOut();
     else if (t.id === "pkAdd") pkAdd();

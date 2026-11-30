@@ -143,7 +143,7 @@ try {
 
       await openGhost(`auto:pudding:${day}`);
       const sheetBtns = await page.evaluate(() => ({ acc: document.querySelector("#pAcc")?.textContent, skip: document.querySelector("#pSkip")?.textContent, by: /Suggested by/.test(document.querySelector("#pbody").textContent) }));
-      check(`${label}: a dashed block opens the event sheet with Accept and Skip`, sheetBtns.acc === "Accept" && sheetBtns.skip === "Skip" && sheetBtns.by, JSON.stringify(sheetBtns));
+      check(`${label}: a dashed block opens the event sheet with Accept and Skip`, sheetBtns.acc === "Accept" && sheetBtns.skip === "Skip" && !sheetBtns.by, JSON.stringify(sheetBtns));
       await page.locator("#pSkip").click(); await sleep(350);
       const t1 = await toastText(page); await sleep(500);
       check(`${label}: Skip says "Skipped for that day" with Undo, its block goes, and ${where}`, t1 === "Skipped for that dayUndo" && (await page.locator(`.ev.ghost[data-key$="auto:pudding:${day}"]`).count()) === 0 && await after(), t1);

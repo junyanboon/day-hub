@@ -114,7 +114,7 @@ test("the panel: the Open packing list button is drawn only on a computer, and P
 });
 
 test("the BUILD label names this copy", () => {
-  assert.match(html, /const BUILD = "2026-11-29i month all-day only";/, "top strip colour matches the header (build d, on top of the layout D dash header)");
+  assert.match(html, /const BUILD = "2026-11-29m no suggested by lines";/, "top strip colour matches the header (build d, on top of the layout D dash header)");
   assert.match(html, /calendar-core\.js\?v=\d+"/, "a new stamp for the changed core (slice 05)");
 });
 
