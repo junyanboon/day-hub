@@ -217,6 +217,22 @@
      midnight; a pick before noon (12:30 am) is after midnight, on the next calendar day. */
   const BEDTIME = { default: 23 * 60, choices: [21 * 60, 21 * 60 + 30, 22 * 60, 22 * 60 + 30, 23 * 60, 23 * 60 + 30, 24 * 60, 24 * 60 + 30, 25 * 60] };
   function bedtimeOf(raw) { const n = Math.round(Number(raw)); return raw != null && raw !== "" && Number.isFinite(n) && n >= 0 && n < 1440 ? n : BEDTIME.default; }
+
+  /* ---- Month: how full a day is. Month writes only all-day things (Junyan, 2026-11-29, wf38: "let's drop all but allday activities
+     actually"), so no rule picks timed things for it any more; the thin line in each day's box still measures them. ---- */
+  /* The day window Month measures on: 6 am to 10 pm, the same one the strip under each date draws (stripAt in calendar.html;
+     a unit test holds the two together). */
+  const DAY_FROM = 6 * 60, DAY_TO = 22 * 60;
+  /** How full a day is, 0 to 1: the share of its day window (DAY_FROM to DAY_TO) covered by timed events, each minute counted
+      once. events: timed events ({ s, e } in ms); all-day ones are passed over. Everyday events and suggested blocks count like
+      any other; a night's sleep counts only for the part that runs past 6 am. */
+  function dayFull(day, events, tz) {
+    const from = instant(day, DAY_FROM, tz), to = instant(day, DAY_TO, tz);
+    const cut = events.filter((e) => !e.allDay && e.e > from && e.s < to).map((e) => [Math.max(e.s, from), Math.min(e.e, to)]).sort((a, b) => a[0] - b[0]);
+    let sum = 0, end = from;
+    for (const [s, e] of cut) { if (e > end) { sum += e - Math.max(s, end); end = e; } }
+    return sum / (to - from);
+  }
   function routineBlocks(day, events, tz, opts = {}) {
     const R = ROUTINE, M = 60000, next = addDays(day, 1), [d0, d1] = dayBounds(day, tz), [, n1] = dayBounds(next, tz);
     const bed = bedtimeOf(opts.bedtime), bedAt = instant(day, bed < 12 * 60 ? bed + 1440 : bed, tz);
@@ -659,7 +675,7 @@
   const clock = (min) => { const h = Math.floor(min / 60) % 24; return `${h % 12 || 12}:${String(min % 60).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 
   root.CalCore = { wall, instant, offset, addDays, dowOf, weekStart, isoWeek, addMonths, monthKey, monthsFor,
-    KINDS, MODES, modeOf, guessKind, kindOf, layout, pieces, coversDay, manyDays, allDayRows, routineBlocks, mealBlocks, mealIcon, MEALS, ROUTINE, BEDTIME, bedtimeOf, nightIcon, floats, floatPiece, tailHours, orderBetween, groupOf, dropTask, blockMinutes, hm, dur, SWIPE, swipeLock, swipeCommit, HOUR, pinchHeight, hourMin, pinchMinute, pinchScroll, cardFit, cardTime, startHour, LOOKS, lookId, startLook, LOOK_RESET, placeOf, sunTimes, sunHalf, lookFace, tripCards, tripLinks, homeFit, homeShift,
+    KINDS, MODES, modeOf, guessKind, kindOf, layout, pieces, coversDay, manyDays, allDayRows, dayFull, DAY_FROM, DAY_TO, routineBlocks, mealBlocks, mealIcon, MEALS, ROUTINE, BEDTIME, bedtimeOf, nightIcon, floats, floatPiece, tailHours, orderBetween, groupOf, dropTask, blockMinutes, hm, dur, SWIPE, swipeLock, swipeCommit, HOUR, pinchHeight, hourMin, pinchMinute, pinchScroll, cardFit, cardTime, startHour, LOOKS, lookId, startLook, LOOK_RESET, placeOf, sunTimes, sunHalf, lookFace, tripCards, tripLinks, homeFit, homeShift,
     sheetForm, sheetWhen, sheetPatch, locationPatch, sheetLength, sheetLen, sheetStart, sheetEnd, sheetDay, sheetEndDay, sheetAllDay, notesRich, notesText, dayText, clock, toMin };
 })(typeof window !== "undefined" ? window : globalThis);
 

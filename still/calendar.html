@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Calendar">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Calendar</title>
-<script src="calendar-core.js?v=41"></script>
+<script src="calendar-core.js?v=44"></script>
 <script src="calendar-commute.js?v=12"></script>
 <script src="cards-vault.js?v=2"></script><script src="cards.js?v=7"></script>
 <script src="deep-list.js?v=1"></script>
@@ -95,7 +95,7 @@
    never under 3 to 1), no kind icon, and one thin grey line down the left edge (--her-ink at --her-edge) so the block still shows how long it is. The card is
    the page background, never see-through (the title would wash out). Hover is a faint grey wash (--her-hover); selected is a stronger grey wash (--her-sel), a
    thicker line (--her-on) and the lift shadow; dragged is the thicker line and the lift shadow. Not dashed (a Suggested ghost), not striped (a Commute), not tinted
-   (an event that is over). The month chip and list row keep their grey title and grey dot (--her-line). */
+   (an event that is over). The month chip keeps its grey title; the list row its grey title and grey dot (--her-line). */
 --her-ink:var(--faint);--her-today-k:10%;--her-edge:55%;--her-line:40%;--her-hover:8%;--her-sel:12%;--her-on:80%;
 /* the strip behind the iPhone clock in home-screen mode: the header bar colour in every look (see-through shows the body, which is --bar) */
 --status:transparent;
@@ -372,7 +372,6 @@ body:not(.touch) .pill.adbar .bt{position:sticky;left:calc(var(--gut) + 7px)}
 .day.past .ev.her.on:not(.ghost),.ev.done.her.on:not(.ghost),.ev.k-commute.her.on:not(.ghost),.ev.done.k-commute.her.on:not(.ghost),.day.past .ev.k-commute.her.on:not(.ghost),.ev.her.on:not(.ghost){background:color-mix(in srgb,var(--her-ink) var(--her-sel),var(--bg));box-shadow:inset 2px 0 0 color-mix(in srgb,var(--her-ink) var(--her-on),transparent),0 8px 24px color-mix(in srgb,var(--lift) calc(45% * var(--lift-k)),transparent)}
 .day.past .ev.her.dragging:not(.ghost),.ev.done.her.dragging:not(.ghost),.ev.k-commute.her.dragging:not(.ghost),.ev.done.k-commute.her.dragging:not(.ghost),.day.past .ev.k-commute.her.dragging:not(.ghost),.ev.her.dragging:not(.ghost){background:color-mix(in srgb,var(--her-ink) var(--her-hover),var(--bg));box-shadow:inset 2px 0 0 color-mix(in srgb,var(--her-ink) var(--her-on),transparent),0 8px 24px color-mix(in srgb,var(--lift) calc(50% * var(--lift-k)),transparent)}
 .ev.her small,.ev.her.done small,.day.past .ev.her small{color:var(--her-ink)}.ev.her .ei{display:none}
-.mday .p.her{color:var(--her-ink)}.mday .p.her i{background:color-mix(in srgb,var(--her-ink) var(--her-line),var(--bg))}
 .row.her span{color:var(--her-ink)}.row.her i{background:color-mix(in srgb,var(--her-ink) var(--her-line),var(--bg))}
 .strip.narrow .dn>span{display:flex;flex-direction:column;align-items:center;gap:2px;line-height:1.1}
 .strip.narrow .ev{padding:3px 3px 3px 6px;font-size:10.5px;line-height:1.2}.strip.narrow .ev .ei{display:none}
@@ -383,14 +382,21 @@ body:not(.touch) .pill.adbar .bt{position:sticky;left:calc(var(--gut) + 7px)}
 .pip:hover{background:color-mix(in srgb,var(--key) 45%,var(--bg))}
 .nowline{position:absolute;left:0;right:0;height:2px;background:var(--now);z-index:3;pointer-events:none}
 .nowline::before{content:"";position:absolute;left:-4px;top:-4px;width:10px;height:10px;border-radius:50%;background:var(--now);box-shadow:0 0 0 2px var(--bg)}
-/* div.month, never bare .month: the phone month picker puts class "month" on the body (d20) */
-div.month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:auto;grid-auto-rows:minmax(112px,1fr);min-height:100%}
+/* div.month, never bare .month: the phone month picker puts class "month" on the body (d20). A week row is as tall as its tallest day
+   (as many all-day rows as it has, up to four and "N more"); the room left over is shared by the weeks, not by the weekday names; 30px is the help line under the grid (.mhelp) */
+div.month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:max-content;grid-auto-rows:auto;min-height:calc(100% - 30px)}
 .mh{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--faint);text-align:center;padding:8px 6px;border-bottom:1px solid var(--line);background:var(--bar);position:sticky;top:0;z-index:2}
-.mday{border-left:1px solid var(--hair);border-bottom:1px solid var(--hair);padding:5px;overflow:hidden;cursor:pointer;min-width:0}
+.mday{border-left:1px solid var(--hair);border-bottom:1px solid var(--hair);padding:5px 5px 13px;overflow:hidden;cursor:pointer;min-width:0;min-height:112px;position:relative}
 .mday:hover{background:var(--raise)}.mday .n{text-align:right;font-size:12.5px;margin-bottom:3px;font-variant-numeric:tabular-nums}.mday.out{opacity:.4}
 .mday.today .n span{background:var(--accent);color:var(--on-accent);border-radius:6px;padding:1px 6px;font-weight:700}
-.mday .p{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;gap:5px;align-items:center;padding:1px 2px}
-.mday .p .t{overflow:hidden;text-overflow:ellipsis;min-width:0}.mday .p i{width:7px;height:7px;border-radius:50%;background:var(--c);flex:none}.mday .p.ad{background:color-mix(in srgb,var(--c) var(--tint),var(--chip));border-radius:4px;padding:1px 5px;color:var(--ink)}
+/* Month writes only all-day things (wf38): a chip in its day, one line */
+.mday .p{font-size:11.5px;display:flex;gap:5px;align-items:flex-start;padding:1px 2px}
+.mday .p.ad{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;align-items:center;background:color-mix(in srgb,var(--c) var(--tint),var(--chip));border-radius:4px;padding:1px 5px;color:var(--ink)}
+/* how full the day is: one thin line at the foot of the day's box, as long as the share of his waking day that timed things cover; an empty day has none.
+   The look's own grey (--faint, set in all three faces), no colour of its own. */
+.mfull,.mkey{height:3px;border-radius:2px;background:color-mix(in srgb,var(--faint) 22%,transparent);overflow:hidden}.mfull{position:absolute;left:5px;right:5px;bottom:5px}
+.mfull i,.mkey i{display:block;height:100%;min-width:3px;border-radius:2px;background:var(--faint)}
+.mhelp{height:30px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:11.5px;color:var(--faint)}.mkey{width:28px;flex:none}.mkey i{width:60%}
 .mday .p.ad.her{background:none;color:var(--her-ink);box-shadow:inset 1px 0 0 color-mix(in srgb,var(--her-ink) var(--her-edge),transparent)}
 /* Month: an all-day event over several days is one chip across the cells of its week, and carries on in the next week's row (wf22). The
    chip (.mbar) is a child of the month grid laid over its cells; each cell keeps an empty line (.msp, not an event line .p) on the chip's row, and placeMonthBars()
@@ -940,7 +946,7 @@ body.oncards .drop{display:none}
   .srow:disabled,.srow .tx:disabled,.srow .tog:disabled{opacity:1;color:inherit;-webkit-text-fill-color:currentColor}
   .rows>.chips{padding:4px 14px 12px}
   .dn{font-size:13px}
-  div.month{grid-auto-rows:minmax(92px,1fr)}.mday{padding:4px 3px}.mday .p{font-size:10.5px;padding:1px}.mday .msp{font-size:10.5px}.mday .p .meta{display:none}
+  .mday{padding:4px 3px 11px;min-height:92px}.mday .p{font-size:10.5px;padding:1px;gap:3px}.mday .msp{font-size:10.5px}.mfull{left:3px;right:3px;bottom:4px}
   div.month>.mbar{font-size:10.5px;margin:0 3px 0 4px}div.month>.mbar.cl{margin-left:0}div.month>.mbar.cr{margin-right:0}
   .page{grid-column:1;padding:16px max(16px,env(safe-area-inset-right,0px)) 96px max(16px,env(safe-area-inset-left,0px))}
 }
@@ -1256,7 +1262,7 @@ if (TOUCH) for (const g of ["gesturestart", "gesturechange"]) document.addEventL
    which shows this build, the phone's answers and a log of every day change with its cause. Until then CalHook.on is
    null and diag() does nothing. BUILD names this copy of the page, so a screenshot proves which copy ran: change it on
    every change to this page or calendar-readout.js (the date plus a letter). */
-const BUILD = "2026-11-29f now card";
+const BUILD = "2026-11-29i month all-day only";
 const CalHook = window.CalHook = { BUILD, on: null };
 const diag = (kind, msg) => { if (CalHook.on) CalHook.on(kind, msg); };
 /* The iPhone home screen app's fit (2026-11-12): html.hs in a home screen app on touch, html.hsfill and --hsgap when
@@ -2027,7 +2033,13 @@ function goToday(smooth = true) {
 function monthView(v) {
   barGeo = [];   // no day strip in Month: nothing for pinBars to write to
   const first = S.cur.slice(0, 8) + "01", s = C.weekStart(first), t = today(), mo = first.slice(5, 7);
-  const evs = [...eventsFor(s, C.addDays(s, 41)), ...ghosts()].filter((e) => !isStaff(e) && !e.auto);
+  const days = Array.from({ length: 42 }, (_, i) => C.addDays(s, i));
+  const real = eventsFor(s, days[41]), evs = [...real, ...ghosts().filter((g) => !g.auto)].filter((e) => !isStaff(e));
+  /* only all-day things are written (wf38: "let's drop all but allday activities actually"): the bars across days and the all-day chips, his and
+     Caney's. No timed thing is written. How full a day is still counts all of his own timed things, the suggested ones too; Caney's are her day,
+     not his. The calendar's own suggested blocks are worked out here for the six weeks (S.autoG holds only the days the day view last drew), and
+     only for the line. */
+  const mine = [...evs, ...autoGhosts(days, real)].filter((e) => !e.allDay && !C.isHers(e, calOf(e.calId)));
   const allDay = evs.filter((e) => e.allDay), cls = (a) => `k-${a.k}${C.isHers(a, calOf(a.calId)) ? " her" : ""}`;
   let h = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map((x) => `<div class="mh">${x}</div>`).join("");
   for (let w = 0; w < 6; w++) {
@@ -2041,17 +2053,18 @@ function monthView(v) {
       if (b.row < 4) h += `<div class="p ad mbar ${cls(b.ev)}${b.cutL ? " cl" : ""}${b.cutR ? " cr" : ""}${wk.slice(b.col, b.col + b.span).every((k) => k.slice(5, 7) !== mo) ? " out" : ""}" data-k="${wk[b.col]}" data-r="${b.row}" style="grid-row:${w + 2};grid-column:${b.col + 1} / span ${b.span}">${esc(b.ev.title)}</div>`;
     }
     wk.forEach((k, i) => {
-      const tm = evs.filter((e) => !e.allDay && C.wall(e.s, S.tz).day === k).sort((a, b) => a.s - b.s)
-        .map((e) => `<div class="p k-${e.k}${C.isHers(e, calOf(e.calId)) ? " her" : ""}" ${e.ghost ? 'style="opacity:.7;font-style:italic"' : ""}><i></i><span class="t">${esc(e.title)}</span> <span class="meta">${C.hm(C.wall(e.s, S.tz).min)}</span></div>`);
-      /* a row no all-day event uses on this day takes the day's next timed line, so no line is wasted; a line that stays empty is not counted in "N more" */
-      const all = [];
-      for (let r = 0; r < lay.rows[i]; r++) all.push(rows[i][r] || tm.shift() || "");
-      all.push(...tm);
-      const blank = '<div class="msp" aria-hidden="true">&nbsp;</div>', hidden = all.slice(4).filter(Boolean).length;
-      h += `<div class="mday ${k.slice(5, 7) !== mo ? "out" : ""} ${k === t ? "today" : ""}" data-k="${k}" style="grid-area:${w + 2} / ${i + 1}"><div class="n">${birthdaysOn(k).length ? '<em class="bd" title="Birthdays" aria-hidden="true">🎂</em>' : ""}<span>${+k.slice(8)}</span></div>${all.slice(0, 4).map((x) => x || blank).join("")}${hidden ? `<div class="more">${hidden} more</div>` : ""}</div>`;
+      /* each all-day thing on its own row of the week (a row another day's chip uses stays an empty line here, one line high, so a chip across
+         several days sits level in all of them). Four rows are written, then "N more" for the all-day rows past the fourth */
+      const top = Array.from({ length: Math.min(lay.rows[i], 4) }, (_, r) => rows[i][r] || "");
+      const blank = '<div class="msp" aria-hidden="true">&nbsp;</div>', hidden = rows[i].slice(4).filter(Boolean).length;
+      const full = C.dayFull(k, mine, S.tz);
+      h += `<div class="mday ${k.slice(5, 7) !== mo ? "out" : ""} ${k === t ? "today" : ""}" data-k="${k}" style="grid-area:${w + 2} / ${i + 1}"><div class="n">${birthdaysOn(k).length ? '<em class="bd" title="Birthdays" aria-hidden="true">🎂</em>' : ""}<span>${+k.slice(8)}</span></div>${top.map((x) => x || blank).join("")}${hidden ? `<div class="more">${hidden} more</div>` : ""}${full > 0 ? `<div class="mfull" aria-hidden="true"><i style="width:${(full * 100).toFixed(1)}%"></i></div>` : ""}</div>`;
     });
   }
-  v.innerHTML = `<div class="month">${h}</div>`;
+  /* Month can be taller than the screen (a week row is as tall as its tallest day): it starts at its top, and only the same month drawn again keeps his place */
+  const keepTop = v.querySelector(`div.month[data-mo="${first}"]`) ? v.scrollTop : 0;
+  v.innerHTML = `<div class="month" data-mo="${first}">${h}</div><div class="mhelp"><span class="mkey" aria-hidden="true"><i></i></span>The line shows how full the day is</div>`;
+  v.scrollTop = keepTop;
   placeMonthBars();
   v.querySelectorAll(".mday").forEach((m) => m.onclick = () => { S.cur = m.dataset.k; setN(3); });
 }

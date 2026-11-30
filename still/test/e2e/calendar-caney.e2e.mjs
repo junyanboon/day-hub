@@ -105,8 +105,9 @@ try {
 
   /* month view and the Now list (computer, one look) */
   { const { ctx, page, errors } = await open(desktop, "m", "ink", ".mday .p");
-    const chips = await page.evaluate(() => { const f = (t) => { const e = [...document.querySelectorAll(".mday .p")].find((x) => x.textContent.includes(t)); return e ? { cls: e.className, color: getComputedStyle(e).color, dot: getComputedStyle(e.querySelector("i")).backgroundColor } : null; }; return { her: f("Caney errand"), mine: f("Dinner") }; });
-    check("month: Caney errand's chip is grey (title and dot), Junyan's is not", !!chips.her && /\bher\b/.test(chips.her.cls) && !/\bher\b/.test(chips.mine.cls) && chips.her.color !== chips.mine.color, JSON.stringify(chips));
+    /* Month writes only all-day things since slice 04 (wf38): her all-day "Caney away" and his "Pay rent" of the same day are chips; her timed "Caney errand" and his "Super Veggie" are not written */
+    const chips = await page.evaluate(() => { const f = (t) => { const e = [...document.querySelectorAll(".mday .p")].find((x) => x.textContent.includes(t)); return e ? { cls: e.className, color: getComputedStyle(e).color } : null; }; return { her: f("Caney away"), mine: f("Pay rent"), timedHer: f("Caney errand"), timedMine: f("Super Veggie") }; });
+    check("month: Caney's all-day chip is grey, Junyan's is not; her timed errand and his timed one are not written", !!chips.her && !!chips.mine && /\bher\b/.test(chips.her.cls) && !/\bher\b/.test(chips.mine.cls) && chips.her.color !== chips.mine.color && !chips.timedHer && !chips.timedMine, JSON.stringify(chips));
     check("month: no page errors", errors.length === 0, errors.join(" | "));
     await ctx.close(); }
   /* The Now tab is one card since 2026-11-29 (Junyan, li10), so the rows are read from the panel's own plain list (the one a day's

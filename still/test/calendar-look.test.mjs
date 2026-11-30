@@ -672,8 +672,9 @@ test("the Caney calendar is found by its name, like the staff one; her timed and
 test("the page draws a Caney card, month chip and list row with the her class, from the event's own calendar", () => {
   assert.match(html, /\bher = C\.isHers\(e, cal\)/, "the card decides from the calendar the event is on");
   assert.match(html, /\$\{her \? "her" : ""\}/);
-  assert.match(html, /<div class="p k-\$\{e\.k\}\$\{C\.isHers\(e, calOf\(e\.calId\)\) \? " her" : ""\}"/, "month chip");
-  /* slice 03 (wf22): the all-day chip, pill and bar take their classes from one helper each, and that helper still asks the calendar */
+  /* slice 03 (wf22): the all-day chip, pill and bar take their classes from one helper each, and that helper still asks the calendar;
+     since slice 04 (wf38) Month writes only all-day things, so it builds no timed line at all */
+  assert.ok(!html.includes('<i></i><span class="t">'), "no month timed line");
   assert.ok(html.includes('cls = (a) => `k-${a.k}${C.isHers(a, calOf(a.calId)) ? " her" : ""}`'), "month all-day chip and bar (oc2)");
   assert.ok(html.includes('`<div class="p ad ${cls(b.ev)}">') && html.includes('`<div class="p ad mbar ${cls(b.ev)}'), "month chip and bar use it");
   assert.ok(html.includes('cls = (a) => `k-${a.k}${a.ghost ? " ghost" : ""}${C.isHers(a, calOf(a.calId)) ? " her" : ""}`'), "all-day pill and bar (oc2)");
@@ -751,10 +752,11 @@ test("oc2: Caney's all-day pill and Month all-day chip take her look: her grey i
   }
 });
 
-test("Caney's month chip and list row are quiet too: title in her grey ink and a grey dot, never a type colour or see-through", () => {
+test("Caney's month chip and list row are quiet too: title in her grey ink (the list row a grey dot too), never a type colour or see-through", () => {
   const rules = css.replace(/:root(\[data-look="[\w-]+"\])?\{[^}]*\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
-  assert.match(rules, /\.mday \.p\.her\{[^}]*color:var\(--her-ink\)/);
-  assert.match(rules, /\.mday \.p\.her i\{[^}]*background:color-mix\(in srgb,var\(--her-ink\) var\(--her-line\),var\(--bg\)\)/);
+  /* Month writes only all-day chips since wf38: her chip's grey ink is on the chip rule itself, and no rule is left for a timed line of hers or its dot */
+  assert.match(rules, /\.mday \.p\.ad\.her\{[^}]*color:var\(--her-ink\)/);
+  assert.doesNotMatch(rules, /\.mday \.p\.her( i)?\{/);
   assert.match(rules, /\.row\.her span\{[^}]*color:var\(--her-ink\)/);
   assert.match(rules, /\.row\.her i\{[^}]*background:color-mix\(in srgb,var\(--her-ink\) var\(--her-line\),var\(--bg\)\)/);
   assert.doesNotMatch(rules, /\.(p|row)\.her[^{]*\{[^}]*opacity/);
