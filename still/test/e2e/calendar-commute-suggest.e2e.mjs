@@ -148,7 +148,7 @@ try {
 
       // 3. Accept: a real Commute block of the same times on Joint Plans; the suggestion is gone; its panel works as any Commute
       const dentist = await openGhost("2026-11-26", "To Dentist");
-      check(`${label}: the suggestion opens with its why line`, !!dentist && /Suggested by the calendar: To Dentist/.test(flat(await page.evaluate(() => document.querySelector("#pbody").innerText))));
+      check(`${label}: the suggestion opens without a why line (Junyan, 2026-11-29: "dropp that suggested ... stuff")`, !!dentist && !/Suggested by/.test(flat(await page.evaluate(() => document.querySelector("#pbody").innerText))));
       const before = reqs.filter((u) => CALL.test(u)).length;
       await tap("#pAcc"); await sleep(1500);
       const mk = (await serverEvents()).find((e) => e.title === "Commute" && Date.parse(e.start) === den.s);
@@ -176,7 +176,7 @@ try {
       const beforeHome = reqs.filter((u) => CALL.test(u)).length;
       await closeSheet(); await goDay("2026-11-26");
       await tap(`.ev[data-key="g|joint|${tripH[0].id}"]`); await sleep(500);
-      check(`${label}: opening it says Suggested by the calendar: Home`, /Suggested by the calendar: Home/.test(flat(await page.evaluate(() => document.querySelector("#pbody").innerText))));
+      check(`${label}: opening it has no Suggested by line`, !/Suggested by/.test(flat(await page.evaluate(() => document.querySelector("#pbody").innerText))));
       await tap("#pAcc"); await sleep(1500);
       const mkH = (await serverEvents()).find((e) => e.title === "Commute" && Date.parse(e.start) === tripH[0].s);
       check(`${label}: Accept wrote a Commute block of the same times to Joint Plans, and the suggestion is gone`, !!mkH && mkH.calId === "joint" && Date.parse(mkH.end) === tripH[0].e && (await homeSugg("2026-11-26")).length === 0, JSON.stringify(mkH));

@@ -31,5 +31,5 @@ test("the notes are the approved ones: Skipped for today / that day with Undo, a
 });
 
 test("BUILD names this copy", () => {
-  assert.match(html, /const BUILD = "2026-11-29j suggestions never overlap";/);
+  assert.match(html, /const BUILD = "2026-11-29k suggestion sheet only title and calendar";/);
 });

@@ -94,6 +94,6 @@ test("the page: a failed first check (not ok or no answer) restores from this br
   assert.doesNotMatch(fn, /send\(|cmDirections\(/);
 });
 test("the build stamp and the script number name this copy", () => {
-  assert.match(html, /const BUILD = "2026-11-29j suggestions never overlap";/);
+  assert.match(html, /const BUILD = "2026-11-29k suggestion sheet only title and calendar";/);
   assert.match(html, /calendar-commute\.js\?v=12/);
 });

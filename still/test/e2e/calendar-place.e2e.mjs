@@ -122,7 +122,10 @@ try {
       await page.locator('.ev.ghost[data-key$="auto:domestic:2026-11-28"]').first().click();
       await page.waitForSelector("#pAcc");
       const txt = await page.evaluate(() => (document.querySelector(".sheet") || document.querySelector("#pbody")).innerText);
-      check(`${label}: the shortened Domestic's ${phone ? "sheet" : "panel"} says "Shortened from 1 h to 15 min so nothing overlaps"`, txt.includes("Shortened from 1 h to 15 min so nothing overlaps"), txt.replace(/\s+/g, " ").slice(0, 300));
+      // Junyan, 2026-11-29: "dropp that suggested and short from stuff this is obvious to me. id otn' even need the mon nov 30 or Event ehading
+      // just Domestics (calendar) skip and accept are enough"
+      const slim = await page.evaluate(() => { const b = document.querySelector("#pbody"); return { title: b.querySelector("#pTitle")?.value, cal: !!b.querySelector("#pCal"), skip: b.querySelector("#pSkip")?.textContent, acc: b.querySelector("#pAcc")?.textContent, head: !!b.querySelector(".shead") }; });
+      check(`${label}: the shortened Domestic's ${phone ? "sheet" : "panel"} has only its title, its calendar, Skip and Accept: no Suggested or Shortened line, no date, no "Event" heading`, !/Shortened|Suggested|Sat Nov 28|\bEvent\b/.test(txt) && slim.title === "Domestic" && slim.cal && slim.skip === "Skip" && slim.acc === "Accept" && !slim.head, JSON.stringify({ ...slim, txt: txt.replace(/\s+/g, " ").slice(0, 300) }));
       await page.locator("#pAcc").first().click();
       await page.waitForFunction(() => !document.querySelector('.ev.ghost[data-key$="auto:domestic:2026-11-28"]'));
       let wrote = null; for (let i = 0; i < 20 && !wrote; i++) { wrote = (await serverEvents()).find((e) => e.title === "Domestic" && e.start.startsWith("2026-11-28")); if (!wrote) await sleep(200); }

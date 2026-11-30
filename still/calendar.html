@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Calendar">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Calendar</title>
-<script src="calendar-core.js?v=45"></script>
+<script src="calendar-core.js?v=46"></script>
 <script src="calendar-commute.js?v=12"></script>
 <script src="cards-vault.js?v=2"></script><script src="cards.js?v=7"></script>
 <script src="deep-list.js?v=1"></script>
@@ -1262,7 +1262,7 @@ if (TOUCH) for (const g of ["gesturestart", "gesturechange"]) document.addEventL
    which shows this build, the phone's answers and a log of every day change with its cause. Until then CalHook.on is
    null and diag() does nothing. BUILD names this copy of the page, so a screenshot proves which copy ran: change it on
    every change to this page or calendar-readout.js (the date plus a letter). */
-const BUILD = "2026-11-29j suggestions never overlap";
+const BUILD = "2026-11-29k suggestion sheet only title and calendar";
 const CalHook = window.CalHook = { BUILD, on: null };
 const diag = (kind, msg) => { if (CalHook.on) CalHook.on(kind, msg); };
 /* The iPhone home screen app's fit (2026-11-12): html.hs in a home screen app on touch, html.hsfill and --hsgap when
@@ -1483,7 +1483,7 @@ function autoGhosts(days, evs) {
   }
   /* Suggestions never overlap (slice 02, C.placeSuggestions): every one is fitted at once, by clock time, round his own blocks and the server's
      suggestions (they keep their time like a real block). Each shows its earliest free piece of 15 minutes or more inside its wanted time, else it is
-     not drawn. start and end are the shown time, so Accept saves what he sees; wantS and wantE keep the wanted time for the panel's Shortened line. */
+     not drawn. start and end are the shown time, so Accept saves what he sees. */
   const server = S.sugg.filter((g) => g.status === "open" && !SGCUT.has(g.id) && !g.allDay).map((g) => ({ s: Date.parse(g.start), e: Date.parse(g.end) }));
   return C.placeSuggestions([...mine, ...server], want).filter((g) => !g.hidden && !(g.ends && g.e <= now))
     .map(({ ends, ...g }) => ({ ...g, start: new Date(g.s).toISOString(), end: new Date(g.e).toISOString() }));
@@ -2137,11 +2137,8 @@ function whenLines(ev) {
   const whenTxt = ev.k === "commute" && !ev.ghost ? "" : esc(whenText(ev)), soon = mins > 0 && mins < 1440 ? `${whenTxt ? " · " : ""}starts in ${untilText(mins)}` : "";
   return [whenTxt + soon, two() && !ev.allDay ? `${esc(zoneName(S.tz2))}: ${C.hm(C.wall(ev.s, S.tz2).min)} to ${C.hm(C.wall(ev.e, S.tz2).min)}` : "", ev.recurringEventId ? "Repeats" : ""].filter(Boolean).join("<br>");
 }
-/** A suggestion that gave up time so nothing overlaps (slice 02) says so under its why: "Shortened from 1 h to 45 min so nothing overlaps". */
-function shortLine(ev) {
-  if (!ev.ghost || !(ev.wantE > ev.wantS) || ev.wantE - ev.wantS <= ev.e - ev.s) return "";
-  return `<div class="meta">Shortened from ${C.dur(Math.round((ev.wantE - ev.wantS) / 60000))} to ${C.dur(Math.round((ev.e - ev.s) / 60000))} so nothing overlaps</div>`;
-}
+/** A server suggestion's (sg_) why line: who made it and why. The calendar's own suggestions have none (Junyan, 2026-11-29). */
+const suggestedBy = (ev) => `<div class="meta">Suggested by ${esc(ev.by)}${ev.why ? ": " + esc(ev.why) : ""}</div>`;
 function pEvent(ev) {
   if (sheetOn()) return pSheet(ev);
   if (S.form && S.form.sheet) S.form = null;
@@ -2153,9 +2150,9 @@ function pEvent(ev) {
   const lines = whenLines(ev);
   const typeChips = `<div class="chips" id="typeChips" ${isNew ? "" : "hidden"}><button class="chip k-${guess}" data-kind="" aria-pressed="${!S.form.kind}" ${dis}>Guess: ${esc(KNAME[guess])}</button>${C.KINDS.map(([k, n]) => `<button class="chip k-${k}" data-kind="${k}" aria-pressed="${S.form.kind === k}" ${dis}>${KICON[k] ? KICON[k] + " " : ""}${n}</button>`).join("")}</div>`;
   return `<div class="r"><button class="btn" data-p="now">&#8249; Now</button><span class="spacer"></span><span class="meta">${esc(cal.name)}</span></div>
-    ${ev.ghost ? `<div class="meta">Suggested by ${esc(ev.by)}${ev.why ? ": " + esc(ev.why) : ""}</div>${shortLine(ev)}` : ""}
+    ${ev.ghost && !ev.auto ? suggestedBy(ev) : ""}
     <div class="field"><input class="tinput" id="pTitle" value="${esc(ev.title)}" placeholder="Title" aria-label="Title" ${dis}>
-      <div style="color:var(--soft)">${lines}</div></div>
+      ${ev.ghost ? "" : `<div style="color:var(--soft)">${lines}</div>`}</div>
     ${commuteBox(ev)}
     ${ev.ghost ? "" : `<div class="field"><label class="lbl" style="margin:0" for="pLoc">Location</label><input class="locin" id="pLoc" type="text" value="${esc(ev.location || "")}" placeholder="Add location" autocomplete="off" aria-controls="locSug" ${canEdit ? "" : "disabled"}>
       <div class="cmsug locsug" id="locSug" aria-live="polite"></div></div>`}
@@ -2184,13 +2181,14 @@ function pSheet(ev) {
   const row = (lbl, inner, x = "") => `<label class="srow" ${x}><span>${lbl}</span>${inner}</label>`;
   const tx = sheetTexts(f, ev), out = (k) => `<output data-v="${k}">${esc(tx[k])}</output>`;
   const calRow = row("Calendar", `${out("cal")}<i>&#8250;</i><select class="ov" id="pCal" aria-label="Calendar" ${dis}>${writable.map((c) => `<option value="${esc(c.id)}" ${c.id === f.calId ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select>`);
-  /* A suggestion (Junyan, 2026-11-28: "I need to accept it or cancel it"): why, the title, the day and time, the calendar, then Skip and
-     Accept (the button read Cancel for a day; Junyan, 2026-11-29: "Change it to say Skip insetad of Cancel"). None of the greyed rows (Day, Starts, Ends, All-day, Location, Notes) is drawn, so both buttons are on screen when the sheet opens. */
+  /* A suggestion (Junyan, 2026-11-28: "I need to accept it or cancel it"): the title, the calendar, then Skip and Accept (the button read
+     Cancel for a day; Junyan, 2026-11-29: "Change it to say Skip insetad of Cancel"). Nothing else (Junyan, 2026-11-29: "dropp that suggested
+     and short from stuff this is obvious to me. id otn' even need the mon nov 30 or Event ehading just Domestics (calendar) skip and accept
+     are enough"): no Event heading, no why, no Shortened line, no day and time; the block on the calendar shows when. A server suggestion
+     (sg_) keeps its why, which is news from the session that made it. None of the greyed rows is drawn, so both buttons are on screen. */
   if (ev.ghost) return `<div class="sheet">
-    <div class="shead"><span></span><b>Event</b><span></span></div>
-    <div class="meta">Suggested by ${esc(ev.by)}${ev.why ? ": " + esc(ev.why) : ""}</div>${shortLine(ev)}
+    ${ev.auto ? "" : suggestedBy(ev)}
     <input class="tinput" id="pTitle" value="${esc(f.title)}" placeholder="Title" aria-label="Title" autocomplete="off">
-    <div style="color:var(--soft)">${whenLines(ev)}</div>
     <div class="rows">${calRow}</div>
     <div class="r"><button class="btn" id="pSkip">Skip</button><span class="spacer"></span><button class="btn pri" id="pAcc">Accept</button></div>
   </div>`;

@@ -105,10 +105,11 @@ test("placeSuggestions takes no clock and leaves its input alone", () => {
   assert.deepEqual(g, copy);
 });
 
-test("the page: BUILD names this copy, the core file's cache tag moved on, and the panel line has his wording", async () => {
+test("the page: BUILD names this copy, the core file's cache tag moved on, and a suggestion's panel has no Shortened line (Junyan, 2026-11-29: \"dropp that suggested and short from stuff this is obvious to me\")", async () => {
   const { readFileSync } = await import("node:fs");
   const html = readFileSync(new URL("../calendar.html", import.meta.url), "utf8");
-  assert.match(html, /const BUILD = "2026-11-29j suggestions never overlap";/);
-  assert.match(html, /<script src="calendar-core\.js\?v=45"><\/script>/);
-  assert.match(html, /Shortened from \$\{C\.dur\(.*\)\} to \$\{C\.dur\(.*\)\} so nothing overlaps/);
+  assert.match(html, /const BUILD = "2026-11-29k suggestion sheet only title and calendar";/);
+  assert.match(html, /<script src="calendar-core\.js\?v=46"><\/script>/);
+  assert.doesNotMatch(html, /so nothing overlaps/);
+  assert.doesNotMatch(html, /function shortLine/);
 });
