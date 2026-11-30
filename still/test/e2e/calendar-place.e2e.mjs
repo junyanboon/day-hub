@@ -70,16 +70,18 @@ try {
       }, [day, key]);
       const near = (a, b, t = 0.05) => Math.abs(a - b) < t;
       /* every column on screen: each calendar-made dashed block against every other dashed block and his own blocks (not Caney's, not
-         read-only, not studio shifts), by drawn pixels; and each dashed block is full width (no side-by-side halves). */
+         read-only, not studio shifts), by drawn pixels; and each dashed block is full width (no side-by-side halves), unless it shares minutes
+         with one of Caney's blocks: those it may sit beside (cs12, Junyan, 2026-11-29: "12 suggestions can go on top of Caney's blocks"). */
       const clashes = () => page.evaluate(() => {
         const bad = [];
         for (const col of document.querySelectorAll(".col[data-day]")) {
           const r = (el) => { const b = el.getBoundingClientRect(); return { el, t: b.top, b: b.bottom, w: b.width, key: el.dataset.key }; };
           const auto = [...col.querySelectorAll(".ev.ghost")].filter((x) => x.dataset.key.includes("|auto:")).map(r);
           const others = [...col.querySelectorAll(".ev.ghost, .ev:not(.ghost):not(.her):not(.ro)")].map(r);
+          const hers = [...col.querySelectorAll(".ev.her")].map(r);
           const cw = col.getBoundingClientRect().width;
           for (const a of auto) {
-            if (a.w < cw * 0.8) bad.push(`${a.key} is ${Math.round(a.w)} of ${Math.round(cw)} px wide`);
+            if (a.w < cw * 0.8 && !hers.some((h) => a.t < h.b - 1 && h.t < a.b - 1)) bad.push(`${a.key} is ${Math.round(a.w)} of ${Math.round(cw)} px wide`);
             for (const o of others) if (o.el !== a.el && a.t < o.b - 1 && o.t < a.b - 1) bad.push(`${a.key} meets ${o.key}`);
           }
         }
