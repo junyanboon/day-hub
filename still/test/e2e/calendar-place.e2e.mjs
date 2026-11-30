@@ -103,6 +103,20 @@ try {
         check(`${label}: ${n} day view from ${d}: no dashed block shares a minute with another or with his own blocks`, bad.length === 0, bad.join("; "));
       }
 
+      // a refit while the panel is open hides the suggestion: Accept then saves nothing (it never writes the old, now clashing, time)
+      await view(1, SAT);
+      await page.locator('.ev.ghost[data-key$="auto:domestic:2026-11-28"]').first().click();
+      await page.waitForSelector("#pAcc");
+      const blocker = (await (await fetch(BASE + "/planner/event", { method: "POST", headers: KEY, body: JSON.stringify(EV("p3", "Long rehearsal", "2026-11-28T17:15:00Z", "2026-11-29T03:00:00Z")) })).json()).event;
+      await page.evaluate(() => refresh(true)); await page.waitForFunction(() => !S.autoG.some((g) => g.id === "auto:domestic:2026-11-28"));
+      await page.locator("#pAcc").first().click(); await sleep(600);
+      const stale = (await serverEvents()).filter((e) => e.title === "Domestic");
+      const note = await page.evaluate(() => document.body.innerText.includes("That suggestion no longer fits, so nothing was added"));
+      check(`${label}: Accept on a suggestion a refit hid while its ${phone ? "sheet" : "panel"} was open saves nothing and says so`, stale.length === 0 && note, JSON.stringify(stale));
+      await fetch(BASE + "/planner/event?id=" + blocker.id + "&calId=joint", { method: "DELETE", headers: KEY });
+      await page.evaluate(() => refresh(true)); await page.waitForFunction(() => S.autoG.some((g) => g.id === "auto:domestic:2026-11-28"));
+      await closeSheet();
+
       // the panel says so, and Accept writes the time he sees
       await view(1, SAT);
       await page.locator('.ev.ghost[data-key$="auto:domestic:2026-11-28"]').first().click();

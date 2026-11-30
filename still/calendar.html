@@ -1675,9 +1675,10 @@ function strip(v) {
   h = `<div class="adlayer">${bars}</div>` + h;
   days.forEach((k, c) => {
     const ps = [], staff = [];
-    /* a suggestion is laid out and drawn at its true length (slice 02): placement keeps it off every other block, down to 15 minutes, and the
-       20 minute and 19 px floors his own short blocks get would push a 15 minute one beside its neighbour at half width */
-    for (const e of timed) for (const p of C.floats(e) ? [C.floatPiece(e, S.tz)].filter((x) => x.day === k) : C.pieces({ start: e.s, end: e.e }, [k], S.tz)) (isStaff(e) ? staff : ps).push({ id: keyOf(e), s: p.top, e: e.ghost ? p.bottom : Math.max(p.bottom, p.top + 20), top: p.top, bot: p.bottom, ev: e });
+    /* a calendar-made suggestion (e.auto) is laid out and drawn at its true length (slice 02): placement keeps it off his blocks and the other
+       suggestions, down to 15 minutes, and the 20 minute and 19 px floors his own short blocks get would push a 15 minute one beside its
+       neighbour at half width. The server's suggestions (sg_) are not placed, so they keep the floors like his own blocks. */
+    for (const e of timed) for (const p of C.floats(e) ? [C.floatPiece(e, S.tz)].filter((x) => x.day === k) : C.pieces({ start: e.s, end: e.e }, [k], S.tz)) (isStaff(e) ? staff : ps).push({ id: keyOf(e), s: p.top, e: e.auto ? p.bottom : Math.max(p.bottom, p.top + 20), top: p.top, bot: p.bottom, ev: e });
     const shape = ps.map((p) => { const a = stripAt(p.top), b = stripAt(p.bot); return b > a ? `<i class="k-${p.ev.k}" style="left:${a * 100}%;width:${(b - a) * 100}%"></i>` : ""; }).join("");
     const bd = birthdaysOn(k).length;
     h += `<section class="day ${k === t ? "today" : ""} ${k < t ? "past" : ""}" data-day="${k}" data-ad="${lay.rows[c]}"><header class="dhead${bd ? " hasbd" : ""}">
@@ -1689,7 +1690,7 @@ function strip(v) {
     for (const p of C.layout(ps)) {
       const e = p.ev, cal = calOf(e.calId), ro = !e.ghost && !cal.writable, her = C.isHers(e, cal), m = p.bot - p.top;
       h += `<div class="ev k-${e.k} ${C.cardFit(m, S.h)} ${e.ghost ? "ghost" : ""} ${ro ? "ro" : ""} ${her ? "her" : ""} ${k === t && p.bot <= nowW.min ? "done" : ""} ${S.ev && keyOf(S.ev) === keyOf(e) ? "on" : ""}" role="button" tabindex="0" data-key="${esc(keyOf(e))}" data-m="${m}"
-        style="top:${atMin(p.top)};height:${e.ghost ? `max(calc(${m / 60} * var(--H) - 2px), 2px)` : `calc(max(${m / 60} * var(--H), 19px) - 2px)`};left:calc((100% - ${rr}px) * ${p.col / p.cols} + 2px);width:calc((100% - ${rr}px) * ${1 / p.cols} - 3px)" title="${esc(e.title)} · ${esc(cal.name)}">
+        style="top:${atMin(p.top)};height:${e.auto ? `max(calc(${m / 60} * var(--H) - 2px), 2px)` : `calc(max(${m / 60} * var(--H), 19px) - 2px)`};left:calc((100% - ${rr}px) * ${p.col / p.cols} + 2px);width:calc((100% - ${rr}px) * ${1 / p.cols} - 3px)" title="${esc(e.title)} · ${esc(cal.name)}">
         <b>${kicon(e) && !e.title.includes(kicon(e)) ? `<span class="ei" aria-hidden="true">${kicon(e)}</span>` : ""}<span class="t">${esc(e.title)}</span></b><small><span class="t1">${C.hm(C.wall(e.s, S.tz).min)}${two() ? " · " + C.hm(C.wall(e.s, S.tz2).min) : ""}</span><span class="t2">${cardTimeOf(e, S.tz)}${two() ? `<span class="z2">${cardTimeOf(e, S.tz2)}</span>` : ""}</span></small>${ro || e.ghost ? "" : '<span class="h"></span>'}</div>`;
     }
     for (const p of staff) h += `<button class="pip" data-key="${esc(p.id)}" title="${esc(p.ev.title)} · ${C.hm(p.top)}" style="top:${atMin(p.top)};height:max(16px, calc(${(p.bot - p.top) / 60} * var(--H) - 2px))">${staffIcon(p.ev.title)}</button>`;
@@ -4263,7 +4264,11 @@ function setup() {
     else if (t.id === "pGrab") closeSheet();
     else if (t.id === "pSave") saveEvent();
     else if (t.id === "pDel") { const ev = S.ev, sh = !!(S.form && S.form.sheet); panel("now"); if (sh) document.body.classList.remove("popen"); deleteEvent(ev); }
-    else if (t.id === "pAcc") acceptSugg(findByKey(keyOf(S.ev)) || S.ev, { calId: $("#pCal").value, title: $("#pTitle").value.trim() || S.ev.title });   // the time shown now (slice 02): a refit since the panel opened may have moved it
+    else if (t.id === "pAcc") {   // the time shown now (slice 02): a refit since the panel opened may have moved it, or hidden it (then nothing is saved)
+      const g = S.ev.auto ? findByKey(keyOf(S.ev)) : S.ev;
+      if (!g) { closeSheet(); toast("That suggestion no longer fits, so nothing was added"); }
+      else acceptSugg(g, { calId: $("#pCal").value, title: $("#pTitle").value.trim() || S.ev.title });
+    }
     else if (t.id === "pSkip") skipSugg(S.ev);
     else if (t.id === "soBtn") signOut();
     else if (t.id === "pkAdd") pkAdd();
