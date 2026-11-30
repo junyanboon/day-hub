@@ -1475,7 +1475,7 @@ function autoGhosts(days) {
     if (d < C.addDays(t, -1)) continue;
     const a = C.instant(d, 0, S.tz), z = C.instant(C.addDays(d, 2), 0, S.tz);   // that day and the next morning only
     for (const b of cal ? C.routineBlocks(d, mine.filter((e) => e.e > a && e.s < z), S.tz, { bedtime: S.bedtime }) : []) {
-      if (!skip[`auto:${b.key}:${d}`] && (d >= t || b.key !== "domestic")) add(b, d, cal);
+      if (!skip[`auto:${b.key}:${d}`] && (b.key !== "domestic" || (d >= t && d !== lead))) add(b, d, cal);
     }
     if (d < t || d === lead) continue;
     /* Meals he has not put in the day (Junyan, 2026-11-27): Super Veggie right after Morning Routine, Nutty Pudding near 12:30, Dinner near 6 pm, each left out
@@ -1772,7 +1772,7 @@ function tickNow() {
    that slept throttles the tick), redraw the day once one has passed. Not under a finger (drag, swipe, pinch) and not while that suggestion's own
    panel or sheet is open: it goes when the panel closes. */
 function dropPassed() {
-  if (S.page !== "cal" || S.n === "m" || dragging || swiping || pinch || (S.tab === "event" && S.ev && S.ev.ghost)) return;
+  if (S.page !== "cal" || S.n === "m" || dragging || swiping || pinch || S.tab === "event") return;   // an open event, a new one's draft or a suggestion's panel: the redraw waits until it closes
   const now = Date.now();
   if ((S.drawnG || []).some((g) => !g.allDay && g.s < now)) render();
 }
@@ -2058,8 +2058,8 @@ function monthView(v) {
   const days = Array.from({ length: 42 }, (_, i) => C.addDays(s, i));
   const real = eventsFor(s, days[41]), evs = [...real, ...ghosts().filter((g) => !g.auto)].filter((e) => !isStaff(e));
   /* only all-day things are written (wf38: "let's drop all but allday activities actually"): the bars across days and the all-day chips, his and
-     Caney's. No timed thing is written. How full a day is still counts all of his own timed things, the suggested ones too; Caney's are her day,
-     not his. The calendar's own suggested blocks are worked out here for the six weeks (S.autoG holds only the days the day view last drew), and
+     Caney's. No timed thing is written. How full a day is still counts all of his own timed things, the suggested ones too (today's only until their
+     start passes, slice 03); Caney's are her day, not his. The calendar's own suggested blocks are worked out here for the six weeks (S.autoG holds only the days the day view last drew), and
      only for the line. */
   const mine = [...evs, ...autoGhosts(days)].filter((e) => !e.allDay && !C.isHers(e, calOf(e.calId)));
   const allDay = evs.filter((e) => e.allDay), cls = (a) => `k-${a.k}${C.isHers(a, calOf(a.calId)) ? " her" : ""}`;
@@ -4279,7 +4279,8 @@ function setup() {
     else if (t.id === "pDel") { const ev = S.ev, sh = !!(S.form && S.form.sheet); panel("now"); if (sh) document.body.classList.remove("popen"); deleteEvent(ev); }
     else if (t.id === "pAcc") {   // the time shown now (slice 02): a refit since the panel opened may have moved it, or hidden it (then nothing is saved)
       const g = S.ev.auto ? findByKey(keyOf(S.ev)) : S.ev;
-      if (!g) { closeSheet(); toast(S.ev.s < Date.now() ? "Its time has passed, so nothing was added" : "That suggestion no longer fits, so nothing was added"); }
+      const gone = !g || (!g.allDay && g.s < Date.now());   // slice 03: a suggestion whose start passed while its panel was open is not saved
+      if (gone) { const passed = !!g || S.ev.s < Date.now(); closeSheet(); toast(passed ? "Its time has passed, so nothing was added" : "That suggestion no longer fits, so nothing was added"); }
       else acceptSugg(g, { calId: $("#pCal").value, title: $("#pTitle").value.trim() || S.ev.title });
     }
     else if (t.id === "pSkip") skipSugg(S.ev);

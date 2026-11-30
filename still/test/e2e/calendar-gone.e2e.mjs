@@ -57,6 +57,8 @@ try {
         await route.fulfill({ response: res, json: { ...j, events: (j.events || []).filter((e) => !baseIds.has(e.id)) } });
       });
       await page.route("**/planner/suggestions", (route) => route.request().method() === "GET" ? route.fulfill({ json: { suggestions: [SG] } }) : route.fallback());
+      const accepts = [];   // the page's Accept call for a suggestion, recorded and never passed on
+      await page.route("**/planner/suggestions/accept", (route) => { accepts.push(route.request().postData()); route.fulfill({ json: { suggestion: { eventCalId: "joint" } } }); });
       stubOpenMeteo(page);
       await page.addInitScript(() => { localStorage.setItem("quest-key", "test"); });
       await page.goto(URL_); await page.waitForSelector(".ev.ghost", { state: "attached" });
@@ -87,8 +89,15 @@ try {
       const veg1 = await geo(VEG), pud1 = await geo(PUD);
       check(`${label}: at 8:50 Super Veggie and Nutty Pudding have not moved or grown`, JSON.stringify([veg1, pud1]) === JSON.stringify([veg0, pud0]), JSON.stringify([veg1, pud1]));
 
-      // 12:01 pm: the server's 12:00 suggestion is gone too (it follows the same rule) and Nutty Pudding stays where it was
+      // 12:01 pm: the server's 12:00 suggestion is gone too (it follows the same rule) and Nutty Pudding stays where it was. Its panel was opened at
+      // 8:50 and left open past 12:00: Accept then adds nothing and says why (review fix: a passed one is never saved)
+      await page.locator('.ev.ghost[data-key$="|sg_t"]').first().click();
+      await page.waitForSelector("#pAcc");
       await page.clock.runFor((3 * 60 + 11) * MIN);
+      await page.locator("#pAcc").first().click();
+      await page.waitForFunction(() => document.body.innerText.includes("Its time has passed, so nothing was added"), null, { timeout: 3000 }).catch(() => {});
+      check(`${label}: Accept on the 12:00 suggestion, its panel open since 8:50, at 12:01 adds nothing and says its time has passed`, accepts.length === 0 && await page.evaluate(() => document.body.innerText.includes("Its time has passed, so nothing was added")), JSON.stringify(accepts));
+      await page.clock.runFor(31000);   // the next tick, now that the panel is closed
       await page.waitForFunction(() => ![...document.querySelectorAll(".ev.ghost")].some((x) => x.dataset.key.endsWith("|sg_t")), null, { timeout: 3000 }).catch(() => {});
       check(`${label}: at 12:01 the server's 12:00 suggestion is gone and Super Veggie (10:30) too`, (await geo("|sg_t")) === null && (await geo(VEG)) === null);
       check(`${label}: at 12:01 Nutty Pudding (12:30) is still drawn where it was, same load`, JSON.stringify(await geo(PUD)) === JSON.stringify(pud0) && await page.evaluate(() => window.__sameLoad === true), JSON.stringify(await geo(PUD)));
