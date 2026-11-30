@@ -95,7 +95,7 @@
    never under 3 to 1), no kind icon, and one thin grey line down the left edge (--her-ink at --her-edge) so the block still shows how long it is. The card is
    the page background, never see-through (the title would wash out). Hover is a faint grey wash (--her-hover); selected is a stronger grey wash (--her-sel), a
    thicker line (--her-on) and the lift shadow; dragged is the thicker line and the lift shadow. Not dashed (a Suggested ghost), not striped (a Commute), not tinted
-   (an event that is over). The month chip and list row keep their grey title and grey dot (--her-line). */
+   (an event that is over). The month chip keeps its grey title; the list row its grey title and grey dot (--her-line). */
 --her-ink:var(--faint);--her-today-k:10%;--her-edge:55%;--her-line:40%;--her-hover:8%;--her-sel:12%;--her-on:80%;
 /* the strip behind the iPhone clock in home-screen mode: the header bar colour in every look (see-through shows the body, which is --bar) */
 --status:transparent;
@@ -372,7 +372,6 @@ body:not(.touch) .pill.adbar .bt{position:sticky;left:calc(var(--gut) + 7px)}
 .day.past .ev.her.on:not(.ghost),.ev.done.her.on:not(.ghost),.ev.k-commute.her.on:not(.ghost),.ev.done.k-commute.her.on:not(.ghost),.day.past .ev.k-commute.her.on:not(.ghost),.ev.her.on:not(.ghost){background:color-mix(in srgb,var(--her-ink) var(--her-sel),var(--bg));box-shadow:inset 2px 0 0 color-mix(in srgb,var(--her-ink) var(--her-on),transparent),0 8px 24px color-mix(in srgb,var(--lift) calc(45% * var(--lift-k)),transparent)}
 .day.past .ev.her.dragging:not(.ghost),.ev.done.her.dragging:not(.ghost),.ev.k-commute.her.dragging:not(.ghost),.ev.done.k-commute.her.dragging:not(.ghost),.day.past .ev.k-commute.her.dragging:not(.ghost),.ev.her.dragging:not(.ghost){background:color-mix(in srgb,var(--her-ink) var(--her-hover),var(--bg));box-shadow:inset 2px 0 0 color-mix(in srgb,var(--her-ink) var(--her-on),transparent),0 8px 24px color-mix(in srgb,var(--lift) calc(50% * var(--lift-k)),transparent)}
 .ev.her small,.ev.her.done small,.day.past .ev.her small{color:var(--her-ink)}.ev.her .ei{display:none}
-.mday .p.her{color:var(--her-ink)}
 .row.her span{color:var(--her-ink)}.row.her i{background:color-mix(in srgb,var(--her-ink) var(--her-line),var(--bg))}
 .strip.narrow .dn>span{display:flex;flex-direction:column;align-items:center;gap:2px;line-height:1.1}
 .strip.narrow .ev{padding:3px 3px 3px 6px;font-size:10.5px;line-height:1.2}.strip.narrow .ev .ei{display:none}

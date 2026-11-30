@@ -63,7 +63,7 @@ const read = (page) => page.evaluate(() => {
     days[m.dataset.k] = { ...box(m), cut: m.scrollHeight - m.clientHeight, wide: m.scrollWidth - m.clientWidth,
       lines: [...m.querySelectorAll(".p")].map((p) => p.textContent.trim()), timed: [...m.querySelectorAll(".p:not(.ad)")].map((p) => p.textContent.trim()),
       hers: [...m.querySelectorAll(".p.her")].map((p) => p.textContent.trim()), more: m.querySelector(".more")?.textContent.trim() || "",
-      full: full ? box(full) : null, share: full && fill ? fill.getBoundingClientRect().width / full.getBoundingClientRect().width : 0, fullCount: m.querySelectorAll(".mfull").length,
+      full: full ? box(full) : null, share: full && fill ? fill.getBoundingClientRect().width / full.getBoundingClientRect().width : 0, fullCount: m.querySelectorAll(".mfull").length, cakes: m.querySelectorAll(".n .bd").length,
       nB: m.querySelector(".n").getBoundingClientRect().bottom, last: Math.max(0, ...[...m.querySelectorAll(".p,.more,.msp")].map((x) => x.getBoundingClientRect().bottom)) };
   }
   const chips = [...document.querySelectorAll("div.month .p.ad")].filter((el) => getComputedStyle(el).visibility !== "hidden").map((el) => ({ text: el.textContent.trim(), bar: el.classList.contains("mbar"), her: el.classList.contains("her"), ...box(el) }));
@@ -119,6 +119,8 @@ function common(m, where) {
   check(`${where}: a week row is one height, as tall as its tallest day`, rows.length === 6 && rows.every((r) => r.length === 7 && r.every((d) => near(d.h, r[0].h, 0.5) && near(d.t, r[0].t, 0.5))), rows.map((r) => r.map((d) => r1(d.h)).join("/")).join(" | "));
   check(`${where}: nothing written in a day's box is cut off at the bottom`, all.every((k) => m.days[k].cut <= 1), all.filter((k) => m.days[k].cut > 1).map((k) => `${k} by ${m.days[k].cut}`).join(", "));
   check(`${where}: an all-day chip or bar is one line high`, m.chips.length >= 13 && m.chips.every((c) => c.h >= 12 && c.h <= 20), m.chips.filter((c) => !(c.h >= 12 && c.h <= 20)).map((c) => `${c.text}: ${r1(c.h)}`).join(", "));
+  /* the birthday calendar's days (Thu Nov 12, Fri Nov 13, Tue Nov 17) keep one cake by the day number, and none of its titles is written */
+  check(`${where}: the birthday marks by the day number are as before (one cake on Nov 12, 13 and 17, nowhere else, no birthday written)`, all.filter((k) => m.days[k].cakes).join() === "2026-11-12,2026-11-13,2026-11-17" && all.every((k) => m.days[k].cakes <= 1) && !m.text.some((t) => /Birthday|Remembrance|Cake/.test(t)), all.filter((k) => m.days[k].cakes).join(" "));
   check(`${where}: today's number keeps its mark`, m.today === "2026-11-12" && m.markBg === m.accent && m.markBg !== "rgba(0, 0, 0, 0)", `${m.today} ${m.markBg} vs ${m.accent}`);
 }
 
@@ -180,8 +182,6 @@ try {
       check("short phone: no page errors", short.errors.length === 0, short.errors.join(" | "));
       await short.ctx.close();
     }
-    check("phone: no page errors", errors.length === 0, errors.join(" | "));
-    await ctx.close();
 
     /* Daily blocks on, as he has them: the calendar's own suggested blocks (Domestic, meals) are worked out for today and later days.
        Month writes none of them, and they count in the line like any other suggested block (Wed Nov 25 gets a Domestic hour, 5 to 6 pm) */

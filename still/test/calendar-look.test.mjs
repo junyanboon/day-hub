@@ -754,8 +754,9 @@ test("oc2: Caney's all-day pill and Month all-day chip take her look: her grey i
 
 test("Caney's month chip and list row are quiet too: title in her grey ink (the list row a grey dot too), never a type colour or see-through", () => {
   const rules = css.replace(/:root(\[data-look="[\w-]+"\])?\{[^}]*\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
-  assert.match(rules, /\.mday \.p\.her\{[^}]*color:var\(--her-ink\)/);
-  assert.doesNotMatch(rules, /\.mday \.p\.her i\{/, "Month writes no timed line since wf38, so it has no dot to colour");
+  /* Month writes only all-day chips since wf38: her chip's grey ink is on the chip rule itself, and no rule is left for a timed line of hers or its dot */
+  assert.match(rules, /\.mday \.p\.ad\.her\{[^}]*color:var\(--her-ink\)/);
+  assert.doesNotMatch(rules, /\.mday \.p\.her( i)?\{/);
   assert.match(rules, /\.row\.her span\{[^}]*color:var\(--her-ink\)/);
   assert.match(rules, /\.row\.her i\{[^}]*background:color-mix\(in srgb,var\(--her-ink\) var\(--her-line\),var\(--bg\)\)/);
   assert.doesNotMatch(rules, /\.(p|row)\.her[^{]*\{[^}]*opacity/);
