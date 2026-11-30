@@ -56,7 +56,7 @@ test("suggestions still work from the event sheet, and Accept or Skip on a phone
   assert.equal(sugg.split('panel("now")').length - 1, 1, "only suggDone names the Now tab: acceptSugg and skipSugg go through it");
   assert.equal(sugg.split("suggDone();").length - 1, 3, "three uses: Accept (the calendar's own, the server's) and Skip (one line for both kinds)");
   for (const s of ['toast("Added to " + calOf(d.suggestion.eventCalId).name)', '"Skipped for today" : "Skipped for that day"', "toast(note, { undo })", 'toast("Added " + done.join(", ")']) assert.ok(sugg.includes(s), `note changed: ${s}`);
-  assert.ok(html.includes('else if (t.id === "pAcc") acceptSugg(S.ev, { calId: $("#pCal").value, title: $("#pTitle").value.trim() || S.ev.title });'));
+  assert.ok(html.includes('else if (t.id === "pAcc") acceptSugg(findByKey(keyOf(S.ev)) || S.ev, { calId: $("#pCal").value, title: $("#pTitle").value.trim() || S.ev.title });'));
   assert.ok(html.includes('else if (t.id === "pSkip") skipSugg(S.ev);'));
   assert.ok(html.includes('id="routineSw"') && html.includes('id="cmSuggSw"'), "the two Settings switches stay");
 });
@@ -82,5 +82,5 @@ test("the thin line between a card's rows is written below the row rule, so the 
 
 test("the Shortcuts tab is still hidden on a phone and the page's build name moved on", () => {
   assert.match(phone, /\.ptabs \[data-p="keys"\]\{display:none\}/);
-  assert.match(html, /const BUILD = "2026-11-29i month all-day only";/);
+  assert.match(html, /const BUILD = "2026-11-29j suggestions never overlap";/);
 });

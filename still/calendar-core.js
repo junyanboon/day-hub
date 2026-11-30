@@ -284,7 +284,8 @@
      6pm.. we prefer to have a bit of distance from when we wind down)") ----
      Keyed by the day he eats them. Super Veggie is right after that morning's Morning Routine (the one routineBlocks(day - 1) suggests, or his own);
      Nutty Pudding is the free half hour nearest 12:30; Dinner is the free hour nearest 6 pm, earlier and never later, ending at least 3 hours before
-     that night's Wind Down. A meal never overlaps a real event, Domestic or another meal: with no room it is left out that day. */
+     that night's Wind Down. A meal never overlaps a real event or another meal: with no room it is left out that day. Domestic's
+     suggested hour is not in its way (slice 02): the calendar's placement gives way to the meal. */
   const MEALS = { veggie: 60, pudding: 30, dinner: 60, step: 15, veggieSlide: 90, puddingAt: 12 * 60 + 30, puddingFrom: 10 * 60, puddingTo: 16 * 60,
     dinnerAt: 18 * 60, dinnerFrom: 15 * 60, dinnerGap: 3 * 60 };
   const RX_MEAL = { veggie: /super veggie/i, pudding: /nutty pudding/i, dinner: /dinner/i };
@@ -297,8 +298,9 @@
     const R = ROUTINE, X = MEALS, M = 60000, prev = addDays(day, -1), [d0, d1] = dayBounds(day, tz);
     const real = events.filter((e) => e.e > e.s), q = X.step * M, at = (min) => instant(day, min, tz);
     const free = (s, e, held) => !real.some((x) => x.s < e && x.e > s) && !held.some((x) => x.s < e && x.e > s);
-    // meals keep out of Domestic's way; when that leaves no room, the meal still goes in (eating comes first) and only avoids real events and other meals
-    const fit = (list, held) => list.find((c) => free(c.s, c.e, held)) || list.find((c) => free(c.s, c.e, held.filter((x) => x.key !== "domestic")));
+    // meals avoid real events and each other, not Domestic's suggested hour (slice 02, e12 B): the meal takes its best time and
+    // C.placeSuggestions shortens or hides Domestic on the calendar
+    const fit = (list, held) => list.find((c) => free(c.s, c.e, held));
     const today = (rx) => real.some((e) => rx.test(e.title) && e.s >= d0 && e.s < d1);   // a plan that starts that day: a late dinner last night is last night's
     const held = [], out = [], pick = (list, k) => list.find((b) => b.key === k);
     // the morning: his own Morning Routine that day, else the one suggested the evening before
@@ -309,11 +311,9 @@
     const night = pick(routineBlocks(day, real.filter((e) => e.e > d0), tz, opts), "wind");
     const bed = bedtimeOf(opts.bedtime), bedAt = instant(day, bed < 12 * 60 ? bed + 1440 : bed, tz);
     const windAt = winds.length ? winds[0].s : night ? night.s : bedAt - R.wind * M;
-    // Domestic is placed first (its own rule, d70); meals keep out of its way
-    const dom = pick(routineBlocks(day, real.filter((e) => e.e > d0), tz, opts), "domestic"); if (dom) held.push(dom);
     if (!today(RX_MEAL.veggie) && sugg) {
       const list = []; for (let s = sugg.e; s <= sugg.e + X.veggieSlide * M; s += q) list.push({ s, e: s + X.veggie * M });
-      const c = list.find((x) => free(x.s, x.e, [])) === list[0] ? list[0] : fit(list, held);   // right after the routine wins over Domestic's suggested hour; sliding is only for a real plan in the way
+      const c = fit(list, held);   // right after the routine; sliding later is only for a real plan in the way
       if (c) { out.push({ key: "veggie", kind: "cook", title: "Super Veggie", s: c.s, e: c.e, why: c.s === sugg.e ? "Right after Morning Routine" : "After Morning Routine, once you are free" }); held.push(out[out.length - 1]); }
     }
     if (!today(RX_MEAL.pudding)) {
@@ -329,6 +329,41 @@
       if (c) out.push({ key: "dinner", kind: "cook", title: "Dinner", s: c.s, e: c.e, why: c.s === at(X.dinnerAt) ? "Around 6 pm" : "Earlier than 6 pm, to keep 3 hours before Wind Down" });
     }
     return out.sort((a, b) => a.s - b.s);
+  }
+
+  /* ---- suggestions never overlap (suggestions slice 02; Junyan, 2026-11-28: "shrink them down so they can fit no overlap", e5; e10: 15 minutes
+     smallest; e12 B: Commute, the night blocks and meals keep their size and Domestic gives way; e13 B: "the purpose is just to help it doesn't
+     force"). One pass over every suggestion on screen by clock time, not day by day (Morning Routine comes from the night before and Sleep
+     crosses midnight). Who keeps their size first, by kind: Commute, the night blocks (Wind Down and Sleep are "wind", Morning Routine "yoga"),
+     meals ("cook"), then Domestic ("home") and anything else; a tie goes to the earlier wanted start, then the id. Each takes its wanted time,
+     minus the fixed blocks and the suggestions placed before it, and keeps the earliest piece of PLACE_MIN or more; no such piece: hidden.
+     Nothing is moved later than its wanted end or earlier than its wanted start, and nothing grows. ---- */
+  const PLACE_MIN = 15;
+  const PLACE_RANK = { commute: 1, wind: 2, yoga: 2, cook: 3, home: 4 };
+  /** fixed: blocks that keep their time ({s, e} ms): his own real blocks and the server's suggestions. sugg: [{id, kind, s, e, ...}] wanted times.
+      Returns one copy per suggestion, in the order given, with wantS and wantE (the wanted time) and s and e (the shown time), or hidden: true. */
+  function placeSuggestions(fixed, sugg) {
+    const M = 60000, busy = (fixed || []).filter((x) => x.e > x.s).map((x) => [x.s, x.e]);
+    const out = (sugg || []).map((g) => ({ ...g, wantS: g.s, wantE: g.e }));
+    const rank = (o) => PLACE_RANK[o.kind] || 9;
+    const order = out.slice().sort((a, b) => rank(a) - rank(b) || a.wantS - b.wantS || String(a.id).localeCompare(String(b.id)));
+    for (const o of order) {
+      let pieces = o.wantE > o.wantS ? [[o.wantS, o.wantE]] : [];
+      for (const [bs, be] of busy) {
+        if (!pieces.length) break;
+        const next = [];
+        for (const [ps, pe] of pieces) {
+          if (be <= ps || bs >= pe) { next.push([ps, pe]); continue; }
+          if (bs > ps) next.push([ps, bs]);
+          if (be < pe) next.push([be, pe]);
+        }
+        pieces = next;
+      }
+      const p = pieces.sort((a, b) => a[0] - b[0]).find(([s, e]) => e - s >= PLACE_MIN * M);
+      if (!p) { o.hidden = true; continue; }
+      o.s = p[0]; o.e = p[1]; busy.push(p);
+    }
+    return out;
   }
 
   /* ---- the night blocks float (Junyan, 2026-11-27: "I want it to float directly in the calendar"): Wind Down, Sleep and Morning
@@ -675,7 +710,7 @@
   const clock = (min) => { const h = Math.floor(min / 60) % 24; return `${h % 12 || 12}:${String(min % 60).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 
   root.CalCore = { wall, instant, offset, addDays, dowOf, weekStart, isoWeek, addMonths, monthKey, monthsFor,
-    KINDS, MODES, modeOf, guessKind, kindOf, layout, pieces, coversDay, manyDays, allDayRows, dayFull, DAY_FROM, DAY_TO, routineBlocks, mealBlocks, mealIcon, MEALS, ROUTINE, BEDTIME, bedtimeOf, nightIcon, floats, floatPiece, tailHours, orderBetween, groupOf, dropTask, blockMinutes, hm, dur, SWIPE, swipeLock, swipeCommit, HOUR, pinchHeight, hourMin, pinchMinute, pinchScroll, cardFit, cardTime, startHour, LOOKS, lookId, startLook, LOOK_RESET, placeOf, sunTimes, sunHalf, lookFace, tripCards, tripLinks, homeFit, homeShift,
+    KINDS, MODES, modeOf, guessKind, kindOf, layout, pieces, coversDay, manyDays, allDayRows, dayFull, DAY_FROM, DAY_TO, routineBlocks, mealBlocks, placeSuggestions, PLACE_MIN, mealIcon, MEALS, ROUTINE, BEDTIME, bedtimeOf, nightIcon, floats, floatPiece, tailHours, orderBetween, groupOf, dropTask, blockMinutes, hm, dur, SWIPE, swipeLock, swipeCommit, HOUR, pinchHeight, hourMin, pinchMinute, pinchScroll, cardFit, cardTime, startHour, LOOKS, lookId, startLook, LOOK_RESET, placeOf, sunTimes, sunHalf, lookFace, tripCards, tripLinks, homeFit, homeShift,
     sheetForm, sheetWhen, sheetPatch, locationPatch, sheetLength, sheetLen, sheetStart, sheetEnd, sheetDay, sheetEndDay, sheetAllDay, notesRich, notesText, dayText, clock, toMin };
 })(typeof window !== "undefined" ? window : globalThis);
 

@@ -110,6 +110,6 @@ test("an all-day chip and the empty line under a bar stay one line; no style is 
 });
 
 test("the build label and the cache tag are bumped for this piece", () => {
-  assert.match(html, /const BUILD = "2026-11-29i month all-day only";/);
-  assert.match(html, /<script src="calendar-core\.js\?v=44"><\/script>/);
+  assert.match(html, /const BUILD = "2026-11-29j suggestions never overlap";/);
+  assert.match(html, /<script src="calendar-core\.js\?v=45"><\/script>/);
 });
