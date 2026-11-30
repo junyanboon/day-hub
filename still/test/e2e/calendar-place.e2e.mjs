@@ -29,8 +29,9 @@ const EV = (id, title, s, e, x = {}) => ({ id, calId: "joint", title, start: s, 
 const SEED = [
   EV("p1", "Late show", "2026-11-27T04:00:00Z", "2026-11-27T05:45:00Z"),   // Thursday 11 pm to 12:45 am: Friday's routine runs 8 to 9 am
   EV("p2", "Work", "2026-11-28T14:00:00Z", "2026-11-28T17:15:00Z"),        // Saturday 9 am to 12:15 pm
+  EV("p4", "Lunch with Mum", "2026-11-29T17:00:00Z", "2026-11-29T18:00:00Z", { calId: "caney" }),   // Sunday 12 to 1, on Caney's calendar (writable here, as live)
 ];
-const FRI = "2026-11-27", SAT = "2026-11-28";
+const FRI = "2026-11-27", SAT = "2026-11-28", SUN = "2026-11-29";
 const browser = await launchTestBrowser(chromium);
 const serverEvents = async () => (await (await fetch(BASE + "/planner/events?from=2026-11-20T00:00:00Z&to=2026-12-05T00:00:00Z", { headers: KEY })).json()).events;
 try {
@@ -40,7 +41,7 @@ try {
   ];
   for (const [label, opts] of sizes) {
     if (process.env.ONLY && process.env.ONLY !== label) continue;
-    const server = spawn(process.execPath, [path.join(here, "calendar-dev.mjs"), String(PORT)], { stdio: ["ignore", "pipe", "inherit"], env: { ...process.env, DEV_NOW: NOW, TZ: "America/Toronto" } });
+    const server = spawn(process.execPath, [path.join(here, "calendar-dev.mjs"), String(PORT)], { stdio: ["ignore", "pipe", "inherit"], env: { ...process.env, DEV_NOW: NOW, DEV_CANEY: "1", TZ: "America/Toronto" } });
     await serverReady(server);
     try {
       const phone = label === "phone";
@@ -96,6 +97,12 @@ try {
       const sd = await geo(SAT, "auto:domestic:2026-11-28"), pud = await geo(SAT, "auto:pudding:2026-11-28");
       check(`${label}: Saturday's Nutty Pudding keeps 12:30 to 1`, !!pud && near(pud.top, 12.5), JSON.stringify(pud));
       check(`${label}: Saturday's Domestic is drawn 12:15 to 12:30, full width, at its true height (no 19 px floor)`, !!sd && near(sd.top, 12.25) && Math.abs(sd.hpx - (sd.h / 4 - 2)) < 1.5 && sd.wide > 0.8, JSON.stringify(sd));
+
+      // cs12 (Junyan, 2026-11-29: "12 suggestions can go on top of Caney's blocks"): her Lunch with Mum 12 to 1 is not his time, so Sunday's
+      // Nutty Pudding keeps 12:30 to 1, whole, on top of it
+      await view(1, SUN);
+      const sp = await geo(SUN, "auto:pudding:2026-11-29");
+      check(`${label}: Caney's Lunch with Mum (12 to 1) leaves Sunday's Nutty Pudding whole at 12:30 to 1`, !!sp && near(sp.top, 12.5) && near(sp.bottom, 13 - 2 / sp.h), JSON.stringify(sp));
 
       for (const [n, d] of [[1, FRI], [1, SAT], [3, FRI], [7, FRI]]) {
         await view(n, d);

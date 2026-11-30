@@ -82,5 +82,5 @@ test("the thin line between a card's rows is written below the row rule, so the 
 
 test("the Shortcuts tab is still hidden on a phone and the page's build name moved on", () => {
   assert.match(phone, /\.ptabs \[data-p="keys"\]\{display:none\}/);
-  assert.match(html, /const BUILD = "2026-11-29k suggestion sheet only title and calendar";/);
+  assert.match(html, /const BUILD = "2026-11-29l suggestions go on top of Caney blocks";/);
 });

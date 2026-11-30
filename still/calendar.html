@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Calendar">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Calendar</title>
-<script src="calendar-core.js?v=46"></script>
+<script src="calendar-core.js?v=47"></script>
 <script src="calendar-commute.js?v=12"></script>
 <script src="cards-vault.js?v=2"></script><script src="cards.js?v=7"></script>
 <script src="deep-list.js?v=1"></script>
@@ -1262,7 +1262,7 @@ if (TOUCH) for (const g of ["gesturestart", "gesturechange"]) document.addEventL
    which shows this build, the phone's answers and a log of every day change with its cause. Until then CalHook.on is
    null and diag() does nothing. BUILD names this copy of the page, so a screenshot proves which copy ran: change it on
    every change to this page or calendar-readout.js (the date plus a letter). */
-const BUILD = "2026-11-29k suggestion sheet only title and calendar";
+const BUILD = "2026-11-29l suggestions go on top of Caney blocks";
 const CalHook = window.CalHook = { BUILD, on: null };
 const diag = (kind, msg) => { if (CalHook.on) CalHook.on(kind, msg); };
 /* The iPhone home screen app's fit (2026-11-12): html.hs in a home screen app on touch, html.hsfill and --hsgap when
@@ -1457,8 +1457,9 @@ function autoGhosts(days, evs) {
   const cm0 = CM.places !== null || CM.placesTried;   // the Commute suggestions wait for the places read to finish (found or failed), so none flashes up and goes
   const cal = S.routine && ownCal(), cmCal = S.cmSuggest && cm0 && homeCal(); if (!cal && !cmCal) return [];
   const t = today(), now = Date.now(), skip = routineSkips(), want = [];
-  // his own time: timed plans on calendars he can write, not studio shifts (they are other people's)
-  const mine = evs.filter((e) => !e.allDay && !e.ghost && calOf(e.calId).writable && !/staff/i.test(calOf(e.calId).name));
+  /* his own time: timed plans on calendars he can write, not studio shifts (they are other people's) and not Caney's calendar (cs12, Junyan, 2026-11-29:
+     "12 suggestions can go on top of Caney's blocks"), so her blocks never shorten, move or hide one of his suggestions */
+  const mine = evs.filter((e) => !e.allDay && !e.ghost && calOf(e.calId).writable && !/staff/i.test(calOf(e.calId).name) && !C.isCaneyCal(calOf(e.calId)));
   /* ends: a block that is dropped once its end has passed (the night blocks and meals; Domestic and Commute stay, d70 and d68). The drop comes after
      the fitting below, so a past block keeps its room and nothing slides into its place. */
   const add = (b, d, c, ends) => want.push({ id: `auto:${b.key}:${d}`, auto: true, ghost: true, status: "open", allDay: false, calId: c.id, title: b.title, kind: b.kind, k: b.kind,
