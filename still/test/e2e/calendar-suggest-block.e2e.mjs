@@ -3,7 +3,7 @@
 // On a computer (1280 wide) and two phone sizes (375 x 812 twice, and 375 x 667), with the clock fixed at Wed Nov 25 2026, 10:00 am Toronto:
 //  - with suggestions present, no "Suggestions" heading, list or count is in the page;
 //  - a click or tap on a dashed block adds nothing by itself; it opens the panel (computer) or the sheet (phone) with the line
-//    "Suggested by ...", the title, the day and time, the Calendar picker, then Skip (left) and Accept (right). On the phone none
+//    only the title and the Calendar picker, then Skip (left) and Accept (right) (no "Suggested by" line, for the server's ones too, cs13). On the phone none
 //    of the greyed rows (Day, Starts, Ends, All-day, Location, Notes) is drawn, and both buttons sit inside the screen with no scroll;
 //  - Skip removes the block for that day ("Skipped for today" / "Skipped for that day") with Undo, which brings it back; a
 //    cancel is kept after a reload;
@@ -180,7 +180,7 @@ try {
       n0 = writes.length;
       const pk = await press(FRI, SG);
       p = await panelNow();
-      check(`${label}: the server's suggestion opens the same panel: its "Suggested by" line, Skip and Accept, nothing sent`, !!pk && pk.border === "dashed" && p.id === "sg_1" && p.meta === "Suggested by Desk Hand session: You drive out at 10:30 Friday" && p.title === SG && !p.text.includes(p.when) && p.skip?.text === "Skip" && p.acc?.text === "Accept" && p.fields.length === 0 && sent(n0).length === 0, J({ pk: !!pk, id: p.id, meta: p.meta, fields: p.fields, sent: sent(n0) }));
+      check(`${label}: the server's suggestion opens the same slim panel: only its title, Calendar, Skip and Accept, no "Suggested by" line (Junyan, 2026-11-29, cs13: "drop all of those suggseted by lines"), nothing sent`, !!pk && pk.border === "dashed" && p.id === "sg_1" && !p.meta && !/Suggested by|You drive out/.test(p.text) && !p.head && p.title === SG && !p.text.includes(p.when) && p.skip?.text === "Skip" && p.acc?.text === "Accept" && p.fields.length === 0 && sent(n0).length === 0, J({ pk: !!pk, id: p.id, meta: p.meta, fields: p.fields, sent: sent(n0) }));
       if (phone) check(`${label}: its Accept and Skip are inside the screen too`, inScreen(p) && p.rows.join() === "Calendar", sizeOf(p));
 
       if (label === "computer") {
