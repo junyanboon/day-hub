@@ -1166,6 +1166,10 @@ html.hsfill .x-toast{bottom:calc(22px + env(safe-area-inset-bottom,0px) - var(--
 .dl-day{flex:none;font-size:12.5px;font-weight:600;white-space:nowrap}
 .dl-c{flex:none;color:var(--faint);font-weight:600;font-variant-numeric:tabular-nums}
 .dl-chev{flex:none;color:var(--faint);font-size:18px;line-height:1}
+/* Parked, pick up, lives in, purpose (2026-11-29, d44, d50): the purpose opens below its own row, so no other row moves */
+.dl-ctx a,.dl-ptext a{color:inherit;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--c) 70%,transparent);text-underline-offset:2px}
+.dl-purp .dl-chev{transition:transform .15s}.dl-purp [aria-expanded=true] .dl-chev{transform:rotate(90deg)}
+.dl-ptext{margin:0;padding:12px 14px 14px;border-top:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45;font-size:14.5px}
 .dl-addrow{min-height:48px;padding:0 14px;color:var(--soft);font-weight:600;align-items:center}
 .dl-more{align-self:flex-start;min-height:44px;border:0;background:none;padding:0 6px;color:var(--soft);font-weight:600}
 .dl-top{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px}
@@ -2402,12 +2406,12 @@ function renderPage() {
    waits in the queue behind the add and is sent with the real id, never the stand-in (DL.ids). A change the server
    refuses is dropped with "Not saved". A read that started before a change finished is thrown away. */
 const DLK = "deep-list-v1";
-const DL = { base: null, queue: [], ids: {}, n: 0, writes: 0, pumping: false, view: "today", pid: "", showDone: false, showClosed: false, sheet: null, undo: null, loading: false, stale: false, error: false, html: "" };
+const DL = { base: null, queue: [], ids: {}, n: 0, writes: 0, pumping: false, view: "today", pid: "", showDone: false, showClosed: false, showParked: false, showPurpose: false, sheet: null, undo: null, loading: false, stale: false, error: false, html: "" };
 const dlId = (id) => DL.ids[id] || id;
 /** The list as he sees it: the server's, with the changes still on their way laid over it. */
 function dlList() { const L = window.DeepList; let l = L.normalize(DL.base); for (const q of DL.queue) l = L.apply(l, q.op, { tmp: q.tmp, now: q.now }); return l; }
 const dlDraw = () => { if (S.page === "deep") render(); };
-function dlOpen() { if (!window.DeepList) return; $("#dlLayer").hidden = false; DL.view = "today"; DL.pid = ""; DL.showDone = DL.showClosed = false; DL.html = ""; dlLoad(); }
+function dlOpen() { if (!window.DeepList) return; $("#dlLayer").hidden = false; DL.view = "today"; DL.pid = ""; DL.showDone = DL.showClosed = DL.showParked = DL.showPurpose = false; DL.html = ""; dlLoad(); }
 function dlLeave() { if (DL.sheet) dlCloseSheet(); dlToast(null); $("#dlLayer").hidden = true; DL.html = ""; }
 async function dlLoad() {
   if (!window.DeepList || DL.loading || !authed()) return;
@@ -2490,11 +2494,14 @@ function dlPaint(up, dots) {
   const projRow = (p) => `<button class="dl-row dl-prow" data-dl="open" data-id="${esc(p.id)}"><span class="dl-tx"><span class="dl-t">${esc(p.name)}</span>${p.what ? `<span class="dl-n">${esc(p.what)}</span>` : ""}</span>${p.open ? `<span class="dl-c">${p.open}</span>` : ""}<span class="dl-chev">&#8250;</span></button>`;
   const addRow = (act, text) => `<div class="dl-list"><button class="dl-row dl-addrow" data-dl="${act}">${esc(text)}</button></div>`;
   const empty = (text) => `<p class="dl-empty">${esc(text)}</p>`;
+  /* text with its http(s) links made tappable; everything else escaped */
+  const links = (v) => L.linkParts(v).map((x) => (x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.url)}</a>` : esc(x.text))).join("");
   let body = "", head = "";
   if (DL.view === "project") {
     head = `<div class="dl-top"><button class="dl-btn" data-dl="view" data-v="projects">&#8249; ${W.backProjects}</button><button class="dl-btn" data-dl="editproject">${W.edit}</button></div>`;
-    body = `<h2 class="dl-pname">${esc(pv.name)}${pv.closed ? `<small>${W.closedTag}</small>` : ""}</h2>
-      <div class="card dl-ctx"><p${pv.has.what ? "" : ' class="no"'}>${esc(pv.what)}</p><p${pv.has.why ? "" : ' class="no"'}>${esc(pv.why)}</p><p${pv.has.goal ? "" : ' class="no"'}>${esc(pv.partOf)}</p></div>
+    body = `<h2 class="dl-pname">${esc(pv.name)}${pv.closed ? `<small>${W.closedTag}</small>` : pv.parked ? `<small>${W.parked}</small>` : ""}</h2>
+      <div class="card dl-ctx"><p${pv.has.what ? "" : ' class="no"'}>${esc(pv.what)}</p><p${pv.has.why ? "" : ' class="no"'}>${esc(pv.why)}</p><p${pv.has.goal ? "" : ' class="no"'}>${esc(pv.partOf)}</p>${pv.pickup ? `<p>${esc(pv.pickup)}</p>` : ""}${pv.where ? `<p>${links(pv.where)}</p>` : ""}</div>
+      ${pv.purpose ? `<div class="dl-list dl-purp"><button class="dl-row dl-prow" data-dl="purpose" aria-expanded="${DL.showPurpose}"><span class="dl-tx"><span class="dl-t">${W.purpose}</span></span><span class="dl-chev">&#8250;</span></button>${DL.showPurpose ? `<p class="dl-ptext">${links(pv.purpose)}</p>` : ""}</div>` : ""}
       ${pv.open.length ? rows(pv.open, { day: true }) : empty(W.noTasks)}${addRow("newtask", W.addTask)}
       ${pv.done.length ? `<button class="dl-more" data-dl="done" aria-expanded="${DL.showDone}">${esc(pv.doneLabel)}</button>${DL.showDone ? rows(pv.done, {}) : ""}` : ""}`;
   } else {
@@ -2510,7 +2517,9 @@ function dlPaint(up, dots) {
       body = `<p class="dl-sub">${W.inboxSub}</p>${v.length ? rows(v, { day: true }) : empty(W.noInbox)}`;
     } else {
       const v = L.projectsView(l);
-      body = (v.empty ? empty(W.noProjects) : v.groups.map((g) => `<p class="lbl dl-g">${esc(g.name)}</p><div class="dl-list">${g.projects.map(projRow).join("")}</div>`).join("")) + addRow("newproject", W.addProject) +
+      body = (v.empty ? empty(W.noProjects) : v.groups.map((g) => `<p class="lbl dl-g">${esc(g.name)}</p><div class="dl-list">${g.projects.map(projRow).join("")}</div>`).join("")) +
+        (v.parked.length ? `<button class="dl-more" data-dl="parked" aria-expanded="${DL.showParked}">${esc(v.parkedLabel)}</button>${DL.showParked ? `<div class="dl-list">${v.parked.map(projRow).join("")}</div>` : ""}` : "") +
+        addRow("newproject", W.addProject) +
         (v.closed.length ? `<button class="dl-more" data-dl="closed" aria-expanded="${DL.showClosed}">${esc(v.closedLabel)}</button>${DL.showClosed ? `<div class="dl-list">${v.closed.map(projRow).join("")}</div>` : ""}` : "");
     }
     if (DL.view === "today") body += `<div class="card dl-blocks"><p class="lbl">${W.blocks}</p><div class="wkd" aria-label="This week">${dots}</div>${up.map((e) => rowHTML(e, true)).join("") || `<span class="meta">${W.noBlocks}</span>`}</div>`;
@@ -2543,7 +2552,7 @@ function dlTick(id, btn) {
 function dlSheet(s) {
   if (!s.form) return;
   const W = window.DeepList.WORDS, f = s.form, task = s.kind === "task";
-  const closed = !task && s.id && (dlList().projects.find((p) => p.id === dlId(s.id)) || {}).closed;
+  const pr = !task && s.id ? dlList().projects.find((p) => p.id === dlId(s.id)) || {} : {}, closed = !!pr.closed, parked = !!pr.parked;
   s.was = s.id ? { ...f } : null;   // an old row's boxes as they opened: Save sends only what he changed
   DL.sheet = s; dlToast(null);
   const box = (id, label, val, max, area) => `<label class="dl-f"><span class="lbl">${label}</span>${area ? `<textarea id="${id}" maxlength="${max}" rows="2">${esc(val)}</textarea>` : `<input id="${id}" type="text" maxlength="${max}" autocomplete="off" enterkeyhint="done" value="${esc(val)}">`}</label>`;
@@ -2557,7 +2566,9 @@ function dlSheet(s) {
       ${s.id ? `<div class="dl-acts"><button class="dl-del" data-dl="deltask">${W.del}</button></div>` : ""}`
     : `${box("dlName", W.name, f.name, 200)}${box("dlWhat", W.what, f.what, 600, true)}${box("dlWhy", W.why, f.why, 600, true)}
       <label class="dl-f"><span class="lbl">${W.partOf}</span><select id="dlGoal"></select></label>
-      ${s.id ? `<div class="dl-acts"><button data-dl="${closed ? "reopen" : "closeproject"}">${closed ? W.reopen : W.close}</button></div>` : ""}`}</div>`;
+      ${box("dlPickup", W.pickup, f.pickup, 300)}${box("dlWhere", W.where, f.where, 300)}
+      <label class="dl-f"><span class="lbl">${W.purpose}</span><textarea id="dlPurpose" maxlength="6000" rows="4">${esc(f.purpose)}</textarea></label>
+      ${s.id ? `<div class="dl-acts"><button data-dl="${closed ? "reopen" : "closeproject"}">${closed ? W.reopen : W.close}</button>${closed ? "" : `<button data-dl="${parked ? "unpark" : "park"}">${parked ? W.unpark : W.park}</button>`}</div>` : ""}`}</div>`;
   dlSheetBoxes(); if (task) dlChips(); dlFit();
   if (!s.id) $(task ? "#dlTitle" : "#dlName").focus();
 }
@@ -2580,7 +2591,7 @@ function dlChips() {
 function dlRead() {
   const s = DL.sheet, v = (id) => ($(id) ? $(id).value : "");
   if (s.kind === "task") Object.assign(s.form, { title: v("#dlTitle"), note: v("#dlNote"), project: v("#dlProject") });
-  else Object.assign(s.form, { name: v("#dlName"), what: v("#dlWhat"), why: v("#dlWhy"), goal: v("#dlGoal") });
+  else Object.assign(s.form, { name: v("#dlName"), what: v("#dlWhat"), why: v("#dlWhy"), goal: v("#dlGoal"), pickup: v("#dlPickup"), where: v("#dlWhere"), purpose: v("#dlPurpose") });
 }
 function dlCloseSheet() { DL.sheet = null; $("#dlSheet").innerHTML = ""; }
 /** Add or Save. A new task keeps the sheet open for the next one (the header says "Added" for a moment); a new
@@ -2621,7 +2632,7 @@ function dlWire() {
   document.addEventListener("click", function dlClick(e) {
     const b = S.page === "deep" && e.target.closest("[data-dl]"); if (!b) return;
     const L = window.DeepList, W = L.WORDS, a = b.dataset.dl, id = dlId(b.dataset.id || ""), l = dlList(), s = DL.sheet;
-    const go = (view, pid = "") => { DL.view = view; DL.pid = pid; DL.showDone = false; dlDraw(); $("#page").scrollTop = 0; };
+    const go = (view, pid = "") => { DL.view = view; DL.pid = pid; DL.showDone = DL.showPurpose = false; dlDraw(); $("#page").scrollTop = 0; };
     if (a === "view") go(b.dataset.v);
     else if (a === "open") go("project", id);
     else if (a === "tick") dlTick(id, b);
@@ -2631,6 +2642,8 @@ function dlWire() {
     else if (a === "editproject") dlSheet({ kind: "project", id: DL.pid, form: L.projectForm(l, DL.pid) });
     else if (a === "done") { DL.showDone = !DL.showDone; dlDraw(); }
     else if (a === "closed") { DL.showClosed = !DL.showClosed; dlDraw(); }
+    else if (a === "parked") { DL.showParked = !DL.showParked; dlDraw(); }
+    else if (a === "purpose") { DL.showPurpose = !DL.showPurpose; dlDraw(); }
     else if (a === "retry") { dlLoad(); dlDraw(); }
     else if (a === "undo") { const u = DL.undo; dlToast(null); if (u) dlDo(u.op); }
     else if (a === "closesheet") dlCloseSheet();
@@ -2643,6 +2656,8 @@ function dlWire() {
       dlToast({ text: W.deleted, op: { op: "task.add", title: t.title, note: t.note || "", project: t.project || "", due: t.due || "", link: t.link || "", by: t.by || "junyan" } });
     }
     else if (a === "closeproject") { const pid = dlId(s.id); dlCloseSheet(); dlDo({ op: "project.set", id: pid, closed: true }); go("projects"); dlToast({ text: W.closed, op: { op: "project.set", id: pid, closed: false } }); }
+    else if (a === "park") { const pid = dlId(s.id); dlCloseSheet(); dlDo({ op: "project.set", id: pid, parked: true }); go("projects"); dlToast({ text: W.parked, op: { op: "project.set", id: pid, parked: false } }); }
+    else if (a === "unpark") { const pid = dlId(s.id); dlCloseSheet(); dlDo({ op: "project.set", id: pid, parked: false }); dlToast({ text: W.unparked, op: { op: "project.set", id: pid, parked: true } }); }
     else if (a === "reopen") { const pid = dlId(s.id); dlCloseSheet(); dlDo({ op: "project.set", id: pid, closed: false }); }
   });
   const layer = $("#dlLayer");

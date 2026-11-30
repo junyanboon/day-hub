@@ -156,7 +156,8 @@ function lstOp(b) {
     return "";
   }
   if (b.op === "project.add") {
-    const p = { id: "p" + (++lstN), name: txt(b.name, 200), what: txt(b.what, 600), why: txt(b.why, 600), goal: b.goal || "", order: last(lst.projects), closed: null, added: now };
+    const p = { id: "p" + (++lstN), name: txt(b.name, 200), what: txt(b.what, 600), why: txt(b.why, 600), goal: b.goal || "", order: last(lst.projects), closed: null, added: now,
+      parked: null, pickup: txt(b.pickup, 300), where: txt(b.where, 300), purpose: txt(b.purpose, 6000) };
     if (!p.name) return "a project needs a name"; if (!goalOk(p.goal)) return "no such goal";
     lst.projects.push(p); return "";
   }
@@ -166,6 +167,8 @@ function lstOp(b) {
     if (has("name") && !txt(b.name, 200)) return "a project needs a name"; if (has("goal") && !goalOk(b.goal || "")) return "no such goal";
     if (has("name")) p.name = txt(b.name, 200); if (has("what")) p.what = txt(b.what, 600); if (has("why")) p.why = txt(b.why, 600); if (has("goal")) p.goal = b.goal || "";
     if (has("order")) p.order = +b.order || 0; if (has("closed")) p.closed = b.closed ? p.closed || now : null;
+    if (has("parked")) p.parked = b.parked ? p.parked || now : null;   // 2026-11-29: parked, pick up, lives in, purpose
+    if (has("pickup")) p.pickup = txt(b.pickup, 300); if (has("where")) p.where = txt(b.where, 300); if (has("purpose")) p.purpose = txt(b.purpose, 6000);
     return "";
   }
   return "unknown op";

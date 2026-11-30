@@ -7,9 +7,13 @@
 
    The list lives on the server (still-api GET and POST /planner/list):
      goal     {id, name, sentence}                       his goals, from the read only
-     project  {id, name, what, why, goal, order, closed, added}
+     project  {id, name, what, why, goal, order, closed, added, parked, pickup, where, purpose}
      task     {id, title, note, project, due, order, done, added, by, link}
    done and closed come back as a time or null; a read also holds tasks ticked and projects closed in the last 14 days.
+
+   Parked (2026-11-29, d44 "44 yes"; d50 "collapsed so I can read it later"): a parked project is still open but leaves
+   its goal group for one folded "Parked N" group; its screen shows "Pick up:" and "Lives in:" when written, and a
+   folded Purpose. Old rows without these fields read as unparked and empty.
 
    These are the rules as plain functions, so still/test/deep-list.test.mjs can check them in node; calendar.html draws
    them. Every rule takes today ("YYYY-MM-DD", the calendar's own day) as an argument: none reads the clock. */
@@ -31,6 +35,7 @@
     pick: "Pick a day", noDay: "No day", tomorrow: "Tomorrow", yesterday: "Yesterday",
     done: "Done", notDone: "Not done", deleted: "Deleted", closed: "Closed", added: "Added", undo: "Undo",
     loading: "Loading the list…", loadFail: "Could not load the list", savedCopy: "Showing the saved copy.", retry: "Try again", notSaved: "Not saved. Try again.",
+    parked: "Parked", park: "Park", unpark: "Unpark", unparked: "Unparked", pickup: "Pick up", where: "Lives in", purpose: "Purpose",
     back: "Calendar", backProjects: "Projects", addAria: "Add a task", closeAria: "Close", blocks: "Next Deep Work blocks", noBlocks: "None planned. Add one on the calendar.",
   };
 
@@ -87,14 +92,15 @@
   }
   /** Projects: open ones grouped under the goal each is part of, goals in the server's order, "No goal yet" last. */
   function projectsView(d) {
-    const l = normalize(d), open = l.projects.filter((p) => !p.closed).sort(byOrder);
+    const l = normalize(d), live = l.projects.filter((p) => !p.closed).sort(byOrder), open = live.filter((p) => !p.parked);
     const line = (p) => ({ id: p.id, name: String(p.name || ""), what: String(p.what || ""), open: l.tasks.filter((t) => !t.done && t.project === p.id).length });
     const known = new Set(l.goals.map((g) => g.id));
     const groups = l.goals.map((g) => ({ goal: g.id, name: String(g.name || ""), projects: open.filter((p) => p.goal === g.id).map(line) })).filter((g) => g.projects.length);
     const loose = open.filter((p) => !known.has(p.goal)).map(line);
     if (loose.length) groups.push({ goal: "", name: WORDS.noGoalGroup, projects: loose });
     const closed = l.projects.filter((p) => p.closed).sort((a, b) => String(b.closed).localeCompare(String(a.closed))).map(line);
-    return { groups, closed, closedLabel: closed.length ? `${closed.length} closed` : "", empty: !open.length };
+    const parked = live.filter((p) => p.parked).map(line);
+    return { groups, parked, parkedLabel: parked.length ? `${WORDS.parked} ${parked.length}` : "", closed, closedLabel: closed.length ? `${closed.length} closed` : "", empty: !live.length };
   }
   /** One project's screen: its three lines, its open tasks in order, its finished ones newest first. Null when it is gone. */
   function projectView(d, id, today) {
@@ -102,7 +108,8 @@
     if (!p) return null;
     const g = l.goals.find((x) => x.id === p.goal), mine = l.tasks.filter((t) => t.project === id);
     const done = mine.filter((t) => t.done).sort((a, b) => String(b.done).localeCompare(String(a.done)));
-    return { id, name: String(p.name || ""), closed: !!p.closed, wait: !!p.wait, has: { what: !!p.what, why: !!p.why, goal: !!g },
+    return { id, name: String(p.name || ""), closed: !!p.closed, parked: !p.closed && !!p.parked, wait: !!p.wait,
+      pickup: p.pickup ? `${WORDS.pickup}: ${p.pickup}` : "", where: p.where ? `${WORDS.where}: ${p.where}` : "", purpose: String(p.purpose || ""), has: { what: !!p.what, why: !!p.why, goal: !!g },
       what: p.what ? String(p.what) : `${WORDS.what}: ${WORDS.noWhat}`,
       why: `${WORDS.why}: ${p.why ? p.why : WORDS.noWhy}`,
       partOf: `${WORDS.partOf}: ${g ? g.name : WORDS.noGoal}`,
@@ -128,7 +135,8 @@
   function projectForm(d, id) {
     const l = normalize(d), p = l.projects.find((x) => x.id === id);
     const has = p && l.goals.some((g) => g && g.id === p.goal);
-    return p ? { name: String(p.name || ""), what: String(p.what || ""), why: String(p.why || ""), goal: has ? String(p.goal) : "" } : { name: "", what: "", why: "", goal: "" };
+    const s = (k) => String((p && p[k]) || "");
+    return { name: s("name"), what: s("what"), why: s("why"), goal: has ? String(p.goal) : "", pickup: s("pickup"), where: s("where"), purpose: s("purpose") };
   }
   /** The day chips of the task sheet. The third opens the phone's own day picker and shows the day once one is picked. */
   function dayChips(due, today) {
@@ -146,7 +154,7 @@
 
   const text = (v) => String(v == null ? "" : v).trim();
   const taskBody = (f) => ({ title: text(f.title), note: text(f.note), project: f.project || "", due: isDay(f.due) ? f.due : "" });
-  const projectBody = (f) => ({ name: text(f.name), what: text(f.what), why: text(f.why), goal: f.goal || "" });
+  const projectBody = (f) => ({ name: text(f.name), what: text(f.what), why: text(f.why), goal: f.goal || "", pickup: text(f.pickup), where: text(f.where), purpose: text(f.purpose) });
   /** Only the boxes he changed since the sheet opened (was), so a save never writes over a change made somewhere else. */
   const changed = (b, was) => Object.fromEntries(Object.entries(b).filter(([k, v]) => v !== was[k]));
   /** What a task sheet sends: task.add (by junyan) for a new one; for an old one task.set with what changed since the
@@ -175,8 +183,9 @@
     if (kind === "task.add") tasks.push({ id: o.tmp, title: f.title || "", note: f.note || "", project: f.project || "", due: f.due || "", order: last(tasks), done: null, added: now, by: f.by || "", link: f.link || "", wait: true });
     else if (kind === "task.set") { const t = tasks.find((x) => x.id === id); if (t) { const { done, ...rest } = f; Object.assign(t, rest); flag(t, "done"); } }
     else if (kind === "task.del") return { ...l, tasks: tasks.filter((t) => t.id !== id), projects };
-    else if (kind === "project.add") projects.push({ id: o.tmp, name: f.name || "", what: f.what || "", why: f.why || "", goal: f.goal || "", order: last(projects), closed: null, added: now, wait: true });
-    else if (kind === "project.set") { const p = projects.find((x) => x.id === id); if (p) { const { closed, ...rest } = f; Object.assign(p, rest); flag(p, "closed"); } }
+    else if (kind === "project.add") projects.push({ id: o.tmp, name: f.name || "", what: f.what || "", why: f.why || "", goal: f.goal || "", order: last(projects), closed: null, added: now,
+      parked: null, pickup: f.pickup || "", where: f.where || "", purpose: f.purpose || "", wait: true });
+    else if (kind === "project.set") { const p = projects.find((x) => x.id === id); if (p) { const { closed, parked, ...rest } = f; Object.assign(p, rest); flag(p, "closed"); flag(p, "parked"); } }
     else if (kind === "project.del") return { ...l, projects: projects.filter((p) => p.id !== id), tasks: tasks.map((t) => (t.project === id ? { ...t, project: "" } : t)) };
     return { ...l, tasks, projects };
   }
@@ -200,6 +209,21 @@
     return x;
   }
 
-  root.DeepList = { WORDS, normalize, dayLabel, todayView, inboxView, projectsView, projectView, counts, draft, taskForm, projectForm,
+  /** A purpose or lives in line as plain text and http(s) links, so the page can draw links he can tap and escape the
+      rest. A link stops at a space, quote or bracket, and never takes the full stop or bracket written after it. */
+  function linkParts(v) {
+    const s = String(v == null ? "" : v), out = [], re = /https?:\/\/[^\s"'<>`\\]+/gi;
+    let at = 0, m;
+    const push = (x) => { if (x.text && out.length && out[out.length - 1].text != null) out[out.length - 1].text += x.text; else if (x.text || x.url) out.push(x); };
+    while ((m = re.exec(s))) {
+      const url = m[0].replace(/[.,;:!?)\]]+$/, ""), end = m.index + url.length;
+      if (!/^https?:\/\/[^/]/i.test(url)) continue;
+      push({ text: s.slice(at, m.index) }); push({ url }); at = end; re.lastIndex = end;
+    }
+    push({ text: s.slice(at) });
+    return out;
+  }
+
+  root.DeepList = { linkParts, WORDS, normalize, dayLabel, todayView, inboxView, projectsView, projectView, counts, draft, taskForm, projectForm,
     dayChips, projectChoices, goalChoices, taskOp, projectOp, idle, isList, apply, newId, uses, remap };
 })(typeof window !== "undefined" ? window : globalThis);

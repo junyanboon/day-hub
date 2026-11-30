@@ -126,9 +126,9 @@ test("what the page sends: a new task carries by junyan, an empty title sends no
 test("editing a project that has no what, why or goal and saving sends empty text, never the words shown in their place", () => {
   const l = list({ projects: [proj()] });
   const f = L.projectForm(l, "p1");
-  assert.deepEqual(f, { name: "Taxes", what: "", why: "", goal: "" });
-  assert.deepEqual(L.projectOp("p1", f), { op: "project.set", id: "p1", name: "Taxes", what: "", why: "", goal: "" });
-  assert.deepEqual(L.projectOp(null, { name: " New floor ", what: "", why: " So the room is safe ", goal: "g1" }), { op: "project.add", name: "New floor", what: "", why: "So the room is safe", goal: "g1" });
+  assert.deepEqual(f, { name: "Taxes", what: "", why: "", goal: "", pickup: "", where: "", purpose: "" });
+  assert.deepEqual(L.projectOp("p1", f), { op: "project.set", id: "p1", name: "Taxes", what: "", why: "", goal: "", pickup: "", where: "", purpose: "" });
+  assert.deepEqual(L.projectOp(null, { name: " New floor ", what: "", why: " So the room is safe ", goal: "g1" }), { op: "project.add", name: "New floor", what: "", why: "So the room is safe", goal: "g1", pickup: "", where: "", purpose: "" });
   assert.equal(L.projectOp(null, { name: " ", what: "x", why: "", goal: "" }), null);
   assert.deepEqual(L.taskForm(list({ tasks: [task({ note: "ask", due: T })] }), "t1"), { title: "Call the bank", note: "ask", project: "", due: T });
 });
@@ -158,7 +158,7 @@ test("a project change shows at once: add, edit, close, reopen; deleting one mov
   const l = list({ projects: [proj({ order: 2 })], tasks: [task({ project: "p1" })] });
   const now = "2026-11-28T21:00:00.000Z";
   const added = L.apply(l, { op: "project.add", name: "New floor", what: "", why: "", goal: "g1" }, { tmp: "new1", now });
-  assert.deepEqual(added.projects[1], { id: "new1", name: "New floor", what: "", why: "", goal: "g1", order: 3, closed: null, added: now, wait: true });
+  assert.deepEqual(added.projects[1], { id: "new1", name: "New floor", what: "", why: "", goal: "g1", order: 3, closed: null, added: now, parked: null, pickup: "", where: "", purpose: "", wait: true });
   assert.equal(L.apply(l, { op: "project.set", id: "p1", why: "So April is calm" }, { now }).projects[0].why, "So April is calm");
   const shut = L.apply(l, { op: "project.set", id: "p1", closed: true }, { now });
   assert.equal(shut.projects[0].closed, now);
@@ -251,4 +251,90 @@ test("a task whose project is gone, or a project whose goal is gone, opens with 
   assert.equal(pwas.goal, "");
   assert.deepEqual(L.projectOp("p1", { ...pwas, why: "So it is done" }, pwas), { op: "project.set", id: "p1", why: "So it is done" });
   assert.equal(L.projectForm(list({ projects: [proj({ id: "p1", goal: "g1" })] }), "p1").goal, "g1");
+});
+
+// ── Parked, pick up, lives in, purpose (2026-11-29). Junyan, d44 "44 yes": "The Projects tab gets a Parked state and a
+// 'Pick up:' line of its own ... HelloSign App design would sit in a folded Parked group, and opening it would show
+// 'Pick up: pick up the agreements redesign'." d50: "what you found goes into the project (collapsed so I can read it later)".
+test("a parked project leaves its goal group and sits in the Parked group, which says how many", () => {
+  const v = L.projectsView(list({ projects: [
+    proj({ id: "a", name: "Live one", goal: "g1" }),
+    proj({ id: "b", name: "HelloSign App design", goal: "g1", parked: "2026-11-29T01:00:00.000Z" }),
+    proj({ id: "c", name: "Parked, no goal", parked: "2026-11-28T01:00:00.000Z", order: 2 }),
+    proj({ id: "d", name: "Closed and parked", parked: "2026-11-20T01:00:00.000Z", closed: "2026-11-27T01:00:00.000Z" }),
+  ], tasks: [task({ id: "t", project: "b" }), task({ id: "u", project: "b" })] }));
+  assert.deepEqual(v.groups.map((g) => [g.name, g.projects.map((p) => p.id)]), [["Goal one", ["a"]]]);
+  assert.deepEqual(v.parked.map((p) => p.id), ["b", "c"]);
+  assert.equal(v.parkedLabel, "Parked 2");
+  assert.equal(v.parked[0].open, 2, "a parked project's tasks still count on its row");
+  assert.deepEqual(v.closed.map((p) => p.id), ["d"], "closed wins over parked");
+  assert.equal(v.empty, false);
+});
+
+test("with only parked projects the list is not empty, and with none the Parked group is not there", () => {
+  const only = L.projectsView(list({ projects: [proj({ parked: "2026-11-29T01:00:00.000Z" })] }));
+  assert.equal(only.empty, false);
+  assert.deepEqual(only.groups, []);
+  assert.equal(only.parkedLabel, "Parked 1");
+  const none = L.projectsView(list({ projects: [proj()] }));
+  assert.deepEqual(none.parked, []);
+  assert.equal(none.parkedLabel, "");
+});
+
+test("the tab counts stay as they were: a parked project counts, its tasks count", () => {
+  const l = list({ projects: [proj({ parked: "2026-11-29T01:00:00.000Z" })], tasks: [task({ project: "p1", due: T })] });
+  assert.deepEqual(L.counts(l, T), { today: 1, inbox: 0, projects: 1 });
+  assert.equal(L.todayView(l, T).today[0].where, "Taxes");
+});
+
+test("a project's screen shows Pick up and Lives in only when written, and the purpose as its own text", () => {
+  const full = L.projectView(list({ projects: [proj({ parked: "2026-11-29T01:00:00.000Z", pickup: "pick up the agreements redesign",
+    where: "fleet/wayfinder/mini-apps/agreements", purpose: "Line one.\nLine two." })] }), "p1", T);
+  assert.equal(full.parked, true);
+  assert.equal(full.pickup, "Pick up: pick up the agreements redesign");
+  assert.equal(full.where, "Lives in: fleet/wayfinder/mini-apps/agreements");
+  assert.equal(full.purpose, "Line one.\nLine two.");
+  const bare = L.projectView(list({ projects: [proj()] }), "p1", T);
+  assert.equal(bare.parked, false);
+  assert.equal(bare.pickup, "");
+  assert.equal(bare.where, "");
+  assert.equal(bare.purpose, "");
+});
+
+test("the purpose and lives in lines split into text and links, a link never takes the full stop after it", () => {
+  assert.deepEqual(L.linkParts("See https://isha.sadhguru.org/a?b=1. And (https://x.org/y)\nhttp://z.ca"), [
+    { text: "See " }, { url: "https://isha.sadhguru.org/a?b=1" }, { text: ". And (" }, { url: "https://x.org/y" }, { text: ")\n" }, { url: "http://z.ca" },
+  ]);
+  assert.deepEqual(L.linkParts("fleet/wayfinder/x"), [{ text: "fleet/wayfinder/x" }]);
+  assert.deepEqual(L.linkParts(""), []);
+  assert.deepEqual(L.linkParts("javascript:alert(1) and https://ok.ca\"onmouseover=x"), [{ text: "javascript:alert(1) and " }, { url: "https://ok.ca" }, { text: "\"onmouseover=x" }]);
+});
+
+test("the Edit sheet holds pick up, lives in and purpose, and Save sends only what changed", () => {
+  const l = list({ projects: [proj({ pickup: "start", where: "", purpose: "old" })] });
+  const f = L.projectForm(l, "p1");
+  assert.deepEqual([f.pickup, f.where, f.purpose], ["start", "", "old"]);
+  assert.deepEqual(L.projectForm(list({ projects: [proj()] }), "p1").purpose, "", "an old row reads empty");
+  const op = L.projectOp("p1", { ...f, where: " ~/repo ", purpose: "Para one.\n\nPara two.  " }, f);
+  assert.deepEqual(op, { op: "project.set", id: "p1", where: "~/repo", purpose: "Para one.\n\nPara two." });
+  const add = L.projectOp("", { name: "New", what: "", why: "", goal: "", pickup: "here", where: "", purpose: "" });
+  assert.deepEqual(add, { op: "project.add", name: "New", what: "", why: "", goal: "", pickup: "here", where: "", purpose: "" });
+});
+
+test("park and unpark show at once, and the new fields show at once on an edit", () => {
+  const l = list({ projects: [proj()] });
+  const p = L.apply(l, { op: "project.set", id: "p1", parked: true }, { now: "2026-11-29T02:00:00.000Z" });
+  assert.equal(p.projects[0].parked, "2026-11-29T02:00:00.000Z");
+  assert.equal(L.projectsView(p).parked.length, 1);
+  assert.equal(L.apply(p, { op: "project.set", id: "p1", parked: false }).projects[0].parked, null);
+  const e = L.apply(l, { op: "project.set", id: "p1", pickup: "x", purpose: "y" });
+  assert.equal(L.projectView(e, "p1", T).pickup, "Pick up: x");
+  assert.equal(l.projects[0].parked, undefined, "the read is left alone");
+});
+
+test("the new wording has no dash", () => {
+  for (const k of ["parked", "park", "unpark", "pickup", "where", "purpose", "unparked"]) {
+    assert.ok(L.WORDS[k], k);
+    assert.ok(!/[–—]|--/.test(L.WORDS[k]), k);
+  }
 });
