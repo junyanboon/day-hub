@@ -81,7 +81,7 @@ test("Month writes only all-day things (wf38): no timed line is built for a day'
 });
 
 test("Month measures the day with C.dayFull, his timed things and the suggested ones, on the window the day strip draws", () => {
-  assert.match(monthSrc, /mine = \[\.\.\.evs, \.\.\.autoGhosts\(days, real\)\]\.filter\(\(e\) => !e\.allDay && !C\.isHers\(e, calOf\(e\.calId\)\)\)/, "the line still counts timed things (wf38 boss pick; wf41 as built)");
+  assert.match(monthSrc, /mine = \[\.\.\.evs, \.\.\.autoGhosts\(days\)\]\.filter\(\(e\) => !e\.allDay && !C\.isHers\(e, calOf\(e\.calId\)\)\)/, "the line still counts timed things (wf38 boss pick; wf41 as built)");
   assert.match(monthSrc, /C\.dayFull\(k, mine, S\.tz\)/);
   assert.doesNotMatch(monthSrc, /Math\.min\(1, C\.dayFull/, "C.dayFull never passes 1, so the page does not clamp it again");
   assert.match(html, /const stripAt = \(min\) => Math\.max\(0, Math\.min\(1, \(min - 360\) \/ 960\)\);/, "the day strip's window is 6 am to 10 pm: C.dayFull's DAY_FROM and DAY_TO must match it");
@@ -110,6 +110,6 @@ test("an all-day chip and the empty line under a bar stay one line; no style is 
 });
 
 test("the build label and the cache tag are bumped for this piece", () => {
-  assert.match(html, /const BUILD = "2026-11-29m no suggested by lines";/);
-  assert.match(html, /<script src="calendar-core\.js\?v=48"><\/script>/);
+  assert.match(html, /const BUILD = "2026-11-30a gone once the start passes";/);
+  assert.match(html, /<script src="calendar-core\.js\?v=49"><\/script>/);
 });

@@ -186,12 +186,12 @@
   }
   /** The Commute suggestions for one day. events: his own timed events (the page already left out other people's calendars), each with
       title, location, s, e (ms), allDay, ghost, k. remembered: the places rows. home: his Home place or null. now: ms (a day before
-      today's date in tz has none; today keeps every suggestion until the day ends, d68). Returns
+      today's date in tz has none; within today the wanted time does not hang on the clock: the page hides one once its start passes, slice 03). Returns
       [{key, kind: "commute", title: "Commute", s, e, why, forId}], earliest first: "To X" before a plan away from Home, and
       "Home" after one (d67, tripHome below). */
   function commuteSuggestions({ day, events, remembered = [], home = null, tz, now = 0 }) {
     const M = 60000, timed = (events || []).filter((x) => x && !x.allDay && !x.ghost && Number.isFinite(x.s) && Number.isFinite(x.e));
-    if (now && day < C().wall(now, tz).day) return [];   // a past day shows none; today's earlier suggestions stay until the day ends (d68)
+    if (now && day < C().wall(now, tz).day) return [];   // a past day shows none; the page hides today's once their start passes (slice 03)
     const onDay = timed.filter((x) => C().wall(x.s, tz).day === day).sort((a, b) => a.s - b.s || a.e - b.e);
     const out = [];
     for (const ev of onDay) {
