@@ -134,6 +134,8 @@ try {
   check("nothing is folded away on it", (await page.evaluate(() => document.querySelectorAll("#page .dl-in [aria-expanded]:not([data-dl=pick])").length)) === 0);
   const ph = await heights(page, "#page .dl-piece");
   const cut = await page.evaluate(() => [...document.querySelectorAll("#page .dl-piece .dl-t")].filter((t) => t.scrollWidth > t.clientWidth + 1 || getComputedStyle(t).whiteSpace === "nowrap").length);
+  const struck = await page.evaluate(() => [...document.querySelectorAll("#page .dl-piece .dl-t")].filter((t) => /line-through/.test(getComputedStyle(t).textDecorationLine)).length);
+  check("a done piece is not struck through like a done to-do: its mark and the word Done say it", struck === 0, String(struck));
   check("a long piece title wraps onto more lines so all of it can be read (pm21); a short one keeps a 44 high row", ph.length === 7 && cut === 0 && ph[0] >= 44 && ph[0] < 50 && ph[4] > ph[0] + 15 && ph.every((h) => h >= 44), JSON.stringify([ph, cut]));
   check("no sideways scroll with long unbroken words in the Now line and a piece; nothing under 44 high", fits(await wide(page)) && !(await small(page)).length, JSON.stringify([await wide(page), await small(page)]));
   await shot(page, "2-project-four-blocks");
