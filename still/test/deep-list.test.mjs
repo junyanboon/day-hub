@@ -449,3 +449,9 @@ test("the Parked group starts open and remembers if he folds it", () => {
   assert.equal(L.foldLabel(true, "Parked 7"), "▾ Parked 7");
   assert.equal(L.foldLabel(false, "The longer answer"), "▸ The longer answer");
 });
+
+test("the page loads the changed rules under a new stamp, so a phone does not keep the old file beside the new page", async () => {
+  const { readFileSync } = await import("node:fs");
+  const html = readFileSync(new URL("../calendar.html", import.meta.url), "utf8");
+  assert.match(html, /<script src="deep-list\.js\?v=2"><\/script>/);
+});
