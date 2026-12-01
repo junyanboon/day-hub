@@ -49,8 +49,6 @@ test("the slot right after Super Veggie is taken: the closest free time to it, a
 test("no Super Veggie to follow: Domestic aims at its usual 11:30 and never says 'Right after Super Veggie'", () => {
   const skipped = dom([], { skipVeggie: true });
   assert.deepEqual([...span(skipped), skipped.why], ["11:30 am", "12:30 pm", "Your usual time, 11:30 am"]);
-  const done = dom([ev("Super Veggie", 9, 0, 10, 0)]);   // he already has one that day: no veggie suggestion to follow
-  assert.equal(hm(done.s), "11:30 am"); assert.doesNotMatch(done.why, /Super Veggie/);
   const none = dom([ev("Call", 7, 30, 15, 0)]);   // no free hour for the veggie before its 2 pm latest start
   assert.equal(veg([ev("Call", 7, 30, 15, 0)]), undefined);
   assert.doesNotMatch(none.why, /Super Veggie/);
@@ -71,4 +69,18 @@ test("the page tells Domestic when the Super Veggie suggestion was skipped for t
   const html = readFileSync(new URL("../calendar.html", import.meta.url), "utf8");
   assert.match(html, /skipVeggie: !!skip\[`auto:veggie:\$\{d\}`\]/);
   assert.match(html, /C\.routineBlocks\(d, mine\.filter\(\(e\) => e\.e > ma && e\.s < z\)/);
+});
+
+test("cal14: a Super Veggie he accepted (his own event) at a moved time: Domestic stays right after it", () => {
+  const moved = [ev("Super Veggie", 12, 0, 13, 0)];
+  assert.equal(veg(moved), undefined, "no suggestion left once it is his own event");
+  const d = dom(moved);
+  assert.deepEqual([...span(d), d.why], ["1:00 pm", "2:00 pm", "Right after Super Veggie"]);
+  const early = dom([ev("Super Veggie", 9, 0, 10, 0)]);
+  assert.deepEqual([...span(early), early.why], ["10:00 am", "11:00 am", "Right after Super Veggie"]);
+  const usual = dom([ev("Super Veggie", 10, 30, 11, 30)]);
+  assert.deepEqual(span(usual), ["11:30 am", "12:30 pm"]);
+  const taken = dom([ev("Super Veggie", 12, 0, 13, 0), ev("Call", 13, 0, 14, 0)]);
+  assert.equal(hm(taken.s), "2:00 pm", "the closest free time after it when the slot right after is taken");
+  assert.doesNotMatch(dom([ev("Super Veggie", 12, 0, 13, 0)], { skipVeggie: true }).why, /Nearest/, "a skipped suggestion does not hide his own event");
 });
