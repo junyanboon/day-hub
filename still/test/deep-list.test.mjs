@@ -71,19 +71,19 @@ test("Projects groups open projects under the goal each is part of, goals in the
   ], tasks: [task({ id: "a", project: "p1" }), task({ id: "b", project: "p1" }), task({ id: "c", project: "p2", done: "2026-11-27T15:00:00.000Z" })] }));
   assert.deepEqual(v.groups.map((g) => [g.name, g.projects.map((p) => p.name)]),
     [["Goal one", ["Second floor job", "New floor"]], ["Goal two", ["Taxes"]], ["No goal yet", ["Loose one", "Old goal"]]]);
-  assert.deepEqual(v.groups[1].projects[0], { id: "p1", name: "Taxes", what: "File the 2026 return", open: 2 });
+  assert.deepEqual(v.groups[1].projects[0], { id: "p1", name: "Taxes", line: "File the 2026 return", day: "", open: 2 });
   assert.equal(v.groups[0].projects[1].open, 0);
   assert.deepEqual(v.closed.map((p) => p.name), ["Finished"]);
   assert.equal(v.empty, false);
   assert.equal(L.projectsView(list()).empty, true);
 });
 
-test("a project's screen says what it is, why and what it is part of, and never makes one up", () => {
+test("a project's screen says what it is, and never makes up a why or a goal", () => {
   const bare = L.projectView(list({ projects: [proj()] }), "p1", T);
-  assert.deepEqual([bare.name, bare.what, bare.why, bare.partOf], ["Taxes", "What it is: not written yet", "Why: not written yet", "Part of: no goal yet"]);
+  assert.deepEqual([bare.name, bare.what, bare.has.what, bare.goal.empty, bare.purpose.empty], ["Taxes", "What it is: not written yet", false, "No goal picked yet.", "Not written yet."]);
   const full = L.projectView(list({ projects: [proj({ what: "File the 2026 return", why: "So April is calm", goal: "g2" })] }), "p1", T);
-  assert.deepEqual([full.what, full.why, full.partOf], ["File the 2026 return", "Why: So April is calm", "Part of: Goal two"]);
-  assert.equal(L.projectView(list({ projects: [proj({ goal: "g9" })] }), "p1", T).partOf, "Part of: no goal yet");
+  assert.deepEqual([full.what, full.has.what, full.goal.name, full.purpose.words], ["File the 2026 return", true, "Goal two", "So April is calm"]);
+  assert.equal(L.projectView(list({ projects: [proj({ goal: "g9" })] }), "p1", T).goal.empty, "No goal picked yet.", "a goal that is gone is no goal");
   assert.equal(L.projectView(list(), "p1", T), null);
 });
 
@@ -287,18 +287,15 @@ test("the tab counts stay as they were: a parked project counts, its tasks count
   assert.equal(L.todayView(l, T).today[0].where, "Taxes");
 });
 
-test("a project's screen shows Pick up and Lives in only when written, and the purpose as its own text", () => {
+test("a parked project's screen says so, and keeps its pick up words, lives in line and longer answer as written", () => {
   const full = L.projectView(list({ projects: [proj({ parked: "2026-11-29T01:00:00.000Z", pickup: "pick up the agreements redesign",
     where: "fleet/wayfinder/mini-apps/agreements", purpose: "Line one.\nLine two." })] }), "p1", T);
   assert.equal(full.parked, true);
-  assert.equal(full.pickup, "Pick up: pick up the agreements redesign");
-  assert.equal(full.where, "Lives in: fleet/wayfinder/mini-apps/agreements");
-  assert.equal(full.purpose, "Line one.\nLine two.");
+  assert.equal(full.pickup, "pick up the agreements redesign");
+  assert.equal(full.plan.where, "Lives in: fleet/wayfinder/mini-apps/agreements");
+  assert.equal(full.purpose.longer, "Line one.\nLine two.");
   const bare = L.projectView(list({ projects: [proj()] }), "p1", T);
-  assert.equal(bare.parked, false);
-  assert.equal(bare.pickup, "");
-  assert.equal(bare.where, "");
-  assert.equal(bare.purpose, "");
+  assert.deepEqual([bare.parked, bare.pickup, bare.plan.where, bare.purpose.longer], [false, "", "", ""]);
 });
 
 test("the purpose and lives in lines split into text and links, a link never takes the full stop after it", () => {
@@ -328,7 +325,7 @@ test("park and unpark show at once, and the new fields show at once on an edit",
   assert.equal(L.projectsView(p).parked.length, 1);
   assert.equal(L.apply(p, { op: "project.set", id: "p1", parked: false }).projects[0].parked, null);
   const e = L.apply(l, { op: "project.set", id: "p1", pickup: "x", purpose: "y" });
-  assert.equal(L.projectView(e, "p1", T).pickup, "Pick up: x");
+  assert.deepEqual([L.projectView(e, "p1", T).pickup, L.projectView(e, "p1", T).purpose.longer], ["x", "y"]);
   assert.equal(l.projects[0].parked, undefined, "the read is left alone");
 });
 
@@ -337,4 +334,118 @@ test("the new wording has no dash", () => {
     assert.ok(L.WORDS[k], k);
     assert.ok(!/[–—]|--/.test(L.WORDS[k]), k);
   }
+});
+
+// ── See what is happening (2026-11-30, project manager slice 01). Junyan, pm3: "all I need is to see my projects and
+// what's happening to them so I can keep track." Spec: fleet/wayfinder/mini-apps/project-list/manager/SPEC.md.
+// The store adds now (the line a chat writes) and nowAt (when the line or the pieces last changed).
+test("a project's row says what is happening and the day it was written; with no Now line it says what the project is, and no day", () => {
+  const v = L.projectsView(list({ projects: [
+    proj({ id: "a", name: "Garden shed", what: "A shed for the tools", now: "The floor is in. Walls are next.", nowAt: "2026-11-27T15:00:00.000Z", order: 1 }),
+    proj({ id: "b", name: "Recipe box", what: "Sort the recipe cards", order: 2 }),
+    proj({ id: "c", name: "Bare", order: 3 }),
+  ] }), { today: T });
+  assert.deepEqual(v.groups[0].projects, [
+    { id: "a", name: "Garden shed", line: "The floor is in. Walls are next.", day: "Updated Nov 27", open: 0 },
+    { id: "b", name: "Recipe box", line: "Sort the recipe cards", day: "", open: 0 },
+    { id: "c", name: "Bare", line: "", day: "", open: 0 },
+  ]);
+});
+
+test("the day is his own day in Toronto, shows only beside a Now line, and is never a broken date", () => {
+  const day = (o, opt = { today: T }) => L.projectsView(list({ projects: [proj({ what: "What it is", ...o })] }), opt).groups[0].projects[0].day;
+  assert.equal(day({ now: "Late evening line", nowAt: "2026-12-01T03:30:00.000Z" }), "Updated Nov 30", "10:30 PM on Nov 30 in Toronto");
+  assert.equal(day({ now: "Line", nowAt: "2025-12-31T17:00:00.000Z" }), "Updated Dec 31, 2025", "another year says so");
+  assert.equal(day({ now: "Line" }), "", "a line with no time shows no day");
+  assert.equal(day({ now: "Line", nowAt: null }), "");
+  assert.equal(day({ now: "Line", nowAt: "not a time" }), "");
+  assert.equal(day({ now: "", nowAt: "2026-11-27T15:00:00.000Z" }), "", "no line, no day");
+  assert.equal(day({ now: "   ", nowAt: "2026-11-27T15:00:00.000Z" }), "");
+  assert.equal(day({ now: "Line", nowAt: "2026-11-27T15:00:00.000Z" }, { today: T, tz: "No/Such_Zone" }), "Updated Nov 27", "a zone the phone does not know falls back to Toronto");
+  assert.equal(day({ now: "Line", nowAt: "2026-11-27T02:00:00.000Z" }, { today: T, tz: "Asia/Tokyo" }), "Updated Nov 27", "the page's own zone when it has one");
+  assert.equal(day({ now: "Line", nowAt: "2026-11-27T15:00:00.000Z" }, {}), "Updated Nov 27", "with no today given, no year");
+  const row = L.projectsView(list({ projects: [proj({ what: "What it is", now: "  ", nowAt: "2026-11-27T15:00:00.000Z" })] }), { today: T }).groups[0].projects[0];
+  assert.equal(row.line, "What it is", "a Now line of only spaces is no line");
+});
+
+test("a parked project's row carries its line and day too", () => {
+  const v = L.projectsView(list({ projects: [proj({ parked: "2026-11-29T01:00:00.000Z", what: "Old plan", now: "Waiting on the paint.", nowAt: "2026-11-26T20:00:00.000Z" })] }), { today: T });
+  assert.deepEqual(v.parked, [{ id: "p1", name: "Taxes", line: "Waiting on the paint.", day: "Updated Nov 26", open: 0 }]);
+});
+
+// Changed 10:29 PM the same day. Junyan: "In a project I need to know (1 how this further's my largest goal, 2 what hte
+// purpose of this is 3 the spec / slices that we need to do to get there 4 the progress)". Four blocks, always open.
+const view = (o, opt) => L.projectView(list({ projects: [proj(o)] }), "p1", T, opt);
+const PIECES = [{ title: "Dig the base", state: "done" }, { title: "Lay the floor", state: "done" }, { title: "Raise the walls", state: "built" },
+  { title: "Fit the roof", state: "doing" }, { title: "Hang the door", state: "todo" }, { title: "Paint it", state: "todo" }, { title: "Move the tools in", state: "todo" }];
+
+test("Goal: the goal's name, its sentence word for word and how this project helps it; each empty part says so", () => {
+  assert.deepEqual(view({ goal: "g2", serves: "  A dry place for the tools means less to replace.  " }).goal,
+    { name: "Goal two", sentence: "Second test goal.", helps: "How this helps: A dry place for the tools means less to replace.", empty: "" });
+  assert.equal(view({ goal: "g2" }).goal.helps, "How this helps: not written yet.");
+  assert.equal(view({ goal: "g2", serves: "Not written yet." }).goal.helps, "How this helps: not written yet.");
+  assert.deepEqual(view({ serves: "A line with no goal" }).goal, { name: "", sentence: "", helps: "", empty: "No goal picked yet." });
+  assert.deepEqual(view({ goal: "g9" }).goal, { name: "", sentence: "", helps: "", empty: "No goal picked yet." }, "a goal that is gone is no goal");
+});
+
+test("Purpose: his own words as saved; the longer answer shows only when it is filled", () => {
+  assert.deepEqual(view({ why: " So the tools stay dry. " }).purpose, { words: "So the tools stay dry.", empty: "", longer: "" });
+  assert.deepEqual(view({ why: "w", purpose: "Para one.\n\nPara two." }).purpose, { words: "w", empty: "", longer: "Para one.\n\nPara two." });
+  assert.deepEqual(view({}).purpose, { words: "", empty: "Not written yet.", longer: "" });
+  assert.deepEqual(view({ why: "  ", purpose: " \n " }).purpose, { words: "", empty: "Not written yet.", longer: "" });
+  for (const w of ["not written yet", "Not written yet.", "  NOT WRITTEN YET  ", "Why: not written yet"])
+    assert.equal(view({ why: w }).purpose.empty, "Not written yet.", `"${w}" on a live row counts as empty`);
+  assert.equal(view({ why: "Not written yet, but soon" }).purpose.words, "Not written yet, but soon", "real words that start that way stay");
+});
+
+test("Plan: the pieces in the order given, each with its mark and one state word, then where it lives", () => {
+  const p = view({ pieces: PIECES, where: "notes/shed" }).plan;
+  assert.equal(p.head, "Plan · 7 pieces");
+  assert.deepEqual(p.pieces.map((x) => [x.mark, x.title, x.word, x.state]), [
+    ["✓", "Dig the base", "Done", "done"], ["✓", "Lay the floor", "Done", "done"], ["●", "Raise the walls", "Built, not live", "built"],
+    ["◐", "Fit the roof", "In progress", "doing"], ["○", "Hang the door", "Not started", "todo"], ["○", "Paint it", "Not started", "todo"], ["○", "Move the tools in", "Not started", "todo"]]);
+  assert.deepEqual([p.empty, p.where], ["", "Lives in: notes/shed"]);
+  assert.equal(view({ pieces: [{ title: "Only one", state: "todo" }] }).plan.head, "Plan · 1 piece");
+  assert.deepEqual(view({}).plan, { head: "Plan", pieces: [], empty: "No plan yet.", where: "" });
+  assert.deepEqual(view({ where: "notes/shed" }).plan, { head: "Plan", pieces: [], empty: "No plan yet.", where: "Lives in: notes/shed" });
+  const odd = view({ pieces: [{ title: " Kept ", state: "later" }, { title: "  ", state: "done" }, null, "words", { state: "done" }, { title: "No state" }] }).plan;
+  assert.deepEqual(odd.pieces.map((x) => [x.title, x.state, x.word]), [["Kept", "todo", "Not started"], ["No state", "todo", "Not started"]], "a state the page does not know reads Not started; a piece with no title is dropped");
+  assert.deepEqual(view({ pieces: "no" }).plan.pieces, []);
+});
+
+test("Progress: only done counts, so 1 built and 2 done of 7 reads 2 of 7 done; the Now line and its day sit under it", () => {
+  const g = view({ pieces: PIECES, now: "The floor is in. Walls are next.", nowAt: "2026-11-27T15:00:00.000Z" }).progress;
+  assert.deepEqual(g, { tally: "2 of 7 done", pct: 29, now: "Now: The floor is in. Walls are next.", day: "Updated Nov 27", empty: "" });
+  assert.deepEqual(view({ pieces: PIECES.map((x) => ({ ...x, state: "todo" })) }).progress, { tally: "0 of 7 done", pct: 0, now: "", day: "", empty: "" });
+  assert.deepEqual(view({ pieces: [{ title: "a", state: "done" }] }).progress, { tally: "1 of 1 done", pct: 100, now: "", day: "", empty: "" });
+  assert.deepEqual(view({ now: "Only a line", nowAt: "2026-11-27T15:00:00.000Z" }).progress, { tally: "", pct: 0, now: "Now: Only a line", day: "Updated Nov 27", empty: "" });
+  assert.deepEqual(view({ nowAt: "2026-11-27T15:00:00.000Z" }).progress, { tally: "", pct: 0, now: "", day: "", empty: "Nothing done yet." }, "an old row: no line, so no day");
+  assert.equal(view({ now: "Line", nowAt: "2026-11-27T02:00:00.000Z" }, { tz: "Asia/Tokyo" }).progress.day, "Updated Nov 27");
+});
+
+test("a project's screen holds the words that start a chat, as written", () => {
+  assert.equal(view({ pickup: "  pick up the shed project  " }).pickup, "pick up the shed project", "the words to paste, with no label in front");
+  assert.equal(view({}).pickup, "");
+});
+
+test("the labels of piece 1 are the spec's own wording, with no dash", () => {
+  const W = L.WORDS;
+  assert.deepEqual([W.pickupChat, W.copy, W.copied, W.todo, W.addTodo, W.goalHead, W.purpose, W.planHead, W.progressHead, W.longer, W.now, W.updated, W.parked, W.addProject, W.backProjects],
+    ["Pick up in a chat", "Copy", "Copied", "To do", "+ Add a to-do", "Goal", "Purpose", "Plan", "Progress", "The longer answer", "Now", "Updated", "Parked", "+ Add project", "Projects"]);
+  assert.equal(W.copyHint, "Paste these words into a new chat.");
+  assert.equal(W.copyFail, "Press and hold the words to copy them.");
+  assert.deepEqual([W.about, W.steps], [undefined, undefined], "the About fold and Next steps are gone");
+  const l = list({ projects: [proj({ now: "Line", nowAt: "2025-11-27T15:00:00.000Z", pieces: PIECES, serves: "s", why: "w", goal: "g1", where: "x", purpose: "y", pickup: "z", parked: "2026-11-27T15:00:00.000Z" }), proj({ id: "p2" })] });
+  assert.doesNotMatch(JSON.stringify([L.projectsView(l, { today: T }), L.projectView(l, "p1", T), L.projectView(l, "p2", T), W]), /[‒-―]| - |--/);
+});
+
+test("the Parked group starts open and remembers if he folds it", () => {
+  assert.equal(L.parkedOpen(null), true, "nothing saved yet: open, so parked projects are not hidden");
+  assert.equal(L.parkedOpen(L.parkedSaved(false)), false, "folded stays folded");
+  assert.equal(L.parkedOpen(L.parkedSaved(true)), true);
+  assert.equal(L.parkedOpen("junk"), true);
+  assert.equal(L.parkedSaved(false), "folded");
+  assert.equal(L.parkedSaved(true), null, "open is the start, so nothing is kept for it");
+  assert.equal(L.foldLabel(true, "Parked 7"), "▾ Parked 7");
+  assert.equal(L.foldLabel(false, "The longer answer"), "▸ The longer answer");
 });

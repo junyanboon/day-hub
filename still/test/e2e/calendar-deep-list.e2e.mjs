@@ -202,13 +202,13 @@ try {
   /* ---------- 5. a project ---------- */
   await tab(page, "projects");
   await page.locator("#page [data-dl=newproject]").tap(); await sleep(200);
-  check("\"+ Add project\" opens \"New project\": name, what it is, why, part of", /^New project Add Name What it is Why Part of/i.test(await text(page, ".dl-sheet")) && await page.evaluate(() => document.activeElement.id === "dlName" && [...document.querySelectorAll("#dlGoal option")].map((o) => o.textContent).join("|") === "No goal yet|Goal one|Goal two"), await text(page, ".dl-sheet"));
+  check("\"+ Add project\" opens \"New project\": name, what it is, purpose, goal", /^New project Add Name What it is Purpose Goal/i.test(await text(page, ".dl-sheet")) && await page.evaluate(() => document.activeElement.id === "dlName" && [...document.querySelectorAll("#dlGoal option")].map((o) => o.textContent).join("|") === "No goal yet|Goal one|Goal two"), await text(page, ".dl-sheet"));
   check("nothing under 44 high on the project sheet", !(await small(page)).length, JSON.stringify(await small(page)));
   await page.keyboard.type("Website refresh"); await page.keyboard.press("Enter"); await settle(9); await sleep(200);
   const p0 = await page.evaluate(() => ({ name: document.querySelector("#page .dl-pname")?.textContent, ctx: [...document.querySelectorAll("#page .dl-ctx p")].map((p) => [p.textContent, p.className]), top: [...document.querySelectorAll("#page .dl-top button")].map((b) => b.textContent), tabs: !!document.querySelector("#page .dl-tabs") }));
-  check("a new project opens its own screen, and empty context says so in plain words", p0.name === "Website refresh" && !p0.tabs && JSON.stringify(p0.top) === JSON.stringify(["‹ Projects", "Edit"]) &&
-    JSON.stringify(p0.ctx) === JSON.stringify([["What it is: not written yet", "no"], ["Why: not written yet", "no"], ["Part of: no goal yet", "no"]]), JSON.stringify(p0));
-  check("an empty project says \"No tasks yet. Add the first one.\" above \"+ Add task\"", /No tasks yet\. Add the first one\. \+ Add task/.test(await text(page)), await text(page));
+  check("a new project opens its own screen, and each empty block says so in plain words", p0.name === "Website refresh" && !p0.tabs && JSON.stringify(p0.top) === JSON.stringify(["‹ Projects", "Edit"]) &&
+    JSON.stringify(p0.ctx) === JSON.stringify([["No goal picked yet.", "no"], ["Not written yet.", "no"], ["No plan yet.", "no"], ["Nothing done yet.", "no"]]), JSON.stringify(p0));
+  check("an empty project has \"To do\" with only \"+ Add a to-do\" under it", /Nothing done yet\. To do \+ Add a to-do$/.test(await text(page)), await text(page));
   await page.locator("#page [data-dl=editproject]").tap(); await sleep(200);
   await page.locator("#dlWhat").fill("New pages for the studio site"); await page.locator("#dlWhy").fill("So renters " + LONG); await page.selectOption("#dlGoal", "g1");
   w = await wide(page);
@@ -218,7 +218,8 @@ try {
   const pid = d.list.projects[0].id;
   check("Edit saves what it is, why and the goal, to the server's own id for the project", d.calls[9].op === "project.set" && d.calls[9].id === pid && !/^new/.test(d.calls[9].id) && d.list.projects[0].goal === "g1" && d.list.projects[0].what === "New pages for the studio site", JSON.stringify(d.calls[9]).slice(0, 160));
   const p1 = await page.evaluate(() => [...document.querySelectorAll("#page .dl-ctx p")].map((p) => [p.textContent.slice(0, 30), p.className]));
-  check("the project's screen then shows what it is, \"Why:\" and \"Part of:\" its goal", JSON.stringify(p1) === JSON.stringify([["New pages for the studio site", ""], ["Why: So renters Supercalifragi", ""], ["Part of: Goal one", ""]]), JSON.stringify(p1));
+  check("the project's screen then shows what it is, its goal with the goal's own sentence, and his purpose", (await page.evaluate(() => document.querySelector("#page .dl-what")?.textContent)) === "New pages for the studio site" &&
+    JSON.stringify(p1) === JSON.stringify([["Goal one", "dl-limb"], ["“First test goal.”", "dl-quote"], ["How this helps: not written ye", ""], ["So renters Supercalifragilisti", "dl-pre"], ["No plan yet.", "no"], ["Nothing done yet.", "no"]]), JSON.stringify(p1));
   w = await wide(page);
   check("no sideways scroll on the project's screen: the long why wraps", fits(w), JSON.stringify(w));
   await page.locator("#page [data-dl=newtask]").tap(); await sleep(200);
@@ -237,7 +238,7 @@ try {
   await page.locator("#page .dl-list .dl-row .dl-ck").first().tap();
   await page.waitForFunction(() => !!document.querySelector("#page [data-dl=done]"), null, { timeout: 3000 }).catch(() => {});
   await settle(13);
-  check("a finished task leaves and \"1 done\" shows below", (await text(page, "#page [data-dl=done]")) === "1 done" && (await rows(page)).length === 1);
+  check("a finished task leaves and \"1 done\" shows below", (await text(page, "#page [data-dl=done]")) === "▸ 1 done" && (await rows(page)).length === 1);
   await page.locator("#page [data-dl=done]").tap(); await sleep(150);
   const pr1 = await rows(page);
   check("\"1 done\" opens the finished ones, and no open row's height changed", pr1.length === 2 && pr1[1].t === "Draft the home page" && pr1[0].h === pr0[1].h, JSON.stringify(pr1.map((r) => [r.t.slice(0, 12), r.h])));

@@ -1168,8 +1168,24 @@ html.hsfill .x-toast{bottom:calc(22px + env(safe-area-inset-bottom,0px) - var(--
 .dl-chev{flex:none;color:var(--faint);font-size:18px;line-height:1}
 /* Parked, pick up, lives in, purpose (2026-11-29, d44, d50): the purpose opens below its own row, so no other row moves */
 .dl-ctx a,.dl-ptext a{color:inherit;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--c) 70%,transparent);text-underline-offset:2px}
-.dl-purp .dl-chev{transition:transform .15s}.dl-purp [aria-expanded=true] .dl-chev{transform:rotate(90deg)}
-.dl-ptext{margin:0;padding:12px 14px 14px;border-top:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45;font-size:14.5px}
+.dl-pre{white-space:pre-wrap}.dl-ctx .dl-ptext{padding-top:8px;border-top:1px solid var(--line);line-height:1.45;font-size:14.5px}
+.dl-ctx .dl-more{margin:-4px 0 -6px -6px}
+.dl-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:8px;vertical-align:1px;flex:none}
+.dl-kick{margin:0 4px -8px}
+.dl-nrow{display:flex;align-items:flex-start;gap:10px}.dl-nrow .dl-pname{flex:1;min-width:0}
+.dl-quiet{padding:0 12px;font-size:13px;font-weight:600;color:var(--soft);white-space:nowrap}
+.dl-what{margin:0 4px;line-height:1.4;overflow-wrap:anywhere}
+.dl-pick{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:12px 14px}.dl-pick p{margin:0;line-height:1.4;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+.dl-limb{font-weight:600}.dl-ctx .dl-quote{color:var(--soft);font-size:14px}
+.dl-piece{align-items:center;gap:10px;min-height:44px;padding:0 12px 0 14px}
+.dl-piece .dl-t{flex:1;min-width:0;font-size:15px}
+.dl-pm{flex:none;width:16px;text-align:center;color:var(--faint)}
+.dl-ps{flex:none;font-size:12.5px;color:var(--soft);white-space:nowrap}
+.dl-piece.done .dl-t{color:var(--soft)}.dl-piece.done .dl-pm,.dl-piece.doing .dl-pm{color:var(--c)}
+.dl-piece.doing .dl-ps,.dl-piece.built .dl-ps{color:var(--ink);font-weight:600}.dl-piece.built .dl-pm{color:var(--c)}
+.dl-where{overflow-wrap:anywhere;margin-top:-4px}.dl-where a{color:inherit}
+.dl-tally{font-weight:600}
+.dl-bar{height:6px;border-radius:999px;background:var(--raise2);overflow:hidden;margin:2px 0 4px}.dl-bar i{display:block;height:100%;background:var(--c);border-radius:999px}
 .dl-addrow{min-height:48px;padding:0 14px;color:var(--soft);font-weight:600;align-items:center}
 .dl-more{align-self:flex-start;min-height:44px;border:0;background:none;padding:0 6px;color:var(--soft);font-weight:600}
 .dl-top{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px}
@@ -2408,13 +2424,13 @@ function renderPage() {
    then the truth (DL.base). A row he just added has a stand-in id until its reply comes; a later change to that row
    waits in the queue behind the add and is sent with the real id, never the stand-in (DL.ids). A change the server
    refuses is dropped with "Not saved". A read that started before a change finished is thrown away. */
-const DLK = "deep-list-v1";
-const DL = { base: null, queue: [], ids: {}, n: 0, writes: 0, pumping: false, view: "today", pid: "", showDone: false, showClosed: false, showParked: false, showPurpose: false, sheet: null, undo: null, loading: false, stale: false, error: false, html: "" };
+const DLK = "deep-list-v1", DLPK = "deep-parked-fold";
+const DL = { base: null, queue: [], ids: {}, n: 0, writes: 0, pumping: false, view: "today", pid: "", showDone: false, showClosed: false, showParked: true, showLonger: false, showPick: false, copied: "", sheet: null, undo: null, loading: false, stale: false, error: false, html: "" };
 const dlId = (id) => DL.ids[id] || id;
 /** The list as he sees it: the server's, with the changes still on their way laid over it. */
 function dlList() { const L = window.DeepList; let l = L.normalize(DL.base); for (const q of DL.queue) l = L.apply(l, q.op, { tmp: q.tmp, now: q.now }); return l; }
 const dlDraw = () => { if (S.page === "deep") render(); };
-function dlOpen() { if (!window.DeepList) return; $("#dlLayer").hidden = false; DL.view = "today"; DL.pid = ""; DL.showDone = DL.showClosed = DL.showParked = DL.showPurpose = false; DL.html = ""; dlLoad(); }
+function dlOpen() { if (!window.DeepList) return; $("#dlLayer").hidden = false; DL.view = "today"; DL.pid = ""; DL.showDone = DL.showClosed = DL.showLonger = DL.showPick = false; DL.copied = ""; DL.showParked = window.DeepList.parkedOpen(store.get(DLPK)); DL.html = ""; dlLoad(); }
 function dlLeave() { if (DL.sheet) dlCloseSheet(); dlToast(null); $("#dlLayer").hidden = true; DL.html = ""; }
 async function dlLoad() {
   if (!window.DeepList || DL.loading || !authed()) return;
@@ -2482,9 +2498,22 @@ function dlRename(tmp, real) {
   }
 }
 
+/** Copy the words that start a chat. A page opened over plain http has no clipboard, so the older way is tried next;
+    when neither works the words are selected and he is told to press and hold them. */
+async function dlCopy() {
+  const el = $("#dlPickWords"), words = el ? el.textContent : ""; if (!words) return;
+  let ok = false;
+  try { if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(words); ok = true; } } catch {}
+  if (!ok) try {
+    const t = document.createElement("textarea"); t.value = words; t.setAttribute("readonly", ""); t.style.cssText = "position:fixed;top:0;left:0;opacity:0;font-size:16px";
+    document.body.append(t); t.select(); t.setSelectionRange(0, words.length); ok = document.execCommand("copy"); t.remove();
+  } catch {}
+  DL.copied = ok ? "yes" : "no"; dlDraw();
+  if (!ok) try { const now = $("#dlPickWords"), r = document.createRange(); r.selectNodeContents(now); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); } catch {}
+}
 function dlPaint(up, dots) {
   const L = window.DeepList, W = L.WORDS, t = today(), l = dlList(), pg = $("#page"), have = !!DL.base || DL.queue.length > 0;
-  let pv = DL.view === "project" ? L.projectView(l, DL.pid, t) : null;
+  let pv = DL.view === "project" ? L.projectView(l, DL.pid, t, { tz: S.tz }) : null;
   if (DL.view === "project" && !pv) { DL.view = "projects"; DL.pid = ""; }
   /* a task row: the circle, then one tap target with the title, one grey note line and one small line (o.day: its day;
      o.where: its project's name), and for an overdue row the day in red on the right (o.right) */
@@ -2494,7 +2523,7 @@ function dlPaint(up, dots) {
       `<button class="dl-main" data-dl="task" data-id="${esc(r.id)}"><span class="dl-tx"><span class="dl-t">${esc(r.title)}</span>${r.note ? `<span class="dl-n">${esc(r.note)}</span>` : ""}${day || where ? `<span class="dl-s">${day}${day && where ? " · " : ""}${where}</span>` : ""}</span>${o.right && r.day ? `<span class="dl-day dl-late">${esc(r.day)}</span>` : ""}</button></div>`;
   };
   const rows = (list, o) => `<div class="dl-list">${list.map((r) => taskRow(r, o)).join("")}</div>`;
-  const projRow = (p) => `<button class="dl-row dl-prow" data-dl="open" data-id="${esc(p.id)}"><span class="dl-tx"><span class="dl-t">${esc(p.name)}</span>${p.what ? `<span class="dl-n">${esc(p.what)}</span>` : ""}</span>${p.open ? `<span class="dl-c">${p.open}</span>` : ""}<span class="dl-chev">&#8250;</span></button>`;
+  const projRow = (p) => `<button class="dl-row dl-prow" data-dl="open" data-id="${esc(p.id)}"><span class="dl-tx"><span class="dl-t">${esc(p.name)}</span>${p.line ? `<span class="dl-n">${esc(p.line)}</span>` : ""}${p.day ? `<span class="dl-s">${esc(p.day)}</span>` : ""}</span>${p.open ? `<span class="dl-c">${p.open}</span>` : ""}<span class="dl-chev">&#8250;</span></button>`;
   const addRow = (act, text) => `<div class="dl-list"><button class="dl-row dl-addrow" data-dl="${act}">${esc(text)}</button></div>`;
   const empty = (text) => `<p class="dl-empty">${esc(text)}</p>`;
   /* text with its http(s) links made tappable; everything else escaped */
@@ -2502,11 +2531,20 @@ function dlPaint(up, dots) {
   let body = "", head = "";
   if (DL.view === "project") {
     head = `<div class="dl-top"><button class="dl-btn" data-dl="view" data-v="projects">&#8249; ${W.backProjects}</button><button class="dl-btn" data-dl="editproject">${W.edit}</button></div>`;
-    body = `<h2 class="dl-pname">${esc(pv.name)}${pv.closed ? `<small>${W.closedTag}</small>` : pv.parked ? `<small>${W.parked}</small>` : ""}</h2>
-      <div class="card dl-ctx"><p${pv.has.what ? "" : ' class="no"'}>${esc(pv.what)}</p><p${pv.has.why ? "" : ' class="no"'}>${esc(pv.why)}</p><p${pv.has.goal ? "" : ' class="no"'}>${esc(pv.partOf)}</p>${pv.pickup ? `<p>${esc(pv.pickup)}</p>` : ""}${pv.where ? `<p>${links(pv.where)}</p>` : ""}</div>
-      ${pv.purpose ? `<div class="dl-list dl-purp"><button class="dl-row dl-prow" data-dl="purpose" aria-expanded="${DL.showPurpose}"><span class="dl-tx"><span class="dl-t">${W.purpose}</span></span><span class="dl-chev">&#8250;</span></button>${DL.showPurpose ? `<p class="dl-ptext">${links(pv.purpose)}</p>` : ""}</div>` : ""}
-      ${pv.open.length ? rows(pv.open, { day: true }) : empty(W.noTasks)}${addRow("newtask", W.addTask)}
-      ${pv.done.length ? `<button class="dl-more" data-dl="done" aria-expanded="${DL.showDone}">${esc(pv.doneLabel)}</button>${DL.showDone ? rows(pv.done, {}) : ""}` : ""}`;
+    const g = pv.goal, pu = pv.purpose, pl = pv.plan, pr = pv.progress, no = (text) => `<p class="no">${esc(text)}</p>`;
+    /* his four parts, in his order, always open: Goal, Purpose, Plan, Progress */
+    const part = (name, inner, extra = "") => `<p class="lbl dl-g">${esc(name)}</p><div class="card dl-ctx${extra}">${inner}</div>`;
+    body = `${pv.parked ? `<p class="lbl dl-kick">${W.parked}</p>` : ""}
+      <div class="dl-nrow"><h2 class="dl-pname">${esc(pv.name)}${pv.closed ? `<small>${W.closedTag}</small>` : ""}</h2>${pv.pickup ? `<button class="dl-btn dl-quiet" data-dl="pick" aria-expanded="${DL.showPick}">${W.pickupChat}</button>` : ""}</div>
+      ${pv.has.what ? `<p class="dl-what">${esc(pv.what)}</p>` : ""}
+      ${pv.pickup && DL.showPick ? `<div class="card dl-pick"><p id="dlPickWords">${esc(pv.pickup)}</p><button class="dl-btn" data-dl="copy">${DL.copied === "yes" ? W.copied : W.copy}</button></div><p class="dl-sub" role="status">${DL.copied === "no" ? W.copyFail : W.copyHint}</p>` : ""}
+      ${part(W.goalHead, g.empty ? no(g.empty) : `<p class="dl-limb"><i class="dl-dot"></i>${esc(g.name)}</p><p class="dl-quote">&ldquo;${esc(g.sentence)}&rdquo;</p><p>${esc(g.helps)}</p>`)}
+      ${part(W.purpose, (pu.empty ? no(pu.empty) : `<p class="dl-pre">${links(pu.words)}</p>`) + (pu.longer ? `<button class="dl-more" data-dl="longer" aria-expanded="${DL.showLonger}">${esc(L.foldLabel(DL.showLonger, W.longer))}</button>${DL.showLonger ? `<p class="dl-pre dl-ptext">${links(pu.longer)}</p>` : ""}` : ""))}
+      <p class="lbl dl-g">${esc(pl.head)}</p>${pl.pieces.length ? `<div class="dl-list dl-pieces">${pl.pieces.map((x) => `<div class="dl-row dl-piece ${x.state}"><span class="dl-pm" aria-hidden="true">${x.mark}</span><span class="dl-t">${esc(x.title)}</span><span class="dl-ps">${esc(x.word)}</span></div>`).join("")}</div>` : `<div class="card dl-ctx">${no(pl.empty)}</div>`}
+      ${pl.where ? `<p class="dl-sub dl-where">${links(pl.where)}</p>` : ""}
+      ${part(W.progressHead, pr.empty ? no(pr.empty) : `${pr.tally ? `<p class="dl-tally">${esc(pr.tally)}</p><div class="dl-bar" role="img" aria-label="${esc(pr.tally)}"><i style="width:${pr.pct}%"></i></div>` : ""}${pr.now ? `<p>${esc(pr.now)}</p>` : ""}${pr.day ? `<p class="dl-s">${esc(pr.day)}</p>` : ""}`)}
+      <p class="lbl dl-g">${W.todo}</p>${pv.open.length ? rows(pv.open, { day: true }) : ""}${addRow("newtask", W.addTodo)}
+      ${pv.done.length ? `<button class="dl-more" data-dl="done" aria-expanded="${DL.showDone}">${esc(L.foldLabel(DL.showDone, pv.doneLabel))}</button>${DL.showDone ? rows(pv.done, {}) : ""}` : ""}`;
   } else {
     const n = L.counts(l, t), tab = (v) => `<button data-dl="view" data-v="${v}" aria-pressed="${DL.view === v}">${W.tabs[v]}${have && n[v] ? `<small>${n[v]}</small>` : ""}</button>`;
     head = `<div class="dl-head"><button class="dl-btn" data-page="cal">&#8249; ${W.back}</button><span class="pi">${KICON.deep}</span><h2>${esc(KNAME.deep)}</h2></div>
@@ -2519,9 +2557,9 @@ function dlPaint(up, dots) {
       const v = L.inboxView(l, t);
       body = `<p class="dl-sub">${W.inboxSub}</p>${v.length ? rows(v, { day: true }) : empty(W.noInbox)}`;
     } else {
-      const v = L.projectsView(l);
-      body = (v.empty ? empty(W.noProjects) : v.groups.map((g) => `<p class="lbl dl-g">${esc(g.name)}</p><div class="dl-list">${g.projects.map(projRow).join("")}</div>`).join("")) +
-        (v.parked.length ? `<button class="dl-more" data-dl="parked" aria-expanded="${DL.showParked}">${esc(v.parkedLabel)}</button>${DL.showParked ? `<div class="dl-list">${v.parked.map(projRow).join("")}</div>` : ""}` : "") +
+      const v = L.projectsView(l, { today: t, tz: S.tz });
+      body = (v.empty ? empty(W.noProjects) : v.groups.map((g) => `<p class="lbl dl-g">${g.goal ? '<i class="dl-dot"></i>' : ""}${esc(g.name)}</p><div class="dl-list">${g.projects.map(projRow).join("")}</div>`).join("")) +
+        (v.parked.length ? `<button class="dl-more" data-dl="parked" aria-expanded="${DL.showParked}">${esc(L.foldLabel(DL.showParked, v.parkedLabel))}</button>${DL.showParked ? `<div class="dl-list">${v.parked.map(projRow).join("")}</div>` : ""}` : "") +
         addRow("newproject", W.addProject) +
         (v.closed.length ? `<button class="dl-more" data-dl="closed" aria-expanded="${DL.showClosed}">${esc(v.closedLabel)}</button>${DL.showClosed ? `<div class="dl-list">${v.closed.map(projRow).join("")}</div>` : ""}` : "");
     }
@@ -2567,10 +2605,10 @@ function dlSheet(s) {
       <label class="dl-f"><span class="lbl">${W.project}</span><select id="dlProject"></select></label>
       <div class="dl-f"><span class="lbl">${W.day}</span><div class="dl-days" id="dlDays" role="group" aria-label="${W.day}"></div></div>
       ${s.id ? `<div class="dl-acts"><button class="dl-del" data-dl="deltask">${W.del}</button></div>` : ""}`
-    : `${box("dlName", W.name, f.name, 200)}${box("dlWhat", W.what, f.what, 600, true)}${box("dlWhy", W.why, f.why, 600, true)}
-      <label class="dl-f"><span class="lbl">${W.partOf}</span><select id="dlGoal"></select></label>
+    : `${box("dlName", W.name, f.name, 200)}${box("dlWhat", W.what, f.what, 600, true)}${box("dlWhy", W.purpose, f.why, 600, true)}
+      <label class="dl-f"><span class="lbl">${W.goalHead}</span><select id="dlGoal"></select></label>
       ${box("dlPickup", W.pickup, f.pickup, 300)}${box("dlWhere", W.where, f.where, 300)}
-      <label class="dl-f"><span class="lbl">${W.purpose}</span><textarea id="dlPurpose" maxlength="6000" rows="4">${esc(f.purpose)}</textarea></label>
+      <label class="dl-f"><span class="lbl">${W.longer}</span><textarea id="dlPurpose" maxlength="6000" rows="4">${esc(f.purpose)}</textarea></label>
       ${s.id ? `<div class="dl-acts"><button data-dl="${closed ? "reopen" : "closeproject"}">${closed ? W.reopen : W.close}</button>${closed ? "" : `<button data-dl="${parked ? "unpark" : "park"}">${parked ? W.unpark : W.park}</button>`}</div>` : ""}`}</div>`;
   dlSheetBoxes(); if (task) dlChips(); dlFit();
   if (!s.id) $(task ? "#dlTitle" : "#dlName").focus();
@@ -2635,7 +2673,7 @@ function dlWire() {
   document.addEventListener("click", function dlClick(e) {
     const b = S.page === "deep" && e.target.closest("[data-dl]"); if (!b) return;
     const L = window.DeepList, W = L.WORDS, a = b.dataset.dl, id = dlId(b.dataset.id || ""), l = dlList(), s = DL.sheet;
-    const go = (view, pid = "") => { DL.view = view; DL.pid = pid; DL.showDone = DL.showPurpose = false; dlDraw(); $("#page").scrollTop = 0; };
+    const go = (view, pid = "") => { DL.view = view; DL.pid = pid; DL.showDone = DL.showLonger = DL.showPick = false; DL.copied = ""; dlDraw(); $("#page").scrollTop = 0; };
     if (a === "view") go(b.dataset.v);
     else if (a === "open") go("project", id);
     else if (a === "tick") dlTick(id, b);
@@ -2645,8 +2683,10 @@ function dlWire() {
     else if (a === "editproject") dlSheet({ kind: "project", id: DL.pid, form: L.projectForm(l, DL.pid) });
     else if (a === "done") { DL.showDone = !DL.showDone; dlDraw(); }
     else if (a === "closed") { DL.showClosed = !DL.showClosed; dlDraw(); }
-    else if (a === "parked") { DL.showParked = !DL.showParked; dlDraw(); }
-    else if (a === "purpose") { DL.showPurpose = !DL.showPurpose; dlDraw(); }
+    else if (a === "parked") { DL.showParked = !DL.showParked; store.set(DLPK, L.parkedSaved(DL.showParked)); dlDraw(); }
+    else if (a === "longer") { DL.showLonger = !DL.showLonger; dlDraw(); }
+    else if (a === "pick") { DL.showPick = !DL.showPick; DL.copied = ""; dlDraw(); }
+    else if (a === "copy") dlCopy();
     else if (a === "retry") { dlLoad(); dlDraw(); }
     else if (a === "undo") { const u = DL.undo; dlToast(null); if (u) dlDo(u.op); }
     else if (a === "closesheet") dlCloseSheet();

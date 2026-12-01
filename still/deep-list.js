@@ -7,13 +7,23 @@
 
    The list lives on the server (still-api GET and POST /planner/list):
      goal     {id, name, sentence}                       his goals, from the read only
-     project  {id, name, what, why, goal, order, closed, added, parked, pickup, where, purpose}
+     project  {id, name, what, why, goal, order, closed, added, parked, pickup, where, purpose, now, nowAt, serves, pieces}
      task     {id, title, note, project, due, order, done, added, by, link}
    done and closed come back as a time or null; a read also holds tasks ticked and projects closed in the last 14 days.
 
-   Parked (2026-11-29, d44 "44 yes"; d50 "collapsed so I can read it later"): a parked project is still open but leaves
-   its goal group for one folded "Parked N" group; its screen shows "Pick up:" and "Lives in:" when written, and a
-   folded Purpose. Old rows without these fields read as unparked and empty.
+   Parked (2026-11-29, d44 "44 yes"): a parked project is still open but leaves its goal group for a "Parked N" group.
+   Old rows without these fields read as unparked and empty.
+
+   See what is happening (2026-11-30, the project manager's first piece; spec in
+   fleet/wayfinder/mini-apps/project-list/manager/SPEC.md). Junyan: "all I need is to see my projects and what's
+   happening to them so I can keep track." A project also holds
+     now (the one line a chat writes), nowAt (when the line or the pieces last changed, set by the server),
+     serves (how it helps its goal, his words), pieces [{ title, state: todo | doing | built | done }] (the plan).
+   A row is the name, the Now line (else what it is) and "Updated <day>". The Parked group starts open and remembers
+   a fold. A project's screen is his four parts, always open, in his order: "In a project I need to know (1 how this
+   further's my largest goal, 2 what hte purpose of this is 3 the spec / slices that we need to do to get there 4 the
+   progress)": Goal, Purpose (why; purpose is the longer answer folded under it), Plan (the pieces, then Lives in),
+   Progress (counted from the pieces here, never stored). A row without the new fields reads as empty.
 
    These are the rules as plain functions, so still/test/deep-list.test.mjs can check them in node; calendar.html draws
    them. Every rule takes today ("YYYY-MM-DD", the calendar's own day) as an argument: none reads the clock. */
@@ -26,16 +36,18 @@
     tabs: { today: "Today", inbox: "Inbox", projects: "Projects" },
     overdue: "Overdue", today: "Today", inbox: "Inbox", inboxSub: "Not in a project yet",
     noToday: "Nothing due today. Tap + to add a task.", noInbox: "Inbox is empty. Tap + to add a task.",
-    noProjects: "No projects yet. Add your first one.", noTasks: "No tasks yet. Add the first one.",
-    addProject: "+ Add project", addTask: "+ Add task", noGoalGroup: "No goal yet",
-    noWhat: "not written yet", noWhy: "not written yet", noGoal: "no goal yet",
-    what: "What it is", why: "Why", partOf: "Part of", name: "Name", project: "Project", day: "Day",
+    noProjects: "No projects yet. Add your first one.", 
+    addProject: "+ Add project", noGoalGroup: "No goal yet",
+    noWhat: "not written yet",
+    what: "What it is", name: "Name", project: "Project", day: "Day",
     titleHint: "Task", noteHint: "Note", newTask: "New task", task: "Task", newProject: "New project", edit: "Edit",
     add: "Add", save: "Save", del: "Delete", close: "Close project", reopen: "Reopen project", closedTag: "Closed",
     pick: "Pick a day", noDay: "No day", tomorrow: "Tomorrow", yesterday: "Yesterday",
     done: "Done", notDone: "Not done", deleted: "Deleted", closed: "Closed", added: "Added", undo: "Undo",
     loading: "Loading the list…", loadFail: "Could not load the list", savedCopy: "Showing the saved copy.", retry: "Try again", notSaved: "Not saved. Try again.",
-    parked: "Parked", park: "Park", unpark: "Unpark", unparked: "Unparked", pickup: "Pick up", where: "Lives in", purpose: "Purpose",
+    parked: "Parked", park: "Park", unpark: "Unpark", unparked: "Unparked", updated: "Updated", now: "Now", pickupChat: "Pick up in a chat", copy: "Copy", copied: "Copied",
+    copyHint: "Paste these words into a new chat.", copyFail: "Press and hold the words to copy them.", todo: "To do", addTodo: "+ Add a to-do", goalHead: "Goal", planHead: "Plan", progressHead: "Progress", longer: "The longer answer", helps: "How this helps", noHelps: "not written yet.",
+    noGoalPicked: "No goal picked yet.", noPurpose: "Not written yet.", noPlan: "No plan yet.", noProgress: "Nothing done yet.", pickup: "Pick up", where: "Lives in", purpose: "Purpose",
     back: "Calendar", backProjects: "Projects", addAria: "Add a task", closeAria: "Close", blocks: "Next Deep Work blocks", noBlocks: "None planned. Add one on the calendar.",
   };
 
@@ -50,6 +62,8 @@
   const byOrder = (a, b) => (+a.order || 0) - (+b.order || 0) || String(a.added || "").localeCompare(String(b.added || ""));
   const addDays = (d, n) => { const t = new Date(d + "T12:00:00Z"); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
   const isDay = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d || "");
+  const ZONE = "America/Toronto";
+  const text = (v) => String(v == null ? "" : v).trim();
 
   /** A day as he reads it: Today, Tomorrow, Yesterday, else "Thu Dec 3", with the year when it is not this year. */
   function dayLabel(due, today) {
@@ -65,6 +79,22 @@
     if (!isDay(due)) return "";
     const [y, m, d] = due.split("-").map(Number);
     return `${DOW[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]} ${MON[m - 1]} ${d}${String(y) !== String(today).slice(0, 4) ? ", " + y : ""}`;
+  }
+
+  /** The day an instant falls on in his zone, "YYYY-MM-DD"; "" when it is not a time. */
+  function zoneDay(iso, tz) {
+    const ms = typeof iso === "string" && iso ? Date.parse(iso) : NaN;
+    if (isNaN(ms)) return "";
+    const fmt = (z) => new Intl.DateTimeFormat("en-CA", { timeZone: z, year: "numeric", month: "2-digit", day: "2-digit" }).format(ms);
+    try { return fmt(tz || ZONE); } catch { return fmt(ZONE); }
+  }
+  /** "Updated Nov 30" under a Now line: the day the line was last changed (nowAt), with the year when it is not this
+      year. "" when there is no Now line or no time for it, so a day never shows by itself and never as a broken date. */
+  function updatedLabel(p, o = {}) {
+    const d = text(p && p.now) ? zoneDay(p.nowAt, o.tz) : "";
+    if (!d) return "";
+    const [y, m, n] = d.split("-").map(Number);
+    return `${WORDS.updated} ${MON[m - 1]} ${n}${isDay(o.today) && String(y) !== o.today.slice(0, 4) ? ", " + y : ""}`;
   }
 
   /** One task as a row: where is its project's name (Inbox when it has none), "" inside a project's own screen. */
@@ -90,10 +120,12 @@
     const l = normalize(d);
     return openTasks(l).filter((t) => inInbox(l, t)).sort(byOrder).map((t) => row(l, t, today, { where: false }));
   }
-  /** Projects: open ones grouped under the goal each is part of, goals in the server's order, "No goal yet" last. */
-  function projectsView(d) {
+  /** Projects: open ones grouped under the goal each is part of, goals in the server's order, "No goal yet" last.
+      A row is the name, one line (what is happening; else what the project is) and the day that line was written.
+      o: { today, tz } for the day's wording. */
+  function projectsView(d, o = {}) {
     const l = normalize(d), live = l.projects.filter((p) => !p.closed).sort(byOrder), open = live.filter((p) => !p.parked);
-    const line = (p) => ({ id: p.id, name: String(p.name || ""), what: String(p.what || ""), open: l.tasks.filter((t) => !t.done && t.project === p.id).length });
+    const line = (p) => ({ id: p.id, name: String(p.name || ""), line: text(p.now) || String(p.what || ""), day: updatedLabel(p, o), open: l.tasks.filter((t) => !t.done && t.project === p.id).length });
     const known = new Set(l.goals.map((g) => g.id));
     const groups = l.goals.map((g) => ({ goal: g.id, name: String(g.name || ""), projects: open.filter((p) => p.goal === g.id).map(line) })).filter((g) => g.projects.length);
     const loose = open.filter((p) => !known.has(p.goal)).map(line);
@@ -102,17 +134,33 @@
     const parked = live.filter((p) => p.parked).map(line);
     return { groups, parked, parkedLabel: parked.length ? `${WORDS.parked} ${parked.length}` : "", closed, closedLabel: closed.length ? `${closed.length} closed` : "", empty: !live.length };
   }
-  /** One project's screen: its three lines, its open tasks in order, its finished ones newest first. Null when it is gone. */
-  function projectView(d, id, today) {
+  /* A line that only says nothing is written (6 of his 11 live rows held "not written yet" as their why) is empty. */
+  const written = (v) => (/^((why|how this helps)\s*:\s*)?not written yet\.?$/i.test(text(v)) ? "" : text(v));
+  /* A plan piece's four states: the mark and the one word the page shows. A state the page does not know reads todo. */
+  const STATES = { todo: ["○", "Not started"], doing: ["◐", "In progress"], built: ["●", "Built, not live"], done: ["✓", "Done"] };
+  /** One project's screen: what it is, then his four parts in his order (Goal, Purpose, Plan, Progress), each with
+      its own words for when it is empty, then his open to-dos in order and finished ones newest first.
+      Progress is counted from the pieces here, never stored. Null when the project is gone. o: { tz }. */
+  function projectView(d, id, today, o = {}) {
     const l = normalize(d), p = l.projects.find((x) => x.id === id);
     if (!p) return null;
     const g = l.goals.find((x) => x.id === p.goal), mine = l.tasks.filter((t) => t.project === id);
     const done = mine.filter((t) => t.done).sort((a, b) => String(b.done).localeCompare(String(a.done)));
+    const pieces = arr(p.pieces).filter((x) => text(x.title)).map((x) => {
+      const state = Object.hasOwn(STATES, x.state) ? x.state : "todo";
+      return { mark: STATES[state][0], title: text(x.title), state, word: STATES[state][1] };
+    });
+    const n = pieces.length, nDone = pieces.filter((x) => x.state === "done").length, now = text(p.now);
     return { id, name: String(p.name || ""), closed: !!p.closed, parked: !p.closed && !!p.parked, wait: !!p.wait,
-      pickup: p.pickup ? `${WORDS.pickup}: ${p.pickup}` : "", where: p.where ? `${WORDS.where}: ${p.where}` : "", purpose: String(p.purpose || ""), has: { what: !!p.what, why: !!p.why, goal: !!g },
+      pickup: text(p.pickup), has: { what: !!p.what },
       what: p.what ? String(p.what) : `${WORDS.what}: ${WORDS.noWhat}`,
-      why: `${WORDS.why}: ${p.why ? p.why : WORDS.noWhy}`,
-      partOf: `${WORDS.partOf}: ${g ? g.name : WORDS.noGoal}`,
+      goal: g ? { name: String(g.name || ""), sentence: text(g.sentence), helps: `${WORDS.helps}: ${written(p.serves) || WORDS.noHelps}`, empty: "" }
+        : { name: "", sentence: "", helps: "", empty: WORDS.noGoalPicked },
+      purpose: { words: written(p.why), empty: written(p.why) ? "" : WORDS.noPurpose, longer: text(p.purpose) },
+      plan: { head: n ? `${WORDS.planHead} · ${n} ${n === 1 ? "piece" : "pieces"}` : WORDS.planHead, pieces, empty: n ? "" : WORDS.noPlan,
+        where: text(p.where) ? `${WORDS.where}: ${text(p.where)}` : "" },
+      progress: { tally: n ? `${nDone} of ${n} done` : "", pct: n ? Math.round((100 * nDone) / n) : 0, now: now ? `${WORDS.now}: ${now}` : "",
+        day: updatedLabel(p, { today, tz: o.tz }), empty: n || now ? "" : WORDS.noProgress },
       open: mine.filter((t) => !t.done).sort(byOrder).map((t) => row(l, t, today, { where: false })),
       done: done.map((t) => row(l, t, today, { where: false })),
       doneLabel: done.length ? `${done.length} done` : "" };
@@ -152,7 +200,6 @@
   }
   const goalChoices = (d) => [{ id: "", name: WORDS.noGoalGroup }, ...normalize(d).goals.map((g) => ({ id: g.id, name: String(g.name || "") }))];
 
-  const text = (v) => String(v == null ? "" : v).trim();
   const taskBody = (f) => ({ title: text(f.title), note: text(f.note), project: f.project || "", due: isDay(f.due) ? f.due : "" });
   const projectBody = (f) => ({ name: text(f.name), what: text(f.what), why: text(f.why), goal: f.goal || "", pickup: text(f.pickup), where: text(f.where), purpose: text(f.purpose) });
   /** Only the boxes he changed since the sheet opened (was), so a save never writes over a change made somewhere else. */
@@ -224,6 +271,12 @@
     return out;
   }
 
-  root.DeepList = { linkParts, WORDS, normalize, dayLabel, todayView, inboxView, projectsView, projectView, counts, draft, taskForm, projectForm,
+  /** The Parked group starts open, so parked projects are not hidden, and remembers if he folds it. parkedSaved is
+      what the page keeps (null keeps nothing); parkedOpen reads it back. */
+  const parkedOpen = (saved) => saved !== "folded";
+  const parkedSaved = (open) => (open ? null : "folded");
+  /** A fold's button: the arrow says open or shut. */
+  const foldLabel = (open, label) => `${open ? "▾" : "▸"} ${label}`;
+  root.DeepList = { parkedOpen, parkedSaved, foldLabel, linkParts, WORDS, normalize, dayLabel, todayView, inboxView, projectsView, projectView, counts, draft, taskForm, projectForm,
     dayChips, projectChoices, goalChoices, taskOp, projectOp, idle, isList, apply, newId, uses, remap };
 })(typeof window !== "undefined" ? window : globalThis);
