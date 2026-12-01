@@ -302,6 +302,8 @@ test("the purpose and lives in lines split into text and links, a link never tak
     { text: "See " }, { url: "https://example.org/a?b=1" }, { text: ". And (" }, { url: "https://x.org/y" }, { text: ")\n" }, { url: "http://z.ca" },
   ]);
   assert.deepEqual(L.linkParts("fleet/wayfinder/x"), [{ text: "fleet/wayfinder/x" }]);
+  assert.deepEqual(L.linkParts("“See https://x.org/a”"), [{ text: "“See " }, { url: "https://x.org/a" }, { text: "”" }], "a closing quote mark after a link is not part of the link");
+  assert.deepEqual(L.linkParts(view({ why: "See https://x.org/a" }).purpose.quote)[1], { url: "https://x.org/a" });
   assert.deepEqual(L.linkParts(""), []);
   assert.deepEqual(L.linkParts("javascript:alert(1) and https://ok.ca\"onmouseover=x"), [{ text: "javascript:alert(1) and " }, { url: "https://ok.ca" }, { text: "\"onmouseover=x" }]);
 });

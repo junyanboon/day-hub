@@ -260,7 +260,7 @@
   /** A purpose or lives in line as plain text and http(s) links, so the page can draw links he can tap and escape the
       rest. A link stops at a space, quote or bracket, and never takes the full stop or bracket written after it. */
   function linkParts(v) {
-    const s = String(v == null ? "" : v), out = [], re = /https?:\/\/[^\s"'<>`\\]+/gi;
+    const s = String(v == null ? "" : v), out = [], re = /https?:\/\/[^\s"'“”‘’<>`\\]+/gi;
     let at = 0, m;
     const push = (x) => { if (x.text && out.length && out[out.length - 1].text != null) out[out.length - 1].text += x.text; else if (x.text || x.url) out.push(x); };
     while ((m = re.exec(s))) {
