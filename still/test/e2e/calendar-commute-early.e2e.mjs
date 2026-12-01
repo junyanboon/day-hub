@@ -73,7 +73,8 @@ try {
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });   // SHOT=<file.png> keeps a picture of the Drive panel with 15 min picked
 
   await load();
-  await page.evaluate(() => { const k = C.addDays(today(), 1); panel("event", eventsFor(k, k).find((e) => e.title === "Transit")); });
+  // Picking Drive renamed the plain "Transit" block to "Drive" (cal5, PR 202) and the fake backend kept it, so find the 9:35 am commute by time, not title.
+  await page.evaluate(() => { const k = C.addDays(today(), 1); panel("event", eventsFor(k, k).find((e) => e.k === "commute" && /^(Transit|Drive)$/.test(e.title) && C.hm(C.wall(e.s, "America/Toronto").min) === "9:35 am")); });
   await sleep(500); await settled(); await sleep(300);
   x = await trip();
   check("after a reload the 15 min pick is still pressed and still used", x.early === "5 min:false,10 min:false,15 min:true,20 min:false" && x.green === "15 min", JSON.stringify(x));
