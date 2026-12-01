@@ -69,9 +69,30 @@ test("a far trip is never a walk: it is a drive or transit, titled to match", ()
   assert.equal(C.kindOf({ title: s.title }), "commute");
   assert.equal(C.modeOf({ title: s.title }), s.mode);
 });
-test("no coordinates for the trip: nothing to judge by, so the old default (a walk, title Commute)", () => {
+test("no coordinates for the trip: the rule does not pick, main's behaviour (title Commute, no mode written)", () => {
   const s = K.commuteSuggestions({ day: "2026-11-26", events: [cev("e1", "Rehearsal", "9 Nowhere Ln")], remembered: [], home: HOME, tz: TO, now: Date.parse("2026-11-26T12:00:00Z") }).find((x) => x.why !== "Home");
-  assert.deepEqual([s.title, s.mode], ["Commute", "commute"]);
+  assert.equal(s.title, "Commute");
+  assert.equal("mode" in s, false, "no mode key: Accept writes none");
+});
+test("a trip outside Toronto: the rule does not pick (Hamilton is far, but no Drive or Transit is proposed)", () => {
+  const s = sugg("1 James St N, Hamilton", 43.2557, -79.8711);   // about 60 km from Home, destination outside the Toronto box
+  assert.equal(s.title, "Commute");
+  assert.equal("mode" in s, false);
+});
+test("a trip from outside Toronto to a Toronto place: the rule does not pick either (both ends must be in Toronto)", () => {
+  const away = { ...HOME, address: "1 Away St, Hamilton", lat: 43.2557, lng: -79.8711 };
+  const s = K.commuteSuggestions({ day: "2026-11-26", events: [cev("e1", "Rehearsal", "1 Near St, Toronto")], remembered: [{ id: "loc1", category: "loc", address: "1 Near St, Toronto", name: "1 Near St, Toronto", lat: 43.6580, lng: -79.3830, list: "1 near st, toronto" }], home: away, tz: TO, now: Date.parse("2026-11-26T12:00:00Z") }).find((x) => x.why !== "Home");
+  assert.equal(s.title, "Commute");
+  assert.equal("mode" in s, false);
+});
+test("the Toronto box: downtown and Scarborough are in; Mississauga, Hamilton, Montreal and a missing point are out", () => {
+  assert.equal(K.inToronto({ lat: 43.6535, lng: -79.3839 }), true);
+  assert.equal(K.inToronto({ lat: 43.7731, lng: -79.2577 }), true);
+  assert.equal(K.inToronto({ lat: 43.5890, lng: -79.6441 }), false);
+  assert.equal(K.inToronto({ lat: 43.2557, lng: -79.8711 }), false);
+  assert.equal(K.inToronto({ lat: 45.5017, lng: -73.5673 }), false);
+  assert.equal(K.inToronto(null), false);
+  assert.equal(K.inToronto({ lat: 43.65 }), false);
 });
 test("pickMode: a pick renames a generic block, and leaves a title he wrote alone", () => {
   assert.deepEqual(K.pickMode("Commute", "drive"), { mode: "drive", title: "Drive" });

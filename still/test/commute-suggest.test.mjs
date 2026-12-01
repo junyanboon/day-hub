@@ -407,11 +407,13 @@ test("d67: an accepted trip home block opens with From the place he is leaving a
   assert.equal(K.target({ ev: trip, events: all, tz: TZ, home: HOME }).source, "next", "an away next plan is still its own place");
 });
 
-test("the default way: a walk up to 20 minutes on foot, transit on a short trip too far to walk, a drive on a long one, a walk with no coordinates", () => {
+test("the default way: a walk up to 20 minutes on foot, transit on a short trip too far to walk, a drive on a long one, nothing outside Toronto or with no coordinates", () => {
   const home = { lat: 43.65, lng: -79.40 }, at = (km) => ({ lat: 43.65 + km / 111.2, lng: -79.40 });
   assert.equal(K.defaultMode(home, at(0.8)), "commute", "under 20 minutes on foot");
   assert.equal(K.defaultMode(home, at(1.6)), "transit", "too far to walk, a drive costs more in parking than it saves");
   assert.equal(K.defaultMode(home, at(6)), "drive");
-  assert.equal(K.defaultMode(home, null), "commute", "no coordinates for an end: the old default");
+  assert.equal(K.defaultMode(home, null), null, "no coordinates for an end: the rule does not pick (main's behaviour)");
+  assert.equal(K.defaultMode(home, { lat: 43.2557, lng: -79.8711 }), null, "an end outside Toronto: the rule does not pick");
+  assert.equal(K.defaultMode({ lat: 43.2557, lng: -79.8711 }, home), null, "either end");
   assert.equal(K.titleForMode("transit"), "Transit");
 });
