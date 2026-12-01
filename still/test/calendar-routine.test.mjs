@@ -34,35 +34,38 @@ test("a late night: wind down starts when the evening ends, and sleep gets short
   assert.equal(hm(c.sleep.e), "22 8:30 am"); assert.match(c.sleep.why, /6 h 30|6h 30|6:30/);
 });
 
-test("Domestic: the first free hour after 9 am; less when no hour is free; none under 30 min", () => {
+test("Domestic (cal5, 2026-11-30): the free hour nearest 11:30 am; less when no hour is free; none under 30 min", () => {
   const day = [ev("Work", DAY, 9, 0, 10, 0), ev("Lunch", DAY, 10, 15, 11, 0), ev("Samba", DAY, 11, 0, 13, 0)];
   const d = by(C.routineBlocks(DAY, day, TO)).domestic;
   assert.equal(hm(d.s), "21 1:00 pm"); assert.equal(d.e - d.s, 3600000);
   const full = [ev("A", DAY, 9, 0, 10, 0), ev("B", DAY, 10, 45, 12, 0), ev("C", DAY, 12, 20, 23, 30)];
   const f = by(C.routineBlocks(DAY, full, TO)).domestic;
-  assert.equal(hm(f.s), "21 10:00 am"); assert.equal(f.e - f.s, 45 * 60000); assert.equal(f.why, "Your first free 45 min");
+  assert.equal(hm(f.s), "21 10:00 am"); assert.equal(f.e - f.s, 45 * 60000); assert.equal(f.why, "Nearest free 45 min to 11:30 am");
   const packed = [ev("A", DAY, 9, 0, 10, 0), ev("B", DAY, 10, 20, 23, 30)];
   assert.equal(by(C.routineBlocks(DAY, packed, TO)).domestic, undefined);
 });
 
-test("d70: Domestic takes the EARLIEST free window of 30 min or more, an hour when it fits, else the window rounded down to 15", () => {
-  // his day: nothing free from 9 am until 11:30, then 11:30 to noon free before the 12 pm Drive
+test("cal5 (2026-11-30): Domestic starts at 11:30 am, right after Super Veggie, when that is free; else the free time whose start is closest to it", () => {
+  const clear = by(C.routineBlocks(DAY, [], TO)).domestic;
+  assert.deepEqual([hm(clear.s), hm(clear.e), clear.why], ["21 11:30 am", "21 12:30 pm", "Right after Super Veggie"]);
+  // 11:30 to noon is the only 30 minutes near 11:30 (Work until 11:30, Drive at noon); a long window after 4 pm is further away
   const day = [ev("Work", DAY, 9, 0, 11, 30), ev("Drive", DAY, 12, 0, 12, 30), ev("Samba", DAY, 12, 30, 14, 0), ev("Pickup", DAY, 14, 0, 14, 30), ev("Nutty pudding", DAY, 15, 0, 16, 0)];
   const d = by(C.routineBlocks(DAY, day, TO)).domestic;
   assert.deepEqual([hm(d.s), hm(d.e)], ["21 11:30 am", "21 12:00 pm"]);
-  assert.equal(d.why, "Your first free 30 min");
-  // a longer window later does not win over the earlier 30 minutes
-  assert.equal(hm(by(C.routineBlocks(DAY, [ev("A", DAY, 9, 0, 10, 0), ev("B", DAY, 10, 40, 11, 0)], TO)).domestic.s), "21 10:00 am");
-  // 70 minutes free: an hour; 50 minutes free: 45 (rounded down to 15)
+  assert.equal(d.why, "Right after Super Veggie");
+  // busy at 11:30: the closest free start, the earlier on a tie (10:30 am is the hour that ends at 11:30)
+  assert.deepEqual([hm(by(C.routineBlocks(DAY, [ev("Lunch", DAY, 11, 30, 12, 30)], TO)).domestic.s)], ["21 10:30 am"]);
+  // 70 minutes free (10 to 11:10) and a long window from noon: noon is 30 min from 11:30, the 10:10 start is 80 min away
   const hr = by(C.routineBlocks(DAY, [ev("A", DAY, 9, 0, 10, 0), ev("B", DAY, 11, 10, 12, 0)], TO)).domestic;
-  assert.deepEqual([hm(hr.s), hr.e - hr.s, hr.why], ["21 10:00 am", 3600000, "Your first free hour"]);
-  const m50 = by(C.routineBlocks(DAY, [ev("A", DAY, 9, 0, 10, 0), ev("B", DAY, 10, 50, 12, 0)], TO)).domestic;
-  assert.equal(m50.e - m50.s, 45 * 60000);
+  assert.deepEqual([hm(hr.s), hr.e - hr.s, hr.why], ["21 12:00 pm", 3600000, "Nearest free hour to 11:30 am"]);
+  // only a 50 minute window: 45 (rounded down to 15)
+  const m50 = by(C.routineBlocks(DAY, [ev("A", DAY, 9, 0, 10, 0), ev("B", DAY, 10, 50, 23, 30)], TO)).domestic;
+  assert.deepEqual([hm(m50.s), m50.e - m50.s], ["21 10:00 am", 45 * 60000]);
 });
 
 test("d70: today is searched from 9 am too, so the suggestion stays where it was (the clock is no longer an input)", () => {
   assert.equal(C.routineBlocks.length, 3, "routineBlocks(day, events, tz): no now");
-  assert.equal(hm(by(C.routineBlocks(DAY, [], TO)).domestic.s), "21 9:00 am");
+  assert.equal(hm(by(C.routineBlocks(DAY, [], TO)).domestic.s), "21 11:30 am", "the clock is not an input: the same answer all day");
 });
 
 test("a block he already has is not suggested again, and the others keep their times", () => {

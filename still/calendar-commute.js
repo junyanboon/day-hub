@@ -184,6 +184,47 @@
     for (let i = 0; i < s.length; i++) { a = Math.imul(a ^ s.charCodeAt(i), 16777619) >>> 0; b = (Math.imul(b, 33) + s.charCodeAt(i)) >>> 0; }
     return pre + a.toString(36) + b.toString(36);
   }
+  /* ---- the way of going (Junyan, 2026-11-30, cal5: "Commute should change to drive when drive is clicked (and transit when transit selected). Also you
+     should select the appropriate one.. so don't ask me to walk when it's far away.") ----
+     The page holds no travel times when a suggestion is drawn (it asks Google for nothing until a block is accepted), so the default is judged from the
+     two places' coordinates. The rule: a walk when the trip is 20 minutes or less on foot (straight line x 1.3 for the streets, 4.8 km/h), else the
+     faster of drive and transit by a plain estimate (drive 10 min + 30 km/h, transit 8 min + 20 km/h: the drive loses on a short trip to parking, wins from about 2 km); with no coordinates for either end, the old
+     default, a walk. Boss pick, Junyan can overrule. */
+  const WALK_MAX_MIN = 20, DRIVE_FIXED = 10, TRANSIT_FIXED = 8,   /* minutes added to a drive (park, walk in) and to a ride (wait at the stop); the drive is faster per km, so only these decide the short trips */
+    GENERIC_TITLE = { commute: "Commute", drive: "Drive", transit: "Transit" };
+  function distanceKm(a, b) {
+    const R = Math.PI / 180, dLat = (b.lat - a.lat) * R, dLng = (b.lng - a.lng) * R;
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * R) * Math.cos(b.lat * R) * Math.sin(dLng / 2) ** 2;
+    return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
+  }
+  const hasPoint = (o) => !!o && typeof o.lat === "number" && typeof o.lng === "number" && Number.isFinite(o.lat) && Number.isFinite(o.lng);
+  /* Only in Toronto (Junyan, 2026-12-01, cal7: "rule only applies for when we are in toronto"). In Toronto means both ends have coordinates inside this
+     box, which covers the whole City of Toronto: latitude 43.58 to 43.86, longitude -79.64 to -79.12 (Boss pick, Junyan can overrule). */
+  const TORONTO = { latMin: 43.58, latMax: 43.86, lngMin: -79.64, lngMax: -79.12 };
+  const inToronto = (o) => hasPoint(o) && o.lat >= TORONTO.latMin && o.lat <= TORONTO.latMax && o.lng >= TORONTO.lngMin && o.lng <= TORONTO.lngMax;
+  /** "commute" (the walk), "transit" or "drive" for a trip between two places in Toronto; null when either end is outside Toronto or has no
+      coordinates: the rule does not pick, and the block keeps the plain Commute it had before cal5. */
+  function defaultMode(from, to) {
+    if (!inToronto(from) || !inToronto(to)) return null;
+    const km = distanceKm(from, to);
+    if ((km * 1.3 / 4.8) * 60 <= WALK_MAX_MIN) return "commute";
+    return DRIVE_FIXED + km / 30 * 60 <= TRANSIT_FIXED + km / 20 * 60 ? "drive" : "transit";
+  }
+  /** The block's title for a way: Drive, Transit, or Commute for a walk. */
+  const titleForMode = (mode) => GENERIC_TITLE[mode] || "Commute";
+  /** What to save when a way is picked: the mode, and the title too when the title is one of the plain ones (Commute, Drive, Transit, Walk). A title he wrote stays. */
+  function pickMode(title, mode) {
+    const out = { mode };
+    if (/^\s*(commute|drive|driving|transit|walk)\s*$/i.test(String(title == null ? "" : title))) out.title = titleForMode(mode);
+    return out;
+  }
+  const xyOf = (place, ev, remembered, home) => {
+    if (hasPoint(place)) return place;
+    if (isHome(place, home)) return home;
+    const row = (place && place.id && (remembered || []).find((r) => r && r.id === place.id)) || (place && place.text && locationMemory(remembered, place.text)) || titleMemory(remembered, ev && ev.title)
+      || (place && (remembered || []).find((r) => r && samePlace(r, place)));
+    return hasPoint(row) ? row : null;
+  };
   /** The Commute suggestions for one day. events: his own timed events (the page already left out other people's calendars), each with
       title, location, s, e (ms), allDay, ghost, k. remembered: the places rows. home: his Home place or null. now: ms (a day before
       today's date in tz has none; today keeps every suggestion until the day ends, d68). Returns
@@ -207,7 +248,8 @@
       const ends = before.map((x) => x.e).filter((e) => e > winStart && e <= ev.s);
       const s = Math.min(ends.length ? Math.max(...ends) : winStart, ev.s - SUGG_FLOOR * M);
       if (before.some((x) => x.e > ev.s)) continue;   // an earlier plan still runs when this one starts (overlap): no trip to suggest
-      out.push({ key: suggestionKey(ev), kind: "commute", title: "Commute", s, e: ev.s, why: "To " + clean(ev.title), forId: ev.id });
+      const mode = defaultMode(prevPlace ? xyOf(prevPlace, last, remembered, home) : home, xyOf(place, ev, remembered, home));
+      out.push({ key: suggestionKey(ev), kind: "commute", title: titleForMode(mode), ...(mode ? { mode } : {}), s, e: ev.s, why: "To " + clean(ev.title), forId: ev.id });
     }
     return out.concat(tripHome({ day, onDay, remembered, home, tz, to: out })).sort((a, b) => a.s - b.s || a.e - b.e);
   }
@@ -238,7 +280,8 @@
       const later = onDay.filter((x) => x.s > s).map((x) => x.s);
       const e = Math.min(s + SUGG_MIN * M, later.length ? Math.min(...later) : Infinity, dayEnd);
       if (e - s < SUGG_FLOOR * M || to.concat(out).some((t) => t.s < e && t.e > s)) continue;   // under 15 minutes, or on top of a suggestion already made
-      out.push({ key: suggestionKey(a, "cm_h"), kind: "commute", title: "Commute", s, e, why: "Home", forId: a.id });
+      const mode = defaultMode(xyOf(place, a, remembered, home), home);
+      out.push({ key: suggestionKey(a, "cm_h"), kind: "commute", title: titleForMode(mode), ...(mode ? { mode } : {}), s, e, why: "Home", forId: a.id });
     }
     return out;
   }
@@ -542,5 +585,5 @@
   /** The words for an answer that is not ok (the server's own message when it sent one). */
   const notOkText = (res) => (res && res.state === "no-key" ? "Directions need the Google key" : (res && res.message) || "Directions are not available.");
 
-  root.CalCommute = { keptAnswer, endedView, replacesHeld, restoredAfterFail, notOkText, checkedLine, onRoute, alertLine, noRouteText, blockEnded, missingHour, RAIN_CODES: RAIN, SNOW_CODES: SNOW, arriveTarget, leaveBy, tripView, EARLY_CHOICES, earlyMin, bestWay, quickerThan, alertsFor, groupAlerts, leaveShift, autoCheckDue, decodePolyline, WAY, CHIP, mapsLink, organicMapsLink, placesAskable, readSuggestions, readPlace, locationText, keepPlace, alreadyKept, savedChips, removableChip, anyRemovable, rowText, weatherUrl, weatherPlace, weatherKey, weatherWords, pickHour, weatherWindow, outsideMinutes, weatherTip, weatherCard, wxFresh, WX_TEXT, titleKey, rememberPlace, isGym, rememberName, titleMemory, placeNameOf, isWebLink, eventPlace, commuteSuggestions, locationKey, canRememberLocation, rememberLocation, locationMemory, forgetLine, rememberToast, nextEvent, target, needsAsk, samePlace, previousPlace, fromFor, stepDur, placeKey, fitSize, TRAVELMODE };
+  root.CalCommute = { keptAnswer, endedView, replacesHeld, restoredAfterFail, notOkText, checkedLine, onRoute, alertLine, noRouteText, blockEnded, missingHour, RAIN_CODES: RAIN, SNOW_CODES: SNOW, arriveTarget, leaveBy, tripView, EARLY_CHOICES, earlyMin, bestWay, quickerThan, alertsFor, groupAlerts, leaveShift, autoCheckDue, decodePolyline, WAY, CHIP, mapsLink, organicMapsLink, placesAskable, readSuggestions, readPlace, locationText, keepPlace, alreadyKept, savedChips, removableChip, anyRemovable, rowText, weatherUrl, weatherPlace, weatherKey, weatherWords, pickHour, weatherWindow, outsideMinutes, weatherTip, weatherCard, wxFresh, WX_TEXT, titleKey, rememberPlace, isGym, rememberName, titleMemory, placeNameOf, isWebLink, eventPlace, commuteSuggestions, defaultMode, inToronto, pickMode, titleForMode, locationKey, canRememberLocation, rememberLocation, locationMemory, forgetLine, rememberToast, nextEvent, target, needsAsk, samePlace, previousPlace, fromFor, stepDur, placeKey, fitSize, TRAVELMODE };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -1463,14 +1463,14 @@ function autoGhosts(days, evs) {
   /* ends: a block that is dropped once its end has passed (the night blocks and meals; Domestic and Commute stay, d70 and d68). The drop comes after
      the fitting below, so a past block keeps its room and nothing slides into its place. */
   const add = (b, d, c, ends) => want.push({ id: `auto:${b.key}:${d}`, auto: true, ghost: true, status: "open", allDay: false, calId: c.id, title: b.title, kind: b.kind, k: b.kind,
-    s: b.s, e: b.e, by: "the calendar", why: b.why, ends });
+    s: b.s, e: b.e, by: "the calendar", why: b.why, ends, ...(b.mode ? { mode: b.mode } : {}) });
   for (const d of days) {
     if (d < t) continue;
     const a = C.instant(d, 0, S.tz), z = C.instant(C.addDays(d, 2), 0, S.tz);   // that day and the next morning only
     for (const b of cal ? C.routineBlocks(d, mine.filter((e) => e.e > a && e.s < z), S.tz, { bedtime: S.bedtime }) : []) {
       if (!skip[`auto:${b.key}:${d}`]) add(b, d, cal, b.key !== "domestic");   // Domestic stays after its time has passed, so it can be accepted late (d70)
     }
-    /* Meals he has not put in the day (Junyan, 2026-11-27): Super Veggie right after Morning Routine, Nutty Pudding near 12:30, Dinner near 6 pm, each left out
+    /* Meals he has not put in the day (Junyan, 2026-11-27; times 2026-11-30, cal5): Super Veggie at 10:30 am, Nutty Pudding at 3 pm, Dinner near 6 pm, each at the closest free time, each left out
        when the day already has one by that name or no free time fits. Same Daily blocks switch; a past meal is dropped, like Wind Down. */
     const ma = C.instant(C.addDays(d, -1), 0, S.tz);
     for (const b of cal ? C.mealBlocks(d, mine.filter((e) => e.e > ma && e.s < z), S.tz, { bedtime: S.bedtime }) : []) {
@@ -1853,15 +1853,30 @@ function wireStrip(v) {
     col.onclick = (e) => {
       if (e.target !== col && e.target.id !== "shade") return;
       if (e.clientY - col.getBoundingClientRect().top >= 24 * S.h) { toast("Can't add an event here, pick the next day"); return; }   // below midnight is only where tonight's Sleep runs on; say so (cal4, 2026-11-30)
-      const min = Math.floor(yToMin(col, e.clientY) / 30) * 30, s = C.instant(col.dataset.day, min, S.tz), cal = homeCal();
+      const cal = homeCal();
       if (!cal) { toast("No calendar you can write to", { bad: true }); return; }
+      /* shrink to fit (cal5, 2026-11-30): an hour from the clicked half hour, ending where the next block (his own or a dashed suggestion) starts, and
+         never starting inside one */
+      const fit = C.fitNewEvent(Math.floor(yToMin(col, e.clientY) / 30) * 30, dayBlocks(col.dataset.day));
+      if (!fit) { toast("No room for an event here"); return; }
+      const min = fit.s, len = fit.e - fit.s, s = C.instant(col.dataset.day, min, S.tz), e2 = s + len * 60000;
       clearDraft(); const wasOpen = document.body.classList.contains("popen");
-      const el = document.createElement("div"); el.className = "ev draft k-other"; el.style.cssText = `top:${atMin(min)};height:calc(var(--H) - 2px);left:2px;right:3px`;
+      const el = document.createElement("div"); el.className = "ev draft k-other"; el.style.cssText = `top:${atMin(min)};height:calc(${len / 60} * var(--H) - 2px);left:2px;right:3px`;
       el.innerHTML = `<b><span class="t">New event</span></b><small>${C.hm(min)}</small>`; col.appendChild(el);
-      panel("event", { isNew: true, id: "draft", calId: cal.id, title: "", s, e: s + 3600000, start: new Date(s).toISOString(), end: new Date(s + 3600000).toISOString(), k: "other" });
+      panel("event", { isNew: true, id: "draft", calId: cal.id, title: "", s, e: e2, start: new Date(s).toISOString(), end: new Date(e2).toISOString(), k: "other" });
       focusTitleWhenIn(wasOpen);
     };
   });
+}
+/** Every timed block drawn in one day's column, as minutes from that day's midnight: his own plans and the dashed suggestions, as the strip lays them out
+    (a night block floats in the column of the day it starts; the studio shifts are in the rail, not blocks). What a new event from a click must fit between. */
+function dayBlocks(k) {
+  const out = [];
+  for (const e of [...eventsFor(k, k).filter((x) => !x.allDay), ...ghosts().filter((g) => !g.allDay)]) {
+    if (isStaff(e)) continue;
+    for (const p of C.floats(e) ? [C.floatPiece(e, S.tz)].filter((x) => x.day === k) : C.pieces({ start: e.s, end: e.e }, [k], S.tz)) out.push({ s: p.top, e: p.bottom });
+  }
+  return out;
 }
 const clearDraft = () => $$(".ev.draft").forEach((d) => d.remove());
 /** A new event's Title takes focus only after the sheet has finished sliding in (2026-11-18): focused while it was still
@@ -2345,8 +2360,9 @@ async function acceptNight(set, g, over) {
 }
 /** A suggestion's panel is done with (Accept or Skip): back to Now, and on the phone the sheet closes so the calendar and the note show. */
 const suggDone = () => { if (sheetOn()) closeSheet(); else panel("now"); };
+/* a Commute's way (walk, drive, transit) goes with it when accepted (cal5, 2026-11-30) */
 async function acceptSugg(g, over = {}) {
-  if (g.auto) { suggDone(); const set = nightSet(g); if (set.length < 2) { await createEvent({ calId: over.calId || g.calId, title: over.title || g.title, start: g.start, end: g.end, kind: g.kind }); return; } return acceptNight(set, g, over); }
+  if (g.auto) { suggDone(); const set = nightSet(g); if (set.length < 2) { await createEvent({ calId: over.calId || g.calId, title: over.title || g.title, start: g.start, end: g.end, kind: g.kind, ...(g.mode ? { mode: g.mode } : {}) }); return; } return acceptNight(set, g, over); }
   suggDone(); status("Saving…");
   try { const d = await send("/planner/suggestions/accept", "POST", { id: g.id, ...over }); S.sugg = S.sugg.filter((x) => x.id !== g.id); dropMonthsAround(g.start); toast("Added to " + calOf(d.suggestion.eventCalId).name); await refresh(true); }
   catch (e) { status(""); toast(e.message, { bad: true }); }
@@ -4156,7 +4172,8 @@ async function cmAct(t) {
   else if (d.cm === "see") { const n = [...((CM.notes && CM.notes.block) || []), ...((CM.notes && CM.notes.place) || [])].find((x) => x.id === d.id); if (n) cmSeePhotos([n]); }
   else if (d.cm === "shotsave") cmSave(t.closest(".cmmodal"));
   if (!ev || ev.k !== "commute") return;
-  if (d.cm === "mode") { const r = await patchEvent(ev, { mode: d.v }, "Change the way of going for"); if (r) { const e2 = findByKey(key); if (e2) panel("event", e2); } }
+  /* picking Drive, Transit or Walk also renames a plain Commute / Drive / Transit block to match (cal5, 2026-11-30); a title he wrote stays */
+  if (d.cm === "mode") { const r = await patchEvent(ev, CalCommute.pickMode(ev.title, d.v), "Change the way of going for"); if (r) { const e2 = findByKey(key); if (e2) panel("event", e2); } }
   else if (d.cm === "rowto") { CM.rm = false; CM.editFrom = false; CM.edit = key; cmSugOpen("to"); cmPaint(); const i = $("#cmTo"); if (i) i.focus(); }
   else if (d.cm === "cancel") { CM.rm = false; CM.edit = ""; cmSugClose(); cmPaint(); }
   else if (d.cm === "rowfrom") { CM.rm = false; CM.edit = ""; CM.editFrom = true; cmSugOpen("from"); cmPaint(); const i = $("#cmFromIn"); if (i) i.focus(); }
@@ -4182,7 +4199,7 @@ async function cmAct(t) {
   }
   else if (d.cm === "check") cmDirections(ev, { fresh: true });
   else if (d.cm === "fold" || d.cm === "alert") cmToggle(t);
-  else if (d.cm === "switch") { const r = await patchEvent(ev, { mode: d.v }, "Change the way of going for"); if (r) { const e2 = findByKey(key); if (e2) panel("event", e2); } }
+  else if (d.cm === "switch") { const r = await patchEvent(ev, CalCommute.pickMode(ev.title, d.v), "Change the way of going for"); if (r) { const e2 = findByKey(key); if (e2) panel("event", e2); } }
   else if (d.cm === "note") cmCompose(ev, null);
 }
 /** Open or close one fold or one alert row where it stands (no repaint, so nothing he is typing moves). The state is kept in CM_FOLD for the next repaint. */

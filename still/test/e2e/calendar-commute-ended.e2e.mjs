@@ -54,7 +54,7 @@ try {
       return { page, reqs };
     };
     const openEv = async (page, title) => {
-      const ok = await page.evaluate((title) => { const k = today(); const ev = eventsFor(k, k).find((e) => e.title === title); if (!ev) return false; panel("event", ev); return true; }, title);
+      const ok = await page.evaluate((title) => { const k = today(); const all = eventsFor(k, k), ev = all.find((e) => e.title === title) || (title === "Transit" && all.find((e) => !e.ghost && e.start === "2026-11-25T14:35:00.000Z"));   /* picking a way renames a plain block to match (cal5): the one block can be Transit, Drive or Commute by now */ if (!ev) return false; panel("event", ev); return true; }, title);
       await sleep(400); await page.waitForFunction(() => !/Looking up/.test(document.querySelector("#cmBox")?.innerText || "x"), null, { timeout: 5000 }).catch(() => {}); return ok;
     };
     const flat = (s) => String(s || "").replace(/\s+/g, " ").trim();
