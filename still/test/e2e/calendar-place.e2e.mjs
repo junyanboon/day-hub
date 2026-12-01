@@ -1,8 +1,9 @@
 // Suggestions never overlap (suggestions slice 02; Junyan, 2026-11-28: "shrink them down so they can fit no overlap", e5; e10, e12 B, e13 B).
 // On a computer and a phone width, with its own seed (the dev server's own plans are set aside), the clock fixed at Thursday 8 am:
-// - a late Thursday show puts Friday's Morning Routine at 8 to 9 and Super Veggie at 9 to 10, so Friday's Domestic (wanted 9 to 10) is hidden;
-// - Saturday's Work 9 to 12:15 puts Domestic at 12:15 to 1:15 and Nutty Pudding at 12:30, so Domestic is drawn 12:15 to 12:30, full width at its
-//   true 15 minute height, its panel says "Shortened from 1 h to 15 min so nothing overlaps", and Accept writes 12:15 to 12:30;
+// - a late Thursday show puts Friday's Morning Routine at 8 to 9, Super Veggie at his usual 10:30 to 11:30 and Domestic right after it, 11:30 to 12:30,
+//   all whole (meals at his usual times, cal4 and cal5, PR 202; Domestic follows Super Veggie, PR 204);
+// - Saturday's Work 9 am to 2:45 pm puts Super Veggie at 8 to 9 and Domestic at 2:45 to 3:45, Nutty Pudding sits at his usual 3 pm, so Domestic is drawn
+//   2:45 to 3, full width at its true 15 minute height, and Accept writes 2:45 to 3;
 // - in the 1, 3 and 7 day views no dashed block shares a minute with another or with one of his own blocks.
 // Not covered: WebKit and a real iPhone. Needs playwright-core.
 //   PW_DIR=<folder with node_modules/playwright-core> node still/test/e2e/calendar-place.e2e.mjs
@@ -28,8 +29,8 @@ const KEY = { "X-Quest-Key": "test", "content-type": "application/json" };
 const EV = (id, title, s, e, x = {}) => ({ id, calId: "joint", title, start: s, end: e, allDay: false, htmlLink: "https://calendar.google.com", ...x });
 const SEED = [
   EV("p1", "Late show", "2026-11-27T04:00:00Z", "2026-11-27T05:45:00Z"),   // Thursday 11 pm to 12:45 am: Friday's routine runs 8 to 9 am
-  EV("p2", "Work", "2026-11-28T14:00:00Z", "2026-11-28T17:15:00Z"),        // Saturday 9 am to 12:15 pm
-  EV("p4", "Lunch with Mum", "2026-11-29T17:00:00Z", "2026-11-29T18:00:00Z", { calId: "caney" }),   // Sunday 12 to 1, on Caney's calendar (writable here, as live)
+  EV("p2", "Work", "2026-11-28T14:00:00Z", "2026-11-28T19:45:00Z"),        // Saturday 9 am to 2:45 pm
+  EV("p4", "Lunch with Mum", "2026-11-29T20:00:00Z", "2026-11-29T21:00:00Z", { calId: "caney" }),   // Sunday 3 to 4 pm, on Caney's calendar (writable here, as live)
 ];
 const FRI = "2026-11-27", SAT = "2026-11-28", SUN = "2026-11-29";
 const browser = await launchTestBrowser(chromium);
@@ -88,23 +89,23 @@ try {
         return bad;
       });
 
-      // Friday: Morning Routine 8 to 9 and Super Veggie 9 to 10 keep their size; Domestic (wanted 9 to 10) has no room
+      // Friday: Morning Routine 8 to 9, Super Veggie 10:30 to 11:30 and Domestic 11:30 to 12:30 are all whole
       await view(1, FRI);
       const mr = await geo(FRI, "auto:morning:2026-11-26"), veg = await geo(FRI, "auto:veggie:2026-11-27"), dom = await geo(FRI, "auto:domestic:2026-11-27");
-      check(`${label}: Friday's Morning Routine is drawn 8 to 9 and Super Veggie 9 to 10, whole`, !!mr && near(mr.top, 8) && near(mr.bottom, 9 - 2 / mr.h) && !!veg && near(veg.top, 9) && near(veg.bottom, 10 - 2 / veg.h), JSON.stringify([mr, veg]));
-      check(`${label}: Friday's Domestic, wanted 9 to 10 under them, is not drawn`, dom === null, JSON.stringify(dom));
+      check(`${label}: Friday's Morning Routine is drawn 8 to 9 and Super Veggie 10:30 to 11:30, whole`, !!mr && near(mr.top, 8) && near(mr.bottom, 9 - 2 / mr.h) && !!veg && near(veg.top, 10.5) && near(veg.bottom, 11.5 - 2 / veg.h), JSON.stringify([mr, veg]));
+      check(`${label}: Friday's Domestic is drawn 11:30 to 12:30, right after Super Veggie, whole`, !!dom && near(dom.top, 11.5) && near(dom.bottom, 12.5 - 2 / dom.h), JSON.stringify(dom));
 
-      // Saturday: Domestic is cut to 12:15 to 12:30 by Nutty Pudding 12:30 to 1, drawn full width at its true 15 minute height
+      // Saturday: Domestic is cut to 2:45 to 3 by Nutty Pudding 3 to 3:30, drawn full width at its true 15 minute height
       await view(1, SAT);
       const sd = await geo(SAT, "auto:domestic:2026-11-28"), pud = await geo(SAT, "auto:pudding:2026-11-28");
-      check(`${label}: Saturday's Nutty Pudding keeps 12:30 to 1`, !!pud && near(pud.top, 12.5), JSON.stringify(pud));
-      check(`${label}: Saturday's Domestic is drawn 12:15 to 12:30, full width, at its true height (no 19 px floor)`, !!sd && near(sd.top, 12.25) && Math.abs(sd.hpx - (sd.h / 4 - 2)) < 1.5 && sd.wide > 0.8, JSON.stringify(sd));
+      check(`${label}: Saturday's Nutty Pudding keeps 3 to 3:30`, !!pud && near(pud.top, 15), JSON.stringify(pud));
+      check(`${label}: Saturday's Domestic is drawn 2:45 to 3, full width, at its true height (no 19 px floor)`, !!sd && near(sd.top, 14.75) && Math.abs(sd.hpx - (sd.h / 4 - 2)) < 1.5 && sd.wide > 0.8, JSON.stringify(sd));
 
-      // cs12 (Junyan, 2026-11-29: "12 suggestions can go on top of Caney's blocks"): her Lunch with Mum 12 to 1 is not his time, so Sunday's
-      // Nutty Pudding keeps 12:30 to 1, whole, on top of it
+      // cs12 (Junyan, 2026-11-29: "12 suggestions can go on top of Caney's blocks"): her Lunch with Mum 3 to 4 pm is not his time, so Sunday's
+      // Nutty Pudding keeps 3 to 3:30, whole, on top of it
       await view(1, SUN);
       const sp = await geo(SUN, "auto:pudding:2026-11-29");
-      check(`${label}: Caney's Lunch with Mum (12 to 1) leaves Sunday's Nutty Pudding whole at 12:30 to 1`, !!sp && near(sp.top, 12.5) && near(sp.bottom, 13 - 2 / sp.h), JSON.stringify(sp));
+      check(`${label}: Caney's Lunch with Mum (3 to 4 pm) leaves Sunday's Nutty Pudding whole at 3 to 3:30`, !!sp && near(sp.top, 15) && near(sp.bottom, 15.5 - 2 / sp.h), JSON.stringify(sp));
 
       for (const [n, d] of [[1, FRI], [1, SAT], [3, FRI], [7, FRI]]) {
         await view(n, d);
@@ -116,7 +117,7 @@ try {
       await view(1, SAT);
       await page.locator('.ev.ghost[data-key$="auto:domestic:2026-11-28"]').first().click();
       await page.waitForSelector("#pAcc");
-      const blocker = (await (await fetch(BASE + "/planner/event", { method: "POST", headers: KEY, body: JSON.stringify(EV("p3", "Long rehearsal", "2026-11-28T17:15:00Z", "2026-11-29T03:00:00Z")) })).json()).event;
+      const blocker = (await (await fetch(BASE + "/planner/event", { method: "POST", headers: KEY, body: JSON.stringify(EV("p3", "Long rehearsal", "2026-11-28T19:45:00Z", "2026-11-29T03:00:00Z")) })).json()).event;
       await page.evaluate(() => refresh(true)); await page.waitForFunction(() => !S.autoG.some((g) => g.id === "auto:domestic:2026-11-28"));
       await page.locator("#pAcc").first().click(); await sleep(600);
       const stale = (await serverEvents()).filter((e) => e.title === "Domestic");
@@ -138,7 +139,7 @@ try {
       await page.locator("#pAcc").first().click();
       await page.waitForFunction(() => !document.querySelector('.ev.ghost[data-key$="auto:domestic:2026-11-28"]'));
       let wrote = null; for (let i = 0; i < 20 && !wrote; i++) { wrote = (await serverEvents()).find((e) => e.title === "Domestic" && e.start.startsWith("2026-11-28")); if (!wrote) await sleep(200); }
-      check(`${label}: Accept wrote Domestic for Saturday 12:15 to 12:30, the shown time, not 12:15 to 1:15`, !!wrote && wrote.start === "2026-11-28T17:15:00.000Z" && wrote.end === "2026-11-28T17:30:00.000Z", JSON.stringify(wrote));
+      check(`${label}: Accept wrote Domestic for Saturday 2:45 to 3, the shown time, not 2:45 to 3:45`, !!wrote && wrote.start === "2026-11-28T19:45:00.000Z" && wrote.end === "2026-11-28T20:00:00.000Z", JSON.stringify(wrote));
       await closeSheet();
 
       await view(1, FRI);

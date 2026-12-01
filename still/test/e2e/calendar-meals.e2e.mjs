@@ -1,8 +1,8 @@
 // Meal suggestions (Junyan, 2026-11-27: "if meals are missing can we have it suggested as well? (We need to eat)"; "4 yes but we want specifically
 // Super Veggie, Nutty Pudding & Dinner"; "Nutty Pudding is 30 minutes, Super veggie is 1 hr (I need to cook) Dinner is also 1 hr (generally around 6pm..)").
 // On a computer and a phone width, with its own seed (the dev server's own plans are set aside): Friday has no meals, so its column holds dashed
-// "Suggested: Super Veggie" 8 to 9 am (right after Morning Routine, which ends at 8), "Nutty Pudding" 12:30 to 1 pm and "Dinner" 5 to 6 pm (6 pm is a
-// Samba, so earlier), with the broccoli, peanut and pot icons; Saturday already has all three (the Dinner is "Bday Dinner w/ Phil & Co."), so its column
+// "Suggested: Super Veggie" 10:30 to 11:30 am (his usual time, after the Morning Routine, which ends at 8), "Nutty Pudding" 3 to 3:30 pm (his usual
+// time) and "Dinner" 5 to 6 pm (6 pm is a Samba, so earlier), with the broccoli, peanut and pot icons; Saturday already has all three (the Dinner is "Bday Dinner w/ Phil & Co."), so its column
 // holds none; the Now panel holds no Suggestions list (Junyan, 2026-11-28); Accept writes the event and the ghost goes; Skip is kept after a reload;
 // the Daily blocks switch turns them off. The clock is fixed (page.clock). Not covered: WebKit and a real iPhone. Needs playwright-core.
 //   PW_DIR=<folder with node_modules/playwright-core> node still/test/e2e/calendar-meals.e2e.mjs
@@ -77,11 +77,11 @@ try {
 
       await load(); await dayView(FRI);
       const veg = await geo(FRI, "Super Veggie"), pud = await geo(FRI, "Nutty Pudding"), din = await geo(FRI, "Dinner");
-      check(`${label}: Friday has no meals, so its column holds Super Veggie 8 to 9 am, with the broccoli`, !!veg && near(veg.top, 8) && near(veg.bottom, 9) && veg.icon === "\u{1F966}", JSON.stringify(veg));
-      check(`${label}: ... Nutty Pudding 12:30 to 1 pm, with the peanuts`, !!pud && near(pud.top, 12.5) && near(pud.bottom, 13) && pud.icon === "\u{1F95C}", JSON.stringify(pud));
+      check(`${label}: Friday has no meals, so its column holds Super Veggie 10:30 to 11:30 am, with the broccoli`, !!veg && near(veg.top, 10.5) && near(veg.bottom, 11.5) && veg.icon === "\u{1F966}", JSON.stringify(veg));
+      check(`${label}: ... Nutty Pudding 3 to 3:30 pm, with the peanuts`, !!pud && near(pud.top, 15) && near(pud.bottom, 15.5) && pud.icon === "\u{1F95C}", JSON.stringify(pud));
       check(`${label}: ... and Dinner 5 to 6 pm (a 6 pm plan is in the way, so earlier), with the pot`, !!din && near(din.top, 17) && near(din.bottom, 18) && din.icon === "\u{1F372}", JSON.stringify(din));
       check(`${label}: they are dashed and read plain "Dinner", no "Suggested:" prefix`, await page.evaluate(() => ["Super Veggie", "Nutty Pudding", "Dinner"].every((t) => { const el = [...document.querySelectorAll('.col[data-day="2026-11-27"] .ev.ghost')].find((x) => x.querySelector(".t")?.textContent === t); return el && getComputedStyle(el).borderTopStyle === "dashed" && !/Suggested/.test(getComputedStyle(el.querySelector(".t"), "::before").content); })));
-      check(`${label}: the Morning Routine still ends where Super Veggie starts (8 am), in order`, await page.evaluate(() => { const m = S.autoG.find((g) => g.id === "auto:morning:2026-11-26"), v = S.autoG.find((g) => g.id === "auto:veggie:2026-11-27"); return !!m && !!v && m.e === v.s; }));
+      check(`${label}: the Morning Routine (ends 8 am) comes before Super Veggie (10:30 am), in order`, await page.evaluate(() => { const m = S.autoG.find((g) => g.id === "auto:morning:2026-11-26"), v = S.autoG.find((g) => g.id === "auto:veggie:2026-11-27"); return !!m && !!v && m.e <= v.s; }));
       check(`${label}: no meal overlaps a real plan`, await page.evaluate(() => { const real = [...S.months["2026-11"].events].filter((e) => !e.allDay).map((e) => [Date.parse(e.start), Date.parse(e.end)]); return S.autoG.filter((g) => ["veggie", "pudding", "dinner"].includes(g.id.split(":")[1])).every((g) => real.every(([a, b]) => g.e <= a || g.s >= b)); }));
       check(`${label}: Saturday has all three meals already, so its column holds no meal suggestion`, (await geo(SAT, "Super Veggie")) === null && (await geo(SAT, "Nutty Pudding")) === null && (await geo(SAT, "Dinner")) === null
         && !(await page.evaluate(() => S.autoG.some((g) => /^auto:(veggie|pudding|dinner):2026-11-28$/.test(g.id)))));
@@ -89,10 +89,10 @@ try {
       check(`${label}: ... and its real Super Veggie, Nutty Pudding and Dinner plans are drawn as they were`, await page.evaluate(() => ["Super Veggie", "nutty pudding", "Bday Dinner w/ Phil & Co."].every((t) => [...document.querySelectorAll('.col[data-day="2026-11-28"] .ev:not(.ghost) .t')].some((x) => x.textContent === t))));
       if (process.env.SHOTS) { await dayView(FRI); await page.evaluate(() => { document.querySelector("#view").scrollTop = 6 * S.h; }); await sleep(300); await page.screenshot({ path: path.join(process.env.SHOTS, `meals-${label}-friday.png`) }); await dayView(SAT); await page.evaluate(() => { document.querySelector("#view").scrollTop = 6 * S.h; }); await sleep(300); await page.screenshot({ path: path.join(process.env.SHOTS, `meals-${label}-saturday.png`) }); }
 
-      // today (Wednesday 10 am): Super Veggie has passed, Nutty Pudding and Dinner are still ahead; the Now panel lists none of them (Junyan, 2026-11-28)
+      // today (Wednesday 10 am): Super Veggie (10:30), Nutty Pudding (3 pm) and Dinner (6 pm) are all still ahead; the Now panel lists none of them (Junyan, 2026-11-28)
       await dayView("2026-11-25");
       const meal = await page.evaluate(() => [...document.querySelectorAll('.col[data-day="2026-11-25"] .ev.ghost .t')].map((x) => x.textContent).filter((t) => /Nutty Pudding|Dinner|Super Veggie/.test(t)).sort());
-      check(`${label}: today's column suggests Nutty Pudding and Dinner; Super Veggie, past at 10 am, is not offered`, meal.join("|") === "Dinner|Nutty Pudding", JSON.stringify(meal));
+      check(`${label}: today's column suggests Super Veggie (10:30), Nutty Pudding and Dinner, all still ahead at 10 am`, meal.join("|") === "Dinner|Nutty Pudding|Super Veggie", JSON.stringify(meal));
       if (phone) { await page.evaluate(() => document.querySelector("#panelBtn").click()); await sleep(400); }
       await page.evaluate(() => document.querySelector('[data-p="now"]')?.click()); await sleep(300);
       const list = await page.evaluate(() => [document.querySelectorAll("#pbody .sugg").length, /Suggestions/.test(document.querySelector("#pbody").innerText)]);
@@ -103,8 +103,8 @@ try {
       await dayView(FRI);
       await page.locator('.ev.ghost[data-key$="auto:pudding:2026-11-27"]').first().click(); await sleep(500);
       await tap("#pAcc"); await sleep(1800);
-      const wrote = (await serverEvents()).find((e) => e.title === "Nutty Pudding" && e.start === "2026-11-27T17:30:00.000Z");
-      check(`${label}: Accept wrote Nutty Pudding for Friday 12:30 to 1 pm`, !!wrote && Date.parse(wrote.end) - Date.parse(wrote.start) === 30 * 60000, JSON.stringify(wrote));
+      const wrote = (await serverEvents()).find((e) => e.title === "Nutty Pudding" && e.start === "2026-11-27T20:00:00.000Z");
+      check(`${label}: Accept wrote Nutty Pudding for Friday 3 to 3:30 pm`, !!wrote && Date.parse(wrote.end) - Date.parse(wrote.start) === 30 * 60000, JSON.stringify(wrote));
       await closeSheet(); await dayView(FRI);
       const gone = [(await geo(FRI, "Nutty Pudding"))?.n ?? 0, (await geo(FRI, "Nutty Pudding", false))?.n ?? 0];   // Friday's column: the other days still suggest theirs
       check(`${label}: its ghost is gone and the real event is drawn once`, gone[0] === 0 && gone[1] === 1, JSON.stringify(gone));
