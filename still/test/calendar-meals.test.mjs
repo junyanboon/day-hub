@@ -14,32 +14,32 @@ const by = (list) => Object.fromEntries(list.map((b) => [b.key, b]));
 const meals = (events, opts) => by(C.mealBlocks(FRI, events, TO, opts));
 const MIN = 60000;
 
-test("a clear Friday: Super Veggie right after the Morning Routine, Nutty Pudding at 12:30, Dinner at 6 pm", () => {
+test("a clear Friday (cal5, 2026-11-30): Super Veggie 10:30 to 11:30 am, Nutty Pudding 3:00 to 3:30 pm, Dinner at 6 pm", () => {
   const m = meals([]);
-  assert.deepEqual(span(m.veggie), ["27 8:00 am", "27 9:00 am"], "the Thursday night's routine is 7 to 8 am (bed 11 pm, 8 hours)");
+  assert.deepEqual(span(m.veggie), ["27 10:30 am", "27 11:30 am"]);
   assert.equal(m.veggie.title, "Super Veggie"); assert.equal(m.veggie.e - m.veggie.s, 60 * MIN);
-  assert.deepEqual(span(m.pudding), ["27 12:30 pm", "27 1:00 pm"]);
+  assert.deepEqual(span(m.pudding), ["27 3:00 pm", "27 3:30 pm"]);
   assert.equal(m.pudding.title, "Nutty Pudding"); assert.equal(m.pudding.e - m.pudding.s, 30 * MIN);
   assert.deepEqual(span(m.dinner), ["27 6:00 pm", "27 7:00 pm"]);
   assert.equal(m.dinner.title, "Dinner"); assert.equal(m.dinner.e - m.dinner.s, 60 * MIN);
   for (const b of Object.values(m)) assert.equal(b.kind, "cook");
 });
 
-test("Morning Routine then Super Veggie stay in order: it is the routine's own end, not a clock time", () => {
+test("Super Veggie never starts before the Morning Routine ends: a late routine pushes it, a usual one does not", () => {
+  const late = [ev("Morning Routine", FRI, 11, 0, 12, 0)];
+  assert.deepEqual(span(meals(late).veggie), ["27 12:00 pm", "27 1:00 pm"], "his own routine runs to noon: the veggie starts there");
   const morning = by(C.routineBlocks(THU, [], TO)).morning;
-  assert.equal(meals([]).veggie.s, morning.e);
-  const early = [ev("Yoga class", FRI, 9, 0, 10, 0)];   // an early plan pulls the routine earlier: the night, not the meal, moves
-  const r = by(C.routineBlocks(THU, early, TO)).morning;
-  assert.equal(meals(early).veggie.s, r.e, "Super Veggie follows the routine, and the 9 am class starts when it ends");
+  assert.ok(meals([]).veggie.s >= morning.e, "the usual routine ends at 8 am, long before 10:30");
 });
 
-test("Super Veggie never overlaps a real plan: it slides later, up to 90 minutes, or is skipped", () => {
-  assert.deepEqual(span(meals([ev("Call", FRI, 8, 30, 9, 30)]).veggie), ["27 9:30 am", "27 10:30 am"]);
-  assert.equal(meals([ev("Call", FRI, 7, 30, 11, 30)]).veggie, undefined, "nothing free in the 90 minutes after the routine: skipped, never overlapped");
+test("Super Veggie never overlaps a real plan: the closest free hour to 10:30, or skipped", () => {
+  assert.deepEqual(span(meals([ev("Call", FRI, 10, 0, 11, 0)]).veggie), ["27 11:00 am", "27 12:00 pm"], "11:00 is 30 min later; 9:00 would be 90 earlier");
+  assert.deepEqual(span(meals([ev("Call", FRI, 7, 30, 11, 30)]).veggie), ["27 11:30 am", "27 12:30 pm"]);
+  assert.equal(meals([ev("Call", FRI, 7, 30, 15, 0)]).veggie, undefined, "nothing free from the routine's end to the 2 pm latest start: skipped, never overlapped");
 });
 
-test("his own Morning Routine on that day is the anchor; a Super Veggie suggestion lands right after it", () => {
-  assert.deepEqual(span(meals([ev("Morning Routine", FRI, 6, 0, 7, 0)]).veggie), ["27 7:00 am", "27 8:00 am"]);
+test("his own Morning Routine on that day only sets the earliest start: Super Veggie is still 10:30 when the routine is over by then", () => {
+  assert.deepEqual(span(meals([ev("Morning Routine", FRI, 6, 0, 7, 0)]).veggie), ["27 10:30 am", "27 11:30 am"]);
 });
 
 test("missing rule: a real event with the name on that day, any case, any time, means no suggestion", () => {
@@ -54,10 +54,10 @@ test("missing rule: a real event with the name on that day, any case, any time, 
   assert.ok(other.veggie && other.pudding && other.dinner);
 });
 
-test("Nutty Pudding: the free half hour nearest 12:30, the earlier one on a tie, between 10 am and 4 pm", () => {
-  assert.deepEqual(span(meals([ev("Work", FRI, 12, 0, 13, 30)]).pudding), ["27 11:30 am", "27 12:00 pm"], "11:30 and 1:30 are both 60 min from 12:30: the earlier wins the tie");
-  assert.deepEqual(span(meals([ev("Lunch", FRI, 12, 30, 13, 0)]).pudding), ["27 12:00 pm", "27 12:30 pm"], "a tie between 12:00 and 13:00: the earlier");
-  assert.deepEqual(span(meals([ev("Work", FRI, 12, 15, 12, 45)]).pudding), ["27 12:45 pm", "27 1:15 pm"], "15 min away beats 45");
+test("Nutty Pudding: the free half hour nearest 3 pm, the earlier one on a tie, between 10 am and 4 pm", () => {
+  assert.deepEqual(span(meals([ev("Work", FRI, 15, 0, 16, 0)]).pudding), ["27 2:30 pm", "27 3:00 pm"], "3:30 is inside the plan too: 2:30");
+  assert.deepEqual(span(meals([ev("Lunch", FRI, 15, 0, 15, 30)]).pudding), ["27 2:30 pm", "27 3:00 pm"], "a tie between 2:30 and 3:30: the earlier");
+  assert.deepEqual(span(meals([ev("Work", FRI, 14, 45, 15, 15)]).pudding), ["27 3:15 pm", "27 3:45 pm"], "15 min away beats 45");
   assert.equal(meals([ev("Work", FRI, 10, 0, 16, 0)]).pudding, undefined, "no gap between 10 am and 4 pm: skipped");
 });
 
@@ -103,14 +103,14 @@ test("meals never overlap any real event or each other (a full day, several shap
   }
 });
 
-test("meals no longer step aside for Domestic's suggested hour (slice 02, e12 B): the meal takes its best time and Domestic gives way on the calendar", () => {
-  const events = [ev("Work", FRI, 9, 0, 12, 0)];
+test("meals do not step aside for Domestic's suggested hour (slice 02, e12 B): the meal takes its best time and Domestic gives way on the calendar", () => {
+  const events = [ev("Work", FRI, 9, 0, 10, 30)];
   const dom = by(C.routineBlocks(FRI, events, TO)).domestic;
-  assert.deepEqual(span(dom), ["27 12:00 pm", "27 1:00 pm"]);
-  assert.deepEqual(span(meals(events).pudding), ["27 12:30 pm", "27 1:00 pm"], "12:30 is free of real plans, so the pudding keeps it; C.placeSuggestions then shortens Domestic to 12 to 12:30");
-  const call = [ev("Call", FRI, 8, 30, 9, 30)];
-  assert.deepEqual(span(by(C.routineBlocks(FRI, call, TO)).domestic), ["27 9:30 am", "27 10:30 am"]);
-  assert.deepEqual(span(meals(call).veggie), ["27 9:30 am", "27 10:30 am"]);
+  assert.deepEqual(span(dom), ["27 11:30 am", "27 12:30 pm"], "Domestic wants 11:30, after the veggie");
+  assert.deepEqual(span(meals(events).veggie), ["27 10:30 am", "27 11:30 am"], "the veggie keeps its usual time; Domestic is not in its way");
+  const call = [ev("Call", FRI, 10, 0, 11, 0)];
+  assert.deepEqual(span(by(C.routineBlocks(FRI, call, TO)).domestic), ["27 11:30 am", "27 12:30 pm"]);
+  assert.deepEqual(span(meals(call).veggie), ["27 11:00 am", "27 12:00 pm"]);
 });
 
 test("routineBlocks is unchanged: the same four keys, no meals", () => {
@@ -129,12 +129,12 @@ test("meal icons: broccoli, peanuts, pot; apart from the night icons, so a meal 
   for (const t of ["Super Veggie", "Nutty Pudding", "Dinner"]) { assert.equal(C.nightIcon(t), ""); assert.equal(C.floats({ title: t }), false); }
 });
 
-test("review fixes: Super Veggie stays right after the routine even with Domestic suggested; a routine across midnight is the anchor; a late dinner last night is not today's", () => {
+test("review fixes: a routine across midnight does not hold Super Veggie back; a late dinner last night is not today's", () => {
   const b = by(C.mealBlocks(FRI, [], TO, { bedtime: 30 }));
   assert.deepEqual(span(by(C.routineBlocks(THU, [], TO, { bedtime: 30 })).morning), ["27 8:00 am", "27 9:00 am"]);
-  assert.deepEqual(span(b.veggie), ["27 9:00 am", "27 10:00 am"], "right after the 8 to 9 routine, beside Domestic");
+  assert.deepEqual(span(b.veggie), ["27 10:30 am", "27 11:30 am"], "after the 8 to 9 routine, at the usual time");
   const across = [{ title: "Morning Routine", s: at(THU, 23, 30), e: at(FRI, 0, 30) }];
-  assert.deepEqual(span(meals(across).veggie), ["27 12:30 am", "27 1:30 am"]);
+  assert.deepEqual(span(meals(across).veggie), ["27 10:30 am", "27 11:30 am"]);
   assert.ok(meals([ev("Bday Dinner", THU, 21, 0, 23, 59), { title: "Late Dinner", s: at(THU, 22, 0), e: at(FRI, 1, 0) }]).dinner, "dinners that start the day before do not count");
 });
 

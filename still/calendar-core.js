@@ -207,7 +207,7 @@
      (Junyan, 2026-11-21: "suggestions in the day for a Domestic block (1 hr if possible but less if necessary) a Wind
      Down + Sleep + Morning Routine (3 connected) blocks.") */
   const ROUTINE = { domestic: 60, domesticMin: 30, wind: 60, windMin: 30, sleep: 8 * 60, morning: 60,
-    morningBy: 9 * 60, morningLatest: 10 * 60, dayFrom: 9 * 60 };
+    morningBy: 9 * 60, morningLatest: 10 * 60, dayFrom: 9 * 60, domesticAt: 11 * 60 + 30 };
   const RX_DOMESTIC = /\b(domestic|chores?|clean(ing)?|laundry|tidy(ing)?|housework)\b/i;
   const RX_WIND = /\b(wind.?down|bedtime)\b/i, RX_SLEEP = /\bsleep\b/i, RX_MORNING = /\bmorning routine\b/i;
   /** Suggested blocks for one day. events: his own timed events {title, s, e} in ms (no all-day, no studio shifts, no
@@ -262,19 +262,23 @@
       why: sleepEnd - sleepStart < R.sleep * M ? `${h(sleepEnd - sleepStart)}, ${sleepEnd === latestWake ? "the evening runs late" : "your own wind down runs late"}` : "8 hours" });
     if (!has(RX_MORNING, d1, n1)) out.push({ key: "morning", kind: "yoga", title: "Morning Routine", s: mStart, e: mEnd2,
       why: sleepEnd === latestWake ? (first ? `Before ${first.title}` : "Before your day starts") : "Right after you wake" });
-    // Domestic (d70): the EARLIEST free window of 30 min or more between 9 am and wind down, an hour long when the hour fits there,
-    // else the window's length rounded down to 15 minutes. Today is searched from 9 am too, so the block does not move as the day goes.
+    // Domestic (Junyan, 2026-11-30, cal5: "domestic after that" (after Super Veggie, 10:30 to 11:30); "if it's not available then just choose the
+    // closest time to it"): an hour starting at 11:30 am when that is free, else the free time whose start is closest to 11:30 (the earlier on a tie),
+    // 30 minutes or more, an hour long when the hour fits there, else the window's length rounded down to 15 minutes. Today is searched from 9 am too,
+    // so the block does not move as the day goes (d70).
     if (!has(RX_DOMESTIC, d0, d1)) {
-      const q = 15 * M, from = Math.ceil(instant(day, R.dayFrom, tz) / q) * q, to = Math.min(windStart, d1);
+      const q = 15 * M, from = Math.ceil(instant(day, R.dayFrom, tz) / q) * q, to = Math.min(windStart, d1), want = instant(day, R.domesticAt, tz);
       const gaps = []; let at = from;
       for (const e of busy) { if (e.e <= at || e.s >= to) continue; if (e.s > at) gaps.push([at, e.s]); at = Math.max(at, e.e); }
       if (to > at) gaps.push([at, to]);
-      const best = gaps.find(([a, b]) => b - a >= R.domesticMin * M);
-      if (best) {
-        const len = Math.min(R.domestic * M, Math.floor((best[1] - best[0]) / q) * q);
-        out.push({ key: "domestic", kind: "home", title: "Domestic", s: best[0], e: best[0] + len,
-          why: len >= R.domestic * M ? "Your first free hour" : `Your first free ${h(len)}` });
-      }
+      const cands = gaps.filter(([a, b]) => b - a >= R.domesticMin * M).map(([a, b]) => {
+        const hi = b - a >= R.domestic * M ? b - R.domestic * M : a;   // the latest start that still gives the whole hour (or the window's start when it is shorter)
+        let t = Math.min(Math.max(want, a), hi); if (t !== a) t = Math.max(a, Math.floor(t / q) * q);
+        return { s: t, len: Math.min(R.domestic * M, Math.floor((b - t) / q) * q) };
+      }).filter((c) => c.len >= R.domesticMin * M).sort((x, y) => Math.abs(x.s - want) - Math.abs(y.s - want) || x.s - y.s);
+      const best = cands[0];
+      if (best) out.push({ key: "domestic", kind: "home", title: "Domestic", s: best.s, e: best.s + best.len,
+        why: best.s === want ? "Right after Super Veggie" : best.len >= R.domestic * M ? "Nearest free hour to 11:30 am" : `Nearest free ${h(best.len)} to 11:30 am` });
     }
     return out;
   }
@@ -286,7 +290,7 @@
      Nutty Pudding is the free half hour nearest 12:30; Dinner is the free hour nearest 6 pm, earlier and never later, ending at least 3 hours before
      that night's Wind Down. A meal never overlaps a real event or another meal: with no room it is left out that day. Domestic's
      suggested hour is not in its way (slice 02): the calendar's placement gives way to the meal. */
-  const MEALS = { veggie: 60, pudding: 30, dinner: 60, step: 15, veggieSlide: 90, puddingAt: 12 * 60 + 30, puddingFrom: 10 * 60, puddingTo: 16 * 60,
+  const MEALS = { veggie: 60, pudding: 30, dinner: 60, step: 15, veggieAt: 10 * 60 + 30, veggieFrom: 6 * 60, veggieLatest: 14 * 60, puddingAt: 15 * 60, puddingFrom: 10 * 60, puddingTo: 16 * 60,
     dinnerAt: 18 * 60, dinnerFrom: 15 * 60, dinnerGap: 3 * 60 };
   const RX_MEAL = { veggie: /super veggie/i, pudding: /nutty pudding/i, dinner: /dinner/i };
   const MEAL_ICON = [[/^super veggie$/i, "\u{1F966}"], [/^nutty pudding$/i, "\u{1F95C}"], [/^dinner$/i, "\u{1F372}"]];
@@ -311,16 +315,20 @@
     const night = pick(routineBlocks(day, real.filter((e) => e.e > d0), tz, opts), "wind");
     const bed = bedtimeOf(opts.bedtime), bedAt = instant(day, bed < 12 * 60 ? bed + 1440 : bed, tz);
     const windAt = winds.length ? winds[0].s : night ? night.s : bedAt - R.wind * M;
-    if (!today(RX_MEAL.veggie) && sugg) {
-      const list = []; for (let s = sugg.e; s <= sugg.e + X.veggieSlide * M; s += q) list.push({ s, e: s + X.veggie * M });
-      const c = fit(list, held);   // right after the routine; sliding later is only for a real plan in the way
-      if (c) { out.push({ key: "veggie", kind: "cook", title: "Super Veggie", s: c.s, e: c.e, why: c.s === sugg.e ? "Right after Morning Routine" : "After Morning Routine, once you are free" }); held.push(out[out.length - 1]); }
+    if (!today(RX_MEAL.veggie)) {
+      // Junyan, 2026-11-30, cal5: "super veggie should be proposed for 10:30 - 11:30am (that's our usual time)"; "if it's not available then just choose the
+      // closest time to it". Never before the morning routine ends; a taken slot gives the closest free hour, the earlier on a tie.
+      const lo = Math.max(at(X.veggieFrom), sugg ? sugg.e : 0), cands = [];
+      for (let s = Math.ceil(lo / q) * q; s <= at(X.veggieLatest); s += q) cands.push({ s, e: s + X.veggie * M });
+      cands.sort((a, b) => Math.abs(a.s - at(X.veggieAt)) - Math.abs(b.s - at(X.veggieAt)) || a.s - b.s);
+      const c = fit(cands, held);
+      if (c) { out.push({ key: "veggie", kind: "cook", title: "Super Veggie", s: c.s, e: c.e, why: c.s === at(X.veggieAt) ? "Your usual time, 10:30 am" : "Nearest free time to 10:30 am" }); held.push(out[out.length - 1]); }
     }
     if (!today(RX_MEAL.pudding)) {
       const cands = []; for (let m = X.puddingFrom; m + X.pudding <= X.puddingTo; m += X.step) cands.push(m);
       cands.sort((a, b) => Math.abs(a - X.puddingAt) - Math.abs(b - X.puddingAt) || a - b);
       const c = fit(cands.map((m) => ({ m, s: at(m), e: at(m) + X.pudding * M })), held);
-      if (c) { out.push({ key: "pudding", kind: "cook", title: "Nutty Pudding", s: c.s, e: c.e, why: c.m === X.puddingAt ? "Around 12:30" : "Nearest free time to 12:30" }); held.push(out[out.length - 1]); }
+      if (c) { out.push({ key: "pudding", kind: "cook", title: "Nutty Pudding", s: c.s, e: c.e, why: c.m === X.puddingAt ? "Around 3 pm" : "Nearest free time to 3 pm" }); held.push(out[out.length - 1]); }
     }
     if (!today(RX_MEAL.dinner)) {
       const latest = Math.floor((windAt - X.dinnerGap * M - X.dinner * M) / q) * q, top = Math.min(at(X.dinnerAt), latest);
@@ -329,6 +337,21 @@
       if (c) out.push({ key: "dinner", kind: "cook", title: "Dinner", s: c.s, e: c.e, why: c.s === at(X.dinnerAt) ? "Around 6 pm" : "Earlier than 6 pm, to keep 3 hours before Wind Down" });
     }
     return out.sort((a, b) => a.s - b.s);
+  }
+
+  /* ---- a new event from a click shrinks to fit (Junyan, 2026-11-30, cal5: "if you click on the page it proposes a new event that overlaps the existing
+     event. it should shrink to fit into what's there") ----
+     start: the clicked time (minutes from midnight, snapped by the page). blocks: [{s, e}] minutes of every block drawn in that column, real ones
+     and the dashed suggestions. The event is an hour by default, ends where the next block starts, and never starts inside a block (the start moves
+     to that block's end). Under NEW_MIN minutes of room, or no start left in the day: null (the page says so). */
+  const NEW_LEN = 60, NEW_MIN = 15;
+  function fitNewEvent(start, blocks, len = NEW_LEN) {
+    const list = (blocks || []).filter((b) => b.e > b.s);
+    let s = start;
+    for (let moved = true; moved;) { moved = false; for (const b of list) if (b.s <= s && b.e > s) { s = b.e; moved = true; } }
+    if (s >= 1440) return null;
+    const next = list.filter((b) => b.s > s).reduce((m, b) => Math.min(m, b.s), Infinity), e = Math.min(s + len, next);
+    return e - s >= NEW_MIN ? { s, e } : null;
   }
 
   /* ---- suggestions never overlap (suggestions slice 02; Junyan, 2026-11-28: "shrink them down so they can fit no overlap", e5; e10: 15 minutes
@@ -710,7 +733,7 @@
   const clock = (min) => { const h = Math.floor(min / 60) % 24; return `${h % 12 || 12}:${String(min % 60).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 
   root.CalCore = { wall, instant, offset, addDays, dowOf, weekStart, isoWeek, addMonths, monthKey, monthsFor,
-    KINDS, MODES, modeOf, guessKind, kindOf, layout, pieces, coversDay, manyDays, allDayRows, dayFull, DAY_FROM, DAY_TO, routineBlocks, mealBlocks, placeSuggestions, PLACE_MIN, mealIcon, MEALS, ROUTINE, BEDTIME, bedtimeOf, nightIcon, floats, floatPiece, tailHours, orderBetween, groupOf, dropTask, blockMinutes, hm, dur, SWIPE, swipeLock, swipeCommit, HOUR, pinchHeight, hourMin, pinchMinute, pinchScroll, cardFit, cardTime, startHour, LOOKS, lookId, startLook, LOOK_RESET, placeOf, sunTimes, sunHalf, lookFace, tripCards, tripLinks, homeFit, homeShift,
+    KINDS, MODES, modeOf, guessKind, kindOf, layout, pieces, coversDay, manyDays, allDayRows, dayFull, DAY_FROM, DAY_TO, routineBlocks, mealBlocks, fitNewEvent, placeSuggestions, PLACE_MIN, mealIcon, MEALS, ROUTINE, BEDTIME, bedtimeOf, nightIcon, floats, floatPiece, tailHours, orderBetween, groupOf, dropTask, blockMinutes, hm, dur, SWIPE, swipeLock, swipeCommit, HOUR, pinchHeight, hourMin, pinchMinute, pinchScroll, cardFit, cardTime, startHour, LOOKS, lookId, startLook, LOOK_RESET, placeOf, sunTimes, sunHalf, lookFace, tripCards, tripLinks, homeFit, homeShift,
     sheetForm, sheetWhen, sheetPatch, locationPatch, sheetLength, sheetLen, sheetStart, sheetEnd, sheetDay, sheetEndDay, sheetAllDay, notesRich, notesText, dayText, clock, toMin };
 })(typeof window !== "undefined" ? window : globalThis);
 

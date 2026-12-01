@@ -131,8 +131,8 @@ try {
       const today = await sugg("2026-11-25");
       check(`${label}: d68: today's Commute suggestion before the 9:30 am plan is still shown at 10:00 am`, today.length === 1 && today[0].why === "To Early meeting" && today[0].e === Date.parse("2026-11-25T14:30:00Z") && today[0].e < Date.parse(NOW), JSON.stringify(today));
       const domToday = await page.evaluate(() => { const g = S.autoG.find((x) => x.id === "auto:domestic:2026-11-25"); return g && { s: g.s, e: g.e, why: g.why }; });
-      // suggestions slice 02 (e12 B): today's Domestic wanted the same 9:00 to 9:30 as the Commute suggestion; Commute keeps its size, Domestic gives way
-      check(`${label}: d70 and slice 02: today's Domestic (wanted 9:00 to 9:30 am, the Commute's time) is not drawn, the Commute keeps it`, !domToday, JSON.stringify(domToday));
+      // cal5 (2026-11-30): Domestic now wants 11:30, right after Super Veggie, so it no longer meets the 9:00 to 9:30 Commute; both draw
+      check(`${label}: cal5: today's Domestic is drawn at its own time (11:30 am), clear of the 9:00 am Commute`, !!domToday && domToday.s >= Date.parse("2026-11-25T16:30:00Z") && domToday.s < Date.parse("2026-11-25T17:30:00Z") && today.length === 1, JSON.stringify(domToday));
 
       // 2. a failed places load: quiet, Location-based ones still draw, name-based ones do not
       const p2 = await ctx.newPage(); placesFail = true;
@@ -204,9 +204,9 @@ try {
       const routineBefore = await page.evaluate(() => S.autoG.filter((g) => g.kind !== "commute").map((g) => g.id));
       await tap("#cmSuggSw"); await sleep(500);
       const off = await page.evaluate(() => ({ commute: S.autoG.filter((g) => g.kind === "commute").length, others: S.autoG.filter((g) => g.kind !== "commute").map((g) => g.id), dom: document.querySelectorAll('.ev.ghost[data-key*="auto:cm"]').length, key: localStorage.getItem("cal-commute-suggest") }));
-      // slice 02: with the Commute suggestions off, today's Domestic gets back the 9:00 to 9:30 the Commute held; every other suggestion is as it was
+      // cal5: Domestic no longer shares the Commute's time, so switching the Commute suggestions off changes no other suggestion
       const added = off.others.filter((id) => !routineBefore.includes(id)), lost = routineBefore.filter((id) => !off.others.includes(id));
-      check(`${label}: off: no Commute suggestions anywhere, the other suggestions untouched (only today's Domestic comes back into the Commute's time), kept in this browser`, off.commute === 0 && off.dom === 0 && lost.length === 0 && added.join() === "auto:domestic:2026-11-25" && off.key === "0", JSON.stringify({ ...off, others: off.others.length, added, lost }));
+      check(`${label}: off: no Commute suggestions anywhere, the other suggestions untouched (none comes back, Domestic no longer shares the Commute's time), kept in this browser`, off.commute === 0 && off.dom === 0 && lost.length === 0 && added.length === 0 && off.key === "0", JSON.stringify({ ...off, others: off.others.length, added, lost }));
       await load(); await openSettings();
       check(`${label}: off stays off after a reload`, (await page.evaluate(() => document.querySelector("#cmSuggSw").checked)) === false && (await whys("2026-11-26")).length === 0);
       await tap("#cmSuggSw"); await sleep(500);

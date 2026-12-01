@@ -190,13 +190,13 @@ test("gym: the suggestion rule and the block's To use the same lookup", () => {
   assert.equal(own.address, "9 Own St", "an exact name row beats the shared one in target too");
 });
 
-test("a Commute suggested before Gym · Jack Woods starts as Walk (nothing is hard-coded to a gym name or address)", () => {
+test("a Commute suggested before Gym · Jack Woods starts as the way its distance calls for, a drive here at about 6 km (nothing is hard-coded to a gym name or address)", () => {
   const shared = [forRow("for:gym", "800 Dunfield Ave, Toronto")];
   const jack = ev("j", "Gym · Jack Woods", "2026-11-26T22:00:00Z", "2026-11-26T23:00:00Z");
   const s = run([jack], { remembered: shared })[0];
-  const accepted = { title: s.title, kind: s.kind };   // what Accept writes (acceptSugg: title, kind; no way is stored)
-  assert.equal(C.modeOf(accepted), "commute", "commute is the walk");
-  assert.equal(C.MODES.find((m) => m[0] === C.modeOf(accepted))[2], "Walk");
+  const accepted = { title: s.title, kind: s.kind, mode: s.mode };   // what Accept writes (acceptSugg: title, kind, mode; cal5, 2026-11-30)
+  assert.equal(C.modeOf(accepted), "drive", "about 6 km is no walk");
+  assert.equal(C.MODES.find((m) => m[0] === C.modeOf(accepted))[2], "Drive");
   const src = fs.readFileSync(fileURLToPath(new URL("../calendar-commute.js", import.meta.url)), "utf8");
   assert.doesNotMatch(src, /goodlife|dunfield|jack woods|matthew/i, "no gym name or address in the code");
 });

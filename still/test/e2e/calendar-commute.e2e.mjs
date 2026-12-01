@@ -151,13 +151,14 @@ try {
     await page.waitForSelector('#cmBox a:has-text("Open in Google Maps")', { timeout: 5000 });
     href = await page.getAttribute('#cmBox a:has-text("Open in Google Maps")', "href");
     check(`${label}: picking Drive by hand changes the link to driving`, /travelmode=driving$/.test(href), href);
-    const ic2 = await page.evaluate(() => [...document.querySelectorAll(".ev")].filter((e) => /Transit/.test(e.innerText)).map((e) => e.querySelector(".ei")?.textContent));
-    check(`${label}: the hand-picked mode beats the title: the card now shows 🚗`, ic2.includes("🚗"), JSON.stringify(ic2));
-    const stored = await page.evaluate(async (b) => { const now = Date.now(); const r = await (await fetch(b + "/planner/events?from=" + new Date(now - 864e5 * 3).toISOString() + "&to=" + new Date(now + 864e5 * 9).toISOString(), { headers: { "X-Quest-Key": "test" } })).json(); return r.events.find((e) => e.title === "Transit")?.mode; }, BASE);
-    check(`${label}: the server holds mode drive on the event`, stored === "drive", String(stored));
+    const ic2 = await page.evaluate(() => [...document.querySelectorAll(".ev")].filter((e) => /Drive/.test(e.innerText)).map((e) => e.querySelector(".ei")?.textContent));
+    check(`${label}: picking Drive renames the plain title and the card shows 🚗 (cal5)`, ic2.includes("🚗"), JSON.stringify(ic2));
+    const stored = await page.evaluate(async (b) => { const now = Date.now(); const r = await (await fetch(b + "/planner/events?from=" + new Date(now - 864e5 * 3).toISOString() + "&to=" + new Date(now + 864e5 * 9).toISOString(), { headers: { "X-Quest-Key": "test" } })).json(); return r.events.filter((e) => e.title === "Drive").map((e) => e.mode).join(","); }, BASE);
+    check(`${label}: the server holds mode drive on the event`, /(^|,)drive(,|$)/.test(stored), String(stored));
     await chip("commute").click(); await sleep(700);
     href = await page.getAttribute('#cmBox a:has-text("Open in Google Maps")', "href");
     check(`${label}: Walk is the walking link`, /travelmode=walking$/.test(href), href);
+    await chip("transit").click(); await sleep(700);   // cal5: the title follows the pick, so go back to Transit for the steps that find the block by that title
 
     // Change To: the ask comes back with a Cancel
     await page.click('#cmBox [data-cm="rowto"]'); await sleep(200);
