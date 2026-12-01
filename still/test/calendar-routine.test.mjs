@@ -40,7 +40,7 @@ test("Domestic (cal5, 2026-11-30): the free hour nearest 11:30 am; less when no 
   assert.equal(hm(d.s), "21 1:00 pm"); assert.equal(d.e - d.s, 3600000);
   const full = [ev("A", DAY, 9, 0, 10, 0), ev("B", DAY, 10, 45, 12, 0), ev("C", DAY, 12, 20, 23, 30)];
   const f = by(C.routineBlocks(DAY, full, TO)).domestic;
-  assert.equal(hm(f.s), "21 10:00 am"); assert.equal(f.e - f.s, 45 * 60000); assert.equal(f.why, "Nearest free 45 min to 11:30 am");
+  assert.equal(hm(f.s), "21 10:00 am"); assert.equal(f.e - f.s, 45 * 60000); assert.equal(f.why, "Nearest free 45 min to 9 am", "the veggie lands at 8 to 9 (nothing else is free near 10:30), so Domestic aims at 9 (2026-12-01)");
   const packed = [ev("A", DAY, 9, 0, 10, 0), ev("B", DAY, 10, 20, 23, 30)];
   assert.equal(by(C.routineBlocks(DAY, packed, TO)).domestic, undefined);
 });
@@ -52,12 +52,12 @@ test("cal5 (2026-11-30): Domestic starts at 11:30 am, right after Super Veggie, 
   const day = [ev("Work", DAY, 9, 0, 11, 30), ev("Drive", DAY, 12, 0, 12, 30), ev("Samba", DAY, 12, 30, 14, 0), ev("Pickup", DAY, 14, 0, 14, 30), ev("Nutty pudding", DAY, 15, 0, 16, 0)];
   const d = by(C.routineBlocks(DAY, day, TO)).domestic;
   assert.deepEqual([hm(d.s), hm(d.e)], ["21 11:30 am", "21 12:00 pm"]);
-  assert.equal(d.why, "Right after Super Veggie");
-  // busy at 11:30: the closest free start, the earlier on a tie (10:30 am is the hour that ends at 11:30)
-  assert.deepEqual([hm(by(C.routineBlocks(DAY, [ev("Lunch", DAY, 11, 30, 12, 30)], TO)).domestic.s)], ["21 10:30 am"]);
+  assert.equal(d.why, "Nearest free 30 min to 9 am", "the veggie is at 8 to 9 here, Work holds 9 to 11:30: Domestic aims at 9 and takes the closest free time (2026-12-01)");
+  // busy at 11:30: the closest free start (10:30 am would be Super Veggie's own hour since 2026-12-01, so 12:30 pm, 60 minutes on, wins)
+  assert.deepEqual([hm(by(C.routineBlocks(DAY, [ev("Lunch", DAY, 11, 30, 12, 30)], TO)).domestic.s)], ["21 12:30 pm"]);
   // 70 minutes free (10 to 11:10) and a long window from noon: noon is 30 min from 11:30, the 10:10 start is 80 min away
   const hr = by(C.routineBlocks(DAY, [ev("A", DAY, 9, 0, 10, 0), ev("B", DAY, 11, 10, 12, 0)], TO)).domestic;
-  assert.deepEqual([hm(hr.s), hr.e - hr.s, hr.why], ["21 12:00 pm", 3600000, "Nearest free hour to 11:30 am"]);
+  assert.deepEqual([hm(hr.s), hr.e - hr.s, hr.why], ["21 12:00 pm", 3600000, "Nearest free hour to 11 am"]);   // the veggie fits at 10 to 11, so Domestic aims at 11 (2026-12-01)
   // only a 50 minute window: 45 (rounded down to 15)
   const m50 = by(C.routineBlocks(DAY, [ev("A", DAY, 9, 0, 10, 0), ev("B", DAY, 10, 50, 23, 30)], TO)).domestic;
   assert.deepEqual([hm(m50.s), m50.e - m50.s], ["21 10:00 am", 45 * 60000]);

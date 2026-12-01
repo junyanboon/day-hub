@@ -374,7 +374,7 @@ test("d67: the page draws it from the same switch, Skip and calendar as the To s
   assert.match(draw, /!\(g\.ends && g\.e <= now\)/);
   const commuteLoop = draw.slice(draw.indexOf("commuteSuggestions"));
   assert.match(commuteLoop, /if \(!skip\[`auto:\$\{b\.key\}:\$\{d\}`\]\) add\(b, d, cmCal, false\);/, "an earlier Commute suggestion is not hidden by the clock; a skipped one is");
-  assert.match(draw, /C\.routineBlocks\(d, mine\.filter\(\(e\) => e\.e > a && e\.s < z\), S\.tz, \{ bedtime: S\.bedtime \}\)/, "the routine search no longer takes the clock");
+  assert.match(draw, /C\.routineBlocks\(d, mine\.filter\(\(e\) => e\.e > ma && e\.s < z\), S\.tz, \{ bedtime: S\.bedtime, skipVeggie: !!skip\[`auto:veggie:\$\{d\}`\] \}\)/, "the routine search no longer takes the clock");
 });
 
 test("d67: an accepted trip home block opens with From the place he is leaving and To Home", () => {

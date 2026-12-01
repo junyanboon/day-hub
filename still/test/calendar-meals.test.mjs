@@ -109,7 +109,7 @@ test("meals do not step aside for Domestic's suggested hour (slice 02, e12 B): t
   assert.deepEqual(span(dom), ["27 11:30 am", "27 12:30 pm"], "Domestic wants 11:30, after the veggie");
   assert.deepEqual(span(meals(events).veggie), ["27 10:30 am", "27 11:30 am"], "the veggie keeps its usual time; Domestic is not in its way");
   const call = [ev("Call", FRI, 10, 0, 11, 0)];
-  assert.deepEqual(span(by(C.routineBlocks(FRI, call, TO)).domestic), ["27 11:30 am", "27 12:30 pm"]);
+  assert.deepEqual(span(by(C.routineBlocks(FRI, call, TO)).domestic), ["27 12:00 pm", "27 1:00 pm"], "the veggie moved to 11 to noon: Domestic follows it (2026-12-01)");
   assert.deepEqual(span(meals(call).veggie), ["27 11:00 am", "27 12:00 pm"]);
 });
 
