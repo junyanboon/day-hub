@@ -93,6 +93,13 @@ try {
       const box = await page.evaluate(() => { const c = document.querySelector('.col[data-day="2026-11-27"]').getBoundingClientRect(); return { x: c.left + 8, y: c.bottom - 3 * S.h }; });
       await page.mouse.click(box.x, box.y); await sleep(400);
       check(`${label}: a tap in the extension starts no new event`, (await page.evaluate(() => document.querySelectorAll(".ev.draft").length)) === 0);
+      // ... and says so, a short note instead of silence (cal4, Junyan, 2026-11-30: "if a click still can't make an event, a short message says so")
+      // (the real click above lands on the Sleep block, which opens its own panel; this one lands on the bare column in the extension, no block under it)
+      await closeSheet();
+      await page.evaluate(() => { const col = document.querySelector('.col[data-day="2026-11-27"]'), c = col.getBoundingClientRect(); col.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: c.left + 8, clientY: c.top + 25 * S.h })); });
+      await sleep(200);
+      const note = await page.evaluate(() => { const t = document.querySelector("#toast"); return { on: t.classList.contains("on"), text: (t.innerText || "").trim() }; });
+      check(`${label}: ... and a short note says why, instead of silence`, note.on && (await page.evaluate(() => document.querySelectorAll(".ev.draft").length)) === 0 && /^Can't add an event here, pick the next day$/.test(note.text) && note.text.length < 60, JSON.stringify(note));
       await closeSheet();
 
       // the Now panel holds no Suggestions list: the night blocks are on the calendar only (Junyan, 2026-11-28)
