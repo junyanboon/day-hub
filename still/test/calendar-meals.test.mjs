@@ -103,12 +103,11 @@ test("meals never overlap any real event or each other (a full day, several shap
   }
 });
 
-test("Domestic keeps its own times; a meal moves out of its way when it can, and goes in beside it when it cannot (eating comes first)", () => {
+test("meals no longer step aside for Domestic's suggested hour (slice 02, e12 B): the meal takes its best time and Domestic gives way on the calendar", () => {
   const events = [ev("Work", FRI, 9, 0, 12, 0)];
   const dom = by(C.routineBlocks(FRI, events, TO)).domestic;
   assert.deepEqual(span(dom), ["27 12:00 pm", "27 1:00 pm"]);
-  assert.deepEqual(span(meals(events).pudding), ["27 1:00 pm", "27 1:30 pm"], "12:00 to 12:30 would sit on Domestic, so the next nearest");
-  // a 9:00 to 9:30 plan leaves Domestic at 9:30 to 10:30; Super Veggie has no other free start within 90 minutes, so it sits beside Domestic, not on the plan
+  assert.deepEqual(span(meals(events).pudding), ["27 12:30 pm", "27 1:00 pm"], "12:30 is free of real plans, so the pudding keeps it; C.placeSuggestions then shortens Domestic to 12 to 12:30");
   const call = [ev("Call", FRI, 8, 30, 9, 30)];
   assert.deepEqual(span(by(C.routineBlocks(FRI, call, TO)).domestic), ["27 9:30 am", "27 10:30 am"]);
   assert.deepEqual(span(meals(call).veggie), ["27 9:30 am", "27 10:30 am"]);

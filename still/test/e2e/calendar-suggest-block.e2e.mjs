@@ -3,7 +3,7 @@
 // On a computer (1280 wide) and two phone sizes (375 x 812 twice, and 375 x 667), with the clock fixed at Wed Nov 25 2026, 10:00 am Toronto:
 //  - with suggestions present, no "Suggestions" heading, list or count is in the page;
 //  - a click or tap on a dashed block adds nothing by itself; it opens the panel (computer) or the sheet (phone) with the line
-//    "Suggested by ...", the title, the day and time, the Calendar picker, then Skip (left) and Accept (right). On the phone none
+//    only the title and the Calendar picker, then Skip (left) and Accept (right) (no "Suggested by" line, for the server's ones too, cs13). On the phone none
 //    of the greyed rows (Day, Starts, Ends, All-day, Location, Notes) is drawn, and both buttons sit inside the screen with no scroll;
 //  - Skip removes the block for that day ("Skipped for today" / "Skipped for that day") with Undo, which brings it back; a
 //    cancel is kept after a reload;
@@ -104,7 +104,7 @@ try {
         return { ghost: !!ev.ghost, id: ev.id, text: b.innerText.replace(/\s+/g, " ").trim(), meta: ([...b.querySelectorAll(".meta")].find((m) => /^Suggested/.test(m.textContent.trim()))?.textContent || "").trim(), want: `Suggested by ${ev.by}${ev.why ? ": " + ev.why : ""}`,
           title: q("#pTitle")?.value, titleOff: !!q("#pTitle")?.disabled, when: typeof whenText === "function" && ev.s ? whenText(ev) : "", cal: q("#pCal")?.value, calOff: !!q("#pCal")?.disabled,
           rows: [...b.querySelectorAll(".srow > span:first-child")].map((s) => s.textContent.trim()), fields: ["#pLoc", "#pStart", "#pEnd", "[data-lenstep]", "[data-f]", "#pSave", "#pDel"].filter((s) => q(s)),
-          acc: box("#pAcc"), skip: box("#pSkip"), h: innerHeight, w: innerWidth, scrolled, focus: document.activeElement?.id || "" };
+          acc: box("#pAcc"), skip: box("#pSkip"), head: !!q(".shead"), h: innerHeight, w: innerWidth, scrolled, focus: document.activeElement?.id || "" };
       });
       const skips = () => page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem("cal-routine-skip") || "{}")));
       const inScreen = (p) => !!p.acc && !!p.skip && [p.acc, p.skip].every((r) => r.top >= 0 && r.bottom <= p.h && r.left >= 0 && r.right <= p.w && r.onTop) && p.scrolled === 0;
@@ -122,7 +122,9 @@ try {
       const sv = await press(FRI, "Super Veggie");
       let p = await panelNow();
       check(`${label}: a ${phone ? "tap" : "click"} on the dashed Super Veggie block opens it${phone ? " in the sheet" : ""} and sends nothing`, !!sv && sv.border === "dashed" && p.ghost && /^auto:/.test(p.id || "") && (!phone || await sheetOpen()) && sent(n0).length === 0, J({ sv, id: p.id, sent: sent(n0) }));
-      check(`${label}: it shows "Suggested by the calendar", the title, the day and time and the Calendar picker`, p.meta === p.want && /^Suggested by the calendar/.test(p.meta) && p.title === "Super Veggie" && !p.titleOff && !!p.when && p.text.includes(p.when) && !!p.cal && !p.calOff, J({ meta: p.meta, title: p.title, when: p.when, text: p.text.slice(0, 160), cal: p.cal }));
+      // Junyan, 2026-11-29: "dropp that suggested and short from stuff this is obvious to me. id otn' even need the mon nov 30 or Event ehading
+      // just Domestics (calendar) skip and accept are enough"
+      check(`${label}: it shows only the title and the Calendar picker: no "Suggested by" line, no day and time, no "Event" heading`, !p.meta && p.title === "Super Veggie" && !p.titleOff && !!p.when && !p.text.includes(p.when) && !/\bEvent\b/.test(p.text) && !p.head && !!p.cal && !p.calOff, J({ meta: p.meta, title: p.title, when: p.when, text: p.text.slice(0, 160), cal: p.cal, head: p.head }));
       check(`${label}: the buttons read Skip (left) and Accept (right)`, p.skip?.text === "Skip" && p.acc?.text === "Accept" && p.skip.right <= p.acc.left, J({ skip: p.skip, acc: p.acc }));
       check(`${label}: no greyed rows or boxes (Day, Starts, Ends, All-day, Location, Notes), no Save and no Delete`, p.fields.length === 0 && (!phone || p.rows.join() === "Calendar"), J({ rows: p.rows, fields: p.fields }));
       if (phone) {
@@ -178,7 +180,7 @@ try {
       n0 = writes.length;
       const pk = await press(FRI, SG);
       p = await panelNow();
-      check(`${label}: the server's suggestion opens the same panel: its "Suggested by" line, Skip and Accept, nothing sent`, !!pk && pk.border === "dashed" && p.id === "sg_1" && p.meta === "Suggested by Desk Hand session: You drive out at 10:30 Friday" && p.title === SG && p.text.includes(p.when) && p.skip?.text === "Skip" && p.acc?.text === "Accept" && p.fields.length === 0 && sent(n0).length === 0, J({ pk: !!pk, id: p.id, meta: p.meta, fields: p.fields, sent: sent(n0) }));
+      check(`${label}: the server's suggestion opens the same slim panel: only its title, Calendar, Skip and Accept, no "Suggested by" line (Junyan, 2026-11-29, cs13: "drop all of those suggseted by lines"), nothing sent`, !!pk && pk.border === "dashed" && p.id === "sg_1" && !p.meta && !/Suggested by|You drive out/.test(p.text) && !p.head && p.title === SG && !p.text.includes(p.when) && p.skip?.text === "Skip" && p.acc?.text === "Accept" && p.fields.length === 0 && sent(n0).length === 0, J({ pk: !!pk, id: p.id, meta: p.meta, fields: p.fields, sent: sent(n0) }));
       if (phone) check(`${label}: its Accept and Skip are inside the screen too`, inScreen(p) && p.rows.join() === "Calendar", sizeOf(p));
 
       if (label === "computer") {

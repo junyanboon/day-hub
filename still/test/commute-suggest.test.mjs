@@ -235,7 +235,7 @@ test("the To line shows the place's name over its address when one was picked, f
 
 test("page: the second switch, the load of places, the suggestion draw, the gym wording and the stamps", () => {
   const html = fs.readFileSync(fileURLToPath(new URL("../calendar.html", import.meta.url)), "utf8");
-  assert.match(html, /const BUILD = "2026-11-29i month all-day only";/);
+  assert.match(html, /const BUILD = "2026-11-29m no suggested by lines";/);
   assert.match(html, /calendar-commute\.js\?v=12/);
   assert.match(html, /calendar-core\.js\?v=\d+"/, "the core moved on (d70 Domestic)");
   assert.match(html, /id="cmSuggSw"/);
@@ -369,10 +369,11 @@ test("d67: the page draws it from the same switch, Skip and calendar as the To s
   const html = fs.readFileSync(fileURLToPath(new URL("../calendar.html", import.meta.url)), "utf8");
   const draw = html.slice(html.indexOf("function autoGhosts"), html.indexOf("/** Studio shifts"));
   assert.match(draw, /CalCommute\.commuteSuggestions\(/, "one call draws both kinds, behind S.cmSuggest, skip[id] and homeCal()");
-  assert.match(draw, /skip\[id\] \|\| \(b\.e <= now && b\.key !== "domestic"\)/, "an ended Domestic stays; the night blocks still go");
+  // slice 02: the clock drop comes after the fitting (C.placeSuggestions), read from each block's "ends" flag
+  assert.match(draw, /add\(b, d, cal, b\.key !== "domestic"\)/, "an ended Domestic stays; the night blocks still go");
+  assert.match(draw, /!\(g\.ends && g\.e <= now\)/);
   const commuteLoop = draw.slice(draw.indexOf("commuteSuggestions"));
-  assert.doesNotMatch(commuteLoop.split("}")[0], /b\.e <= now/, "an earlier Commute suggestion is not hidden by the clock");
-  assert.match(commuteLoop, /if \(skip\[id\]\) continue;/);
+  assert.match(commuteLoop, /if \(!skip\[`auto:\$\{b\.key\}:\$\{d\}`\]\) add\(b, d, cmCal, false\);/, "an earlier Commute suggestion is not hidden by the clock; a skipped one is");
   assert.match(draw, /C\.routineBlocks\(d, mine\.filter\(\(e\) => e\.e > a && e\.s < z\), S\.tz, \{ bedtime: S\.bedtime \}\)/, "the routine search no longer takes the clock");
 });
 

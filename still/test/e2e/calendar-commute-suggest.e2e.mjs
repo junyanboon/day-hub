@@ -131,7 +131,8 @@ try {
       const today = await sugg("2026-11-25");
       check(`${label}: d68: today's Commute suggestion before the 9:30 am plan is still shown at 10:00 am`, today.length === 1 && today[0].why === "To Early meeting" && today[0].e === Date.parse("2026-11-25T14:30:00Z") && today[0].e < Date.parse(NOW), JSON.stringify(today));
       const domToday = await page.evaluate(() => { const g = S.autoG.find((x) => x.id === "auto:domestic:2026-11-25"); return g && { s: g.s, e: g.e, why: g.why }; });
-      check(`${label}: d70: today's Domestic is the earliest free 30 minutes (9:00 to 9:30 am), still shown after it has passed`, !!domToday && domToday.s === Date.parse("2026-11-25T14:00:00Z") && domToday.e === Date.parse("2026-11-25T14:30:00Z") && domToday.e < Date.parse(NOW) && domToday.why === "Your first free 30 min", JSON.stringify(domToday));
+      // suggestions slice 02 (e12 B): today's Domestic wanted the same 9:00 to 9:30 as the Commute suggestion; Commute keeps its size, Domestic gives way
+      check(`${label}: d70 and slice 02: today's Domestic (wanted 9:00 to 9:30 am, the Commute's time) is not drawn, the Commute keeps it`, !domToday, JSON.stringify(domToday));
 
       // 2. a failed places load: quiet, Location-based ones still draw, name-based ones do not
       const p2 = await ctx.newPage(); placesFail = true;
@@ -147,7 +148,7 @@ try {
 
       // 3. Accept: a real Commute block of the same times on Joint Plans; the suggestion is gone; its panel works as any Commute
       const dentist = await openGhost("2026-11-26", "To Dentist");
-      check(`${label}: the suggestion opens with its why line`, !!dentist && /Suggested by the calendar: To Dentist/.test(flat(await page.evaluate(() => document.querySelector("#pbody").innerText))));
+      check(`${label}: the suggestion opens without a why line (Junyan, 2026-11-29: "dropp that suggested ... stuff")`, !!dentist && !/Suggested by/.test(flat(await page.evaluate(() => document.querySelector("#pbody").innerText))));
       const before = reqs.filter((u) => CALL.test(u)).length;
       await tap("#pAcc"); await sleep(1500);
       const mk = (await serverEvents()).find((e) => e.title === "Commute" && Date.parse(e.start) === den.s);
@@ -175,7 +176,7 @@ try {
       const beforeHome = reqs.filter((u) => CALL.test(u)).length;
       await closeSheet(); await goDay("2026-11-26");
       await tap(`.ev[data-key="g|joint|${tripH[0].id}"]`); await sleep(500);
-      check(`${label}: opening it says Suggested by the calendar: Home`, /Suggested by the calendar: Home/.test(flat(await page.evaluate(() => document.querySelector("#pbody").innerText))));
+      check(`${label}: opening it has no Suggested by line`, !/Suggested by/.test(flat(await page.evaluate(() => document.querySelector("#pbody").innerText))));
       await tap("#pAcc"); await sleep(1500);
       const mkH = (await serverEvents()).find((e) => e.title === "Commute" && Date.parse(e.start) === tripH[0].s);
       check(`${label}: Accept wrote a Commute block of the same times to Joint Plans, and the suggestion is gone`, !!mkH && mkH.calId === "joint" && Date.parse(mkH.end) === tripH[0].e && (await homeSugg("2026-11-26")).length === 0, JSON.stringify(mkH));
@@ -200,10 +201,12 @@ try {
       const sw = await page.evaluate(() => { const r = document.querySelector("#cmSuggSw"), o = document.querySelector("#routineSw"); return r ? { on: r.checked, text: r.closest(".st-row").textContent.trim(), group: r.closest(".st-grp").querySelector(".st-h").textContent, below: !!(o.compareDocumentPosition(r) & Node.DOCUMENT_POSITION_FOLLOWING), same: o.closest(".st-card") === r.closest(".st-card") } : null; });
       // the wording since the Settings cards (Junyan, 2026-11-28, li7): the group is "Suggestions", the switch "Commute blocks"
       check(`${label}: Settings under Suggestions: "Commute blocks", on by default, below the Daily blocks switch in the same card`, !!sw && sw.on && sw.text === "Commute blocks" && sw.group === "Suggestions" && sw.below && sw.same, JSON.stringify(sw));
-      const routineBefore = await page.evaluate(() => S.autoG.filter((g) => g.kind !== "commute").length);
+      const routineBefore = await page.evaluate(() => S.autoG.filter((g) => g.kind !== "commute").map((g) => g.id));
       await tap("#cmSuggSw"); await sleep(500);
-      const off = await page.evaluate(() => ({ commute: S.autoG.filter((g) => g.kind === "commute").length, others: S.autoG.filter((g) => g.kind !== "commute").length, dom: document.querySelectorAll('.ev.ghost[data-key*="auto:cm"]').length, key: localStorage.getItem("cal-commute-suggest") }));
-      check(`${label}: off: no Commute suggestions anywhere, the other suggestions untouched, kept in this browser`, off.commute === 0 && off.dom === 0 && off.others === routineBefore && off.key === "0", JSON.stringify(off));
+      const off = await page.evaluate(() => ({ commute: S.autoG.filter((g) => g.kind === "commute").length, others: S.autoG.filter((g) => g.kind !== "commute").map((g) => g.id), dom: document.querySelectorAll('.ev.ghost[data-key*="auto:cm"]').length, key: localStorage.getItem("cal-commute-suggest") }));
+      // slice 02: with the Commute suggestions off, today's Domestic gets back the 9:00 to 9:30 the Commute held; every other suggestion is as it was
+      const added = off.others.filter((id) => !routineBefore.includes(id)), lost = routineBefore.filter((id) => !off.others.includes(id));
+      check(`${label}: off: no Commute suggestions anywhere, the other suggestions untouched (only today's Domestic comes back into the Commute's time), kept in this browser`, off.commute === 0 && off.dom === 0 && lost.length === 0 && added.join() === "auto:domestic:2026-11-25" && off.key === "0", JSON.stringify({ ...off, others: off.others.length, added, lost }));
       await load(); await openSettings();
       check(`${label}: off stays off after a reload`, (await page.evaluate(() => document.querySelector("#cmSuggSw").checked)) === false && (await whys("2026-11-26")).length === 0);
       await tap("#cmSuggSw"); await sleep(500);
