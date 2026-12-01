@@ -79,3 +79,7 @@ test("pickMode: a pick renames a generic block, and leaves a title he wrote alon
   assert.deepEqual(K.pickMode("Transit", "commute"), { mode: "commute", title: "Commute" });
   assert.deepEqual(K.pickMode("Drive Caney to school", "transit"), { mode: "transit" });
 });
+
+test("a click near midnight never runs the event past midnight", () => {
+  assert.deepEqual(C.fitNewEvent(23 * 60 + 30, []), { s: 1410, e: 1440 });
+});

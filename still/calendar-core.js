@@ -287,7 +287,7 @@
      Super Veggie, Nutty Pudding & Dinner"; "Nutty Pudding is 30 minutes, Super veggie is 1 hr (I need to cook) Dinner is also 1 hr (generally around
      6pm.. we prefer to have a bit of distance from when we wind down)") ----
      Keyed by the day he eats them. Super Veggie is right after that morning's Morning Routine (the one routineBlocks(day - 1) suggests, or his own);
-     Nutty Pudding is the free half hour nearest 12:30; Dinner is the free hour nearest 6 pm, earlier and never later, ending at least 3 hours before
+     Nutty Pudding is the free half hour nearest 3 pm; Dinner is the free hour nearest 6 pm, earlier and never later, ending at least 3 hours before
      that night's Wind Down. A meal never overlaps a real event or another meal: with no room it is left out that day. Domestic's
      suggested hour is not in its way (slice 02): the calendar's placement gives way to the meal. */
   const MEALS = { veggie: 60, pudding: 30, dinner: 60, step: 15, veggieAt: 10 * 60 + 30, veggieFrom: 6 * 60, veggieLatest: 14 * 60, puddingAt: 15 * 60, puddingFrom: 10 * 60, puddingTo: 16 * 60,
@@ -350,7 +350,7 @@
     let s = start;
     for (let moved = true; moved;) { moved = false; for (const b of list) if (b.s <= s && b.e > s) { s = b.e; moved = true; } }
     if (s >= 1440) return null;
-    const next = list.filter((b) => b.s > s).reduce((m, b) => Math.min(m, b.s), Infinity), e = Math.min(s + len, next);
+    const next = list.filter((b) => b.s > s).reduce((m, b) => Math.min(m, b.s), Infinity), e = Math.min(s + len, next, 1440);
     return e - s >= NEW_MIN ? { s, e } : null;
   }
 

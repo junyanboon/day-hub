@@ -188,9 +188,10 @@
      should select the appropriate one.. so don't ask me to walk when it's far away.") ----
      The page holds no travel times when a suggestion is drawn (it asks Google for nothing until a block is accepted), so the default is judged from the
      two places' coordinates. The rule: a walk when the trip is 20 minutes or less on foot (straight line x 1.3 for the streets, 4.8 km/h), else the
-     faster of drive and transit by a plain estimate (drive 3 min + 30 km/h, transit 8 min + 20 km/h); with no coordinates for either end, the old
+     faster of drive and transit by a plain estimate (drive 10 min + 30 km/h, transit 8 min + 20 km/h: the drive loses on a short trip to parking, wins from about 2 km); with no coordinates for either end, the old
      default, a walk. Boss pick, Junyan can overrule. */
-  const WALK_MAX_MIN = 20, GENERIC_TITLE = { commute: "Commute", drive: "Drive", transit: "Transit" };
+  const WALK_MAX_MIN = 20, DRIVE_FIXED = 10, TRANSIT_FIXED = 8,   /* minutes added to a drive (park, walk in) and to a ride (wait at the stop); the drive is faster per km, so only these decide the short trips */
+    GENERIC_TITLE = { commute: "Commute", drive: "Drive", transit: "Transit" };
   function distanceKm(a, b) {
     const R = Math.PI / 180, dLat = (b.lat - a.lat) * R, dLng = (b.lng - a.lng) * R;
     const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * R) * Math.cos(b.lat * R) * Math.sin(dLng / 2) ** 2;
@@ -202,7 +203,7 @@
     if (!hasPoint(from) || !hasPoint(to)) return "commute";
     const km = distanceKm(from, to);
     if ((km * 1.3 / 4.8) * 60 <= WALK_MAX_MIN) return "commute";
-    return 3 + km / 30 * 60 <= 8 + km / 20 * 60 ? "drive" : "transit";
+    return DRIVE_FIXED + km / 30 * 60 <= TRANSIT_FIXED + km / 20 * 60 ? "drive" : "transit";
   }
   /** The block's title for a way: Drive, Transit, or Commute for a walk. */
   const titleForMode = (mode) => GENERIC_TITLE[mode] || "Commute";
