@@ -1852,7 +1852,7 @@ function wireStrip(v) {
   v.querySelectorAll(".col").forEach((col) => {
     col.onclick = (e) => {
       if (e.target !== col && e.target.id !== "shade") return;
-      if (e.clientY - col.getBoundingClientRect().top >= 24 * S.h) return;   // below midnight is only where tonight's Sleep runs on
+      if (e.clientY - col.getBoundingClientRect().top >= 24 * S.h) { toast("Can't add an event here, pick the next day"); return; }   // below midnight is only where tonight's Sleep runs on; say so (cal4, 2026-11-30)
       const min = Math.floor(yToMin(col, e.clientY) / 30) * 30, s = C.instant(col.dataset.day, min, S.tz), cal = homeCal();
       if (!cal) { toast("No calendar you can write to", { bad: true }); return; }
       clearDraft(); const wasOpen = document.body.classList.contains("popen");
