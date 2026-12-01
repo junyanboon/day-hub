@@ -133,7 +133,8 @@ try {
   check("the bar is as full as the count: 2 of 7 done, a built piece not counted", bar[0] === 29 && bar[1] === "2 of 7 done", JSON.stringify(bar));
   check("nothing is folded away on it", (await page.evaluate(() => document.querySelectorAll("#page .dl-in [aria-expanded]:not([data-dl=pick])").length)) === 0);
   const ph = await heights(page, "#page .dl-piece");
-  check("every piece is one row of the same height, however long its title", ph.length === 7 && new Set(ph).size === 1 && ph[0] >= 44, String(ph));
+  const cut = await page.evaluate(() => [...document.querySelectorAll("#page .dl-piece .dl-t")].filter((t) => t.scrollWidth > t.clientWidth + 1 || getComputedStyle(t).whiteSpace === "nowrap").length);
+  check("a long piece title wraps onto more lines so all of it can be read (pm21); a short one keeps a 44 high row", ph.length === 7 && cut === 0 && ph[0] >= 44 && ph[0] < 50 && ph[4] > ph[0] + 15 && ph.every((h) => h >= 44), JSON.stringify([ph, cut]));
   check("no sideways scroll with long unbroken words in the Now line and a piece; nothing under 44 high", fits(await wide(page)) && !(await small(page)).length, JSON.stringify([await wide(page), await small(page)]));
   await shot(page, "2-project-four-blocks");
 

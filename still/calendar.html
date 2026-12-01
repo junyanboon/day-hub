@@ -1178,7 +1178,7 @@ html.hsfill .x-toast{bottom:calc(22px + env(safe-area-inset-bottom,0px) - var(--
 .dl-pick{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:12px 14px}.dl-pick p{margin:0;line-height:1.4;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
 .dl-limb{font-weight:600}.dl-ctx .dl-quote{color:var(--soft);font-size:14px}
 .dl-piece{align-items:center;gap:10px;min-height:44px;padding:0 12px 0 14px}
-.dl-piece .dl-t{flex:1;min-width:0;font-size:15px}
+.dl-piece .dl-t{flex:1;min-width:0;font-size:15px;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:1.3;padding:10px 0}   /* a long piece title wraps so all of it can be read: a piece cannot be tapped open (pm21) */
 .dl-pm{flex:none;width:16px;text-align:center;color:var(--faint)}
 .dl-ps{flex:none;font-size:12.5px;color:var(--soft);white-space:nowrap}
 .dl-piece.done .dl-t{color:var(--soft)}.dl-piece.done .dl-pm,.dl-piece.doing .dl-pm{color:var(--c)}
