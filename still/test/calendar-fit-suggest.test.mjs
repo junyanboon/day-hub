@@ -49,8 +49,8 @@ test("Super Veggie never overlaps a plan and keeps to the closest free hour", ()
   assert.deepEqual(span(by(C.mealBlocks(FRI, [ev("Class", 10, 30, 11, 0)], TO)).veggie), ["11:00 am", "12:00 pm"], "10:30 is taken: 11:00 (30 min later) beats 9:30 (60 min earlier)");
   assert.deepEqual(span(by(C.mealBlocks(FRI, [ev("Pudding spot", 15, 0, 15, 30)], TO)).pudding), ["2:30 pm", "3:00 pm"], "3:00 is taken: 2:30 (earlier) beats 3:30 on a tie");
 });
-test("Domestic takes the free hour closest to 11:30 am", () => {
-  assert.deepEqual(span(by(C.routineBlocks(FRI, [ev("Lunch", 11, 30, 13, 0)], TO)).domestic), ["10:30 am", "11:30 am"]);
+test("Domestic takes the free hour closest to 11:30 am (not Super Veggie's own hour, 10:30 to 11:30, 2026-12-01)", () => {
+  assert.deepEqual(span(by(C.routineBlocks(FRI, [ev("Lunch", 11, 30, 13, 0)], TO)).domestic), ["1:00 pm", "2:00 pm"]);
 });
 
 /* ---- commute: the default way follows the distance ---- */

@@ -233,7 +233,11 @@
     for (const [s, e] of cut) { if (e > end) { sum += e - Math.max(s, end); end = e; } }
     return sum / (to - from);
   }
-  function routineBlocks(day, events, tz, opts = {}) {
+  /* Domestic follows Super Veggie (Junyan, 2026-12-01: "yes adjust domestic's suggestion as well"): it aims at the end of the veggie's own placed slot,
+     so when the veggie moves off 10:30 Domestic moves with it. opts.skipVeggie: that day's Super Veggie suggestion was skipped. The night and morning
+     blocks come from routineCore with no Domestic, so working out the veggie never asks for a Domestic (the veggie needs the morning routine). */
+  function routineBlocks(day, events, tz, opts = {}) { return routineCore(day, events, tz, opts, true); }
+  function routineCore(day, events, tz, opts, withDomestic) {
     const R = ROUTINE, M = 60000, next = addDays(day, 1), [d0, d1] = dayBounds(day, tz), [, n1] = dayBounds(next, tz);
     const bed = bedtimeOf(opts.bedtime), bedAt = instant(day, bed < 12 * 60 ? bed + 1440 : bed, tz);
     const own = (e) => RX_WIND.test(e.title) || RX_SLEEP.test(e.title) || RX_MORNING.test(e.title) || RX_DOMESTIC.test(e.title);
@@ -262,14 +266,17 @@
       why: sleepEnd - sleepStart < R.sleep * M ? `${h(sleepEnd - sleepStart)}, ${sleepEnd === latestWake ? "the evening runs late" : "your own wind down runs late"}` : "8 hours" });
     if (!has(RX_MORNING, d1, n1)) out.push({ key: "morning", kind: "yoga", title: "Morning Routine", s: mStart, e: mEnd2,
       why: sleepEnd === latestWake ? (first ? `Before ${first.title}` : "Before your day starts") : "Right after you wake" });
-    // Domestic (Junyan, 2026-11-30, cal5: "domestic after that" (after Super Veggie, 10:30 to 11:30); "if it's not available then just choose the
-    // closest time to it"): an hour starting at 11:30 am when that is free, else the free time whose start is closest to 11:30 (the earlier on a tie),
-    // 30 minutes or more, an hour long when the hour fits there, else the window's length rounded down to 15 minutes. Today is searched from 9 am too,
-    // so the block does not move as the day goes (d70).
-    if (!has(RX_DOMESTIC, d0, d1)) {
-      const q = 15 * M, from = Math.ceil(instant(day, R.dayFrom, tz) / q) * q, to = Math.min(windStart, d1), want = instant(day, R.domesticAt, tz);
+    // Domestic (Junyan, 2026-11-30, cal5: "domestic after that" (after Super Veggie); "if it's not available then just choose the closest time to it";
+    // 2026-12-01: it follows the veggie's actual slot): an hour starting where Super Veggie ends (11:30 am at its usual time; 11:30 am too when there is no
+    // Super Veggie to follow) when that is free, else the free time whose start is closest to it (the earlier on a tie), 30 minutes or more, an hour long
+    // when the hour fits there, else the window's length rounded down to 15 minutes. Super Veggie's own hour is not Domestic's to take. Today is searched
+    // from 9 am too, so the block does not move as the day goes (d70).
+    if (withDomestic && !has(RX_DOMESTIC, d0, d1)) {
+      const veggie = opts.skipVeggie ? null : veggieSlot(day, events, tz, opts);
+      const q = 15 * M, from = Math.ceil(instant(day, R.dayFrom, tz) / q) * q, to = Math.min(windStart, d1);
+      const want = veggie ? veggie.e : instant(day, R.domesticAt, tz), wantMin = wall(want, tz).min;
       const gaps = []; let at = from;
-      for (const e of busy) { if (e.e <= at || e.s >= to) continue; if (e.s > at) gaps.push([at, e.s]); at = Math.max(at, e.e); }
+      for (const e of (veggie ? busy.concat([veggie]).sort((a, b) => a.s - b.s) : busy)) { if (e.e <= at || e.s >= to) continue; if (e.s > at) gaps.push([at, e.s]); at = Math.max(at, e.e); }
       if (to > at) gaps.push([at, to]);
       const cands = gaps.filter(([a, b]) => b - a >= R.domesticMin * M).map(([a, b]) => {
         const hi = b - a >= R.domestic * M ? b - R.domestic * M : a;   // the latest start that still gives the whole hour (or the window's start when it is shorter)
@@ -278,7 +285,8 @@
       }).filter((c) => c.len >= R.domesticMin * M).sort((x, y) => Math.abs(x.s - want) - Math.abs(y.s - want) || x.s - y.s);
       const best = cands[0];
       if (best) out.push({ key: "domestic", kind: "home", title: "Domestic", s: best.s, e: best.s + best.len,
-        why: best.s === want ? "Right after Super Veggie" : best.len >= R.domestic * M ? "Nearest free hour to 11:30 am" : `Nearest free ${h(best.len)} to 11:30 am` });
+        why: best.s === want ? (veggie ? "Right after Super Veggie" : `Your usual time, ${hm(wantMin)}`)
+          : best.len >= R.domestic * M ? `Nearest free hour to ${hm(wantMin)}` : `Nearest free ${h(best.len)} to ${hm(wantMin)}` });
     }
     return out;
   }
@@ -298,8 +306,24 @@
   const mealIcon = (title) => { const t = String(title || "").trim(), hit = MEAL_ICON.find(([rx]) => rx.test(t)); return hit ? hit[1] : ""; };
   /** Suggested meals for one day. events: his own timed events {title, s, e} in ms (as routineBlocks), covering the day before through the next morning.
       Returns [{key, kind, title, s, e, why}] with keys veggie, pudding, dinner; a meal he already has that day (by title) is left out. */
+  /** Where Super Veggie is suggested that day: {s, e} in ms, or null when he already has one that day or no free time fits. events as mealBlocks (the day
+      before through the next morning). The one place its time is worked out: mealBlocks draws it and routineBlocks aims Domestic at its end. */
+  function veggieSlot(day, events, tz, opts = {}) {
+    const X = MEALS, M = 60000, prev = addDays(day, -1), [d0, d1] = dayBounds(day, tz);
+    const real = events.filter((e) => e.e > e.s), q = X.step * M, at = (min) => instant(day, min, tz);
+    if (real.some((e) => RX_MEAL.veggie.test(e.title) && e.s >= d0 && e.s < d1)) return null;   // a plan that starts that day
+    // the morning: his own Morning Routine that day, else the one suggested the evening before
+    const mine = real.filter((e) => RX_MORNING.test(e.title) && e.e > d0 && e.s < d1).sort((a, b) => b.e - a.e)[0];
+    const sugg = mine || routineCore(prev, real.filter((e) => e.e > instant(prev, 0, tz)), tz, opts, false).find((b) => b.key === "morning");
+    // Junyan, 2026-11-30, cal5: "super veggie should be proposed for 10:30 - 11:30am (that's our usual time)"; "if it's not available then just choose the
+    // closest time to it". Never before the morning routine ends; a taken slot gives the closest free hour, the earlier on a tie.
+    const lo = Math.max(at(X.veggieFrom), sugg ? sugg.e : 0), cands = [];
+    for (let s = Math.ceil(lo / q) * q; s <= at(X.veggieLatest); s += q) cands.push({ s, e: s + X.veggie * M });
+    cands.sort((a, b) => Math.abs(a.s - at(X.veggieAt)) - Math.abs(b.s - at(X.veggieAt)) || a.s - b.s);
+    return cands.find((c) => !real.some((x) => x.s < c.e && x.e > c.s)) || null;
+  }
   function mealBlocks(day, events, tz, opts = {}) {
-    const R = ROUTINE, X = MEALS, M = 60000, prev = addDays(day, -1), [d0, d1] = dayBounds(day, tz);
+    const R = ROUTINE, X = MEALS, M = 60000, [d0, d1] = dayBounds(day, tz);
     const real = events.filter((e) => e.e > e.s), q = X.step * M, at = (min) => instant(day, min, tz);
     const free = (s, e, held) => !real.some((x) => x.s < e && x.e > s) && !held.some((x) => x.s < e && x.e > s);
     // meals avoid real events and each other, not Domestic's suggested hour (slice 02, e12 B): the meal takes its best time and
@@ -307,23 +331,13 @@
     const fit = (list, held) => list.find((c) => free(c.s, c.e, held));
     const today = (rx) => real.some((e) => rx.test(e.title) && e.s >= d0 && e.s < d1);   // a plan that starts that day: a late dinner last night is last night's
     const held = [], out = [], pick = (list, k) => list.find((b) => b.key === k);
-    // the morning: his own Morning Routine that day, else the one suggested the evening before
-    const mine = real.filter((e) => RX_MORNING.test(e.title) && e.e > d0 && e.s < d1).sort((a, b) => b.e - a.e)[0];
-    const sugg = mine || pick(routineBlocks(prev, real.filter((e) => e.e > instant(prev, 0, tz)), tz, opts), "morning");
     // the night: his own Wind Down that evening, else the one suggested, else bedtime less an hour
     const winds = real.filter((e) => RX_WIND.test(e.title) && e.s >= d0 + 12 * 60 * M && e.s < d1 + 6 * 60 * M).sort((a, b) => a.s - b.s);
-    const night = pick(routineBlocks(day, real.filter((e) => e.e > d0), tz, opts), "wind");
+    const night = pick(routineCore(day, real.filter((e) => e.e > d0), tz, opts, false), "wind");
     const bed = bedtimeOf(opts.bedtime), bedAt = instant(day, bed < 12 * 60 ? bed + 1440 : bed, tz);
     const windAt = winds.length ? winds[0].s : night ? night.s : bedAt - R.wind * M;
-    if (!today(RX_MEAL.veggie)) {
-      // Junyan, 2026-11-30, cal5: "super veggie should be proposed for 10:30 - 11:30am (that's our usual time)"; "if it's not available then just choose the
-      // closest time to it". Never before the morning routine ends; a taken slot gives the closest free hour, the earlier on a tie.
-      const lo = Math.max(at(X.veggieFrom), sugg ? sugg.e : 0), cands = [];
-      for (let s = Math.ceil(lo / q) * q; s <= at(X.veggieLatest); s += q) cands.push({ s, e: s + X.veggie * M });
-      cands.sort((a, b) => Math.abs(a.s - at(X.veggieAt)) - Math.abs(b.s - at(X.veggieAt)) || a.s - b.s);
-      const c = fit(cands, held);
-      if (c) { out.push({ key: "veggie", kind: "cook", title: "Super Veggie", s: c.s, e: c.e, why: c.s === at(X.veggieAt) ? "Your usual time, 10:30 am" : "Nearest free time to 10:30 am" }); held.push(out[out.length - 1]); }
-    }
+    const v = veggieSlot(day, real, tz, opts);   // his own Super Veggie that day, or no free time: none (see veggieSlot)
+    if (v) { out.push({ key: "veggie", kind: "cook", title: "Super Veggie", s: v.s, e: v.e, why: v.s === at(X.veggieAt) ? "Your usual time, 10:30 am" : "Nearest free time to 10:30 am" }); held.push(out[out.length - 1]); }
     if (!today(RX_MEAL.pudding)) {
       const cands = []; for (let m = X.puddingFrom; m + X.pudding <= X.puddingTo; m += X.step) cands.push(m);
       cands.sort((a, b) => Math.abs(a - X.puddingAt) - Math.abs(b - X.puddingAt) || a - b);
@@ -733,7 +747,7 @@
   const clock = (min) => { const h = Math.floor(min / 60) % 24; return `${h % 12 || 12}:${String(min % 60).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 
   root.CalCore = { wall, instant, offset, addDays, dowOf, weekStart, isoWeek, addMonths, monthKey, monthsFor,
-    KINDS, MODES, modeOf, guessKind, kindOf, layout, pieces, coversDay, manyDays, allDayRows, dayFull, DAY_FROM, DAY_TO, routineBlocks, mealBlocks, fitNewEvent, placeSuggestions, PLACE_MIN, mealIcon, MEALS, ROUTINE, BEDTIME, bedtimeOf, nightIcon, floats, floatPiece, tailHours, orderBetween, groupOf, dropTask, blockMinutes, hm, dur, SWIPE, swipeLock, swipeCommit, HOUR, pinchHeight, hourMin, pinchMinute, pinchScroll, cardFit, cardTime, startHour, LOOKS, lookId, startLook, LOOK_RESET, placeOf, sunTimes, sunHalf, lookFace, tripCards, tripLinks, homeFit, homeShift,
+    KINDS, MODES, modeOf, guessKind, kindOf, layout, pieces, coversDay, manyDays, allDayRows, dayFull, DAY_FROM, DAY_TO, routineBlocks, mealBlocks, veggieSlot, fitNewEvent, placeSuggestions, PLACE_MIN, mealIcon, MEALS, ROUTINE, BEDTIME, bedtimeOf, nightIcon, floats, floatPiece, tailHours, orderBetween, groupOf, dropTask, blockMinutes, hm, dur, SWIPE, swipeLock, swipeCommit, HOUR, pinchHeight, hourMin, pinchMinute, pinchScroll, cardFit, cardTime, startHour, LOOKS, lookId, startLook, LOOK_RESET, placeOf, sunTimes, sunHalf, lookFace, tripCards, tripLinks, homeFit, homeShift,
     sheetForm, sheetWhen, sheetPatch, locationPatch, sheetLength, sheetLen, sheetStart, sheetEnd, sheetDay, sheetEndDay, sheetAllDay, notesRich, notesText, dayText, clock, toMin };
 })(typeof window !== "undefined" ? window : globalThis);
 
