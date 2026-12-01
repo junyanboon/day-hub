@@ -2292,8 +2292,9 @@ async function saveEvent() {
   if (ev.isNew) {
     if (!title) { ti.focus(); return; }
     const loc = (($("#pLoc") || {}).value || "").trim();   // read before the panel closes
-    panel("now");
+    /* the times too: panel("now") clears S.form, so reading S.form.tf after it threw and sent nothing (cal11, 2026-12-01) */
     const w = S.form.tf ? C.sheetWhen(S.form.tf, S.tz) : { start: new Date(ev.s).toISOString(), end: new Date(ev.s + dur * 60000).toISOString() };
+    panel("now");
     await createEvent({ calId, title, start: w.start, end: w.end, ...(kind ? { kind } : {}), ...(loc ? { location: loc } : {}) });
     return;
   }
