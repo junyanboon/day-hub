@@ -272,7 +272,9 @@
     // when the hour fits there, else the window's length rounded down to 15 minutes. Super Veggie's own hour is not Domestic's to take. Today is searched
     // from 9 am too, so the block does not move as the day goes (d70).
     if (withDomestic && !has(RX_DOMESTIC, d0, d1)) {
-      const veggie = opts.skipVeggie ? null : veggieSlot(day, events, tz, opts);
+      // cal14 (Junyan, 2026-12-01: "cal14 yes"): a Super Veggie he accepted is his own event, so Domestic stays right after it wherever he put it
+      const mine = events.filter((e) => e.e > e.s && RX_MEAL.veggie.test(e.title) && e.s >= d0 && e.s < d1).sort((a, b) => a.s - b.s)[0];
+      const veggie = mine ? { s: mine.s, e: mine.e } : opts.skipVeggie ? null : veggieSlot(day, events, tz, opts);
       const q = 15 * M, from = Math.ceil(instant(day, R.dayFrom, tz) / q) * q, to = Math.min(windStart, d1);
       const want = veggie ? veggie.e : instant(day, R.domesticAt, tz), wantMin = wall(want, tz).min;
       const gaps = []; let at = from;
