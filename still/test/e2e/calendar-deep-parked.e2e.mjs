@@ -1,9 +1,7 @@
 // The Projects tab and a project's screen on the Deep Work list, on a phone 375 wide, against the dev server's fake
 // GET and POST /planner/list. Two pieces of work are checked here:
 // 2026-11-29, Parked. Junyan, d44 "44 yes": "The Projects tab gets a Parked state and a 'Pick up:' line of its own."
-// 2026-11-30, the project manager's first piece. Junyan, pm3: "all I need is to see my projects and what's happening to
-// them so I can keep track." and, the same night: "In a project I need to know (1 how this further's my largest goal,
-// 2 what hte purpose of this is 3 the spec / slices that we need to do to get there 4 the progress)".
+// 2026-11-30, the project manager's first piece. Junyan, pm3 and the change of 10:29 PM.
 // A row is the name, one line of what is happening and "Updated <day>". The Parked group starts open and remembers a
 // fold. A project's screen is four blocks, always open: Goal, Purpose, Plan, Progress, then his to-dos.
 // It measures: no sideways scroll (long unbroken words in the Now line, a piece and the longer answer), buttons 44
@@ -59,7 +57,7 @@ const projRows = (page) => page.evaluate(() => [...document.querySelectorAll("#p
   el.classList.contains("dl-g") ? "# " + el.textContent : el.classList.contains("dl-more") ? "> " + el.textContent + " " + el.getAttribute("aria-expanded") : (el.querySelector(".dl-t")?.textContent ?? el.textContent.trim()) + (el.querySelector(".dl-c") ? " / " + el.querySelector(".dl-c").textContent : "")));
 const settle = async (n) => { for (let i = 0; i < 40; i++) { if ((await dev()).calls.length >= n) return; await sleep(50); } };
 
-const PURPOSE = "Work as an offering, not a burden.\nSadhguru: https://isha.sadhguru.org/en/wisdom/article/work. Read it again.\n\n" + LONG;
+const PURPOSE = "Work as an offering, not a burden.\nA teacher: https://example.org/en/wisdom/article/work. Read it again.\n\n" + LONG;
 const PIECES = [{ title: "Dig the base", state: "done" }, { title: "Lay the floor", state: "done" }, { title: "Raise the walls", state: "built" }, { title: "Fit the roof", state: "doing" },
   { title: "Hang the door " + LONG, state: "todo" }, { title: "Paint it in the colour the garden gate already has, two coats", state: "todo" }, { title: "Move the tools in", state: "todo" }];
 const NOWLINE = "The floor is in and the walls are up. " + LONG + " The roof is next.";
@@ -77,7 +75,7 @@ const lines = (page) => page.evaluate(() => document.querySelector("#page .dl-in
 try {
   await dev("?reset=1");
   const live = (await post({ op: "project.add", name: "Garden shed", what: "A shed for the tools", why: "So the tools stay dry.", goal: "g1", pickup: "pick up the garden shed" })).list.projects[0].id;
-  const hs = (await post({ op: "project.add", name: "HelloSign App design", what: "The agreements redesign", goal: "g1" })).list.projects.find((p) => p.name === "HelloSign App design").id;
+  const hs = (await post({ op: "project.add", name: "Paper forms app", what: "The agreements redesign", goal: "g1" })).list.projects.find((p) => p.name === "Paper forms app").id;
   const bare = (await post({ op: "project.add", name: "Bare" })).list.projects.find((p) => p.name === "Bare").id;
   await post({ op: "project.set", id: live, serves: "A dry place for the tools means less to replace.", where: "notes/shed" });
   const wr = await post({ op: "project.now", id: live, now: NOWLINE, pieces: PIECES });
@@ -100,12 +98,12 @@ try {
   await tab(page, "projects");
   const v0 = await projRows(page);
   check("the Parked group starts open, above \"+ Add project\", so a parked project is not hidden",
-    JSON.stringify(v0) === JSON.stringify(["# Goal one", "Garden shed / 1", "# No goal yet", "Bare", "> ▾ Parked 1 true", "HelloSign App design / 1", "+ Add project"]), JSON.stringify(v0));
+    JSON.stringify(v0) === JSON.stringify(["# Goal one", "Garden shed / 1", "# No goal yet", "Bare", "> ▾ Parked 1 true", "Paper forms app / 1", "+ Add project"]), JSON.stringify(v0));
   const parts = await page.evaluate(() => [...document.querySelectorAll("#page [data-dl=open]")].map((r) => [r.querySelector(".dl-t")?.textContent, r.querySelector(".dl-n")?.textContent ?? null, r.querySelector(".dl-s")?.textContent ?? null]));
   check("a row is the name, the line of what is happening and the day it was written, his own day in Toronto",
     JSON.stringify(parts[0]) === JSON.stringify(["Garden shed", NOWLINE, "Updated Nov 13"]), JSON.stringify(parts[0]).slice(0, 160));
   check("a project with no Now line shows what it is in that place, and no day; one with neither shows only its name",
-    JSON.stringify(parts.slice(1)) === JSON.stringify([["Bare", null, null], ["HelloSign App design", "The agreements redesign", null]]), JSON.stringify(parts.slice(1)));
+    JSON.stringify(parts.slice(1)) === JSON.stringify([["Bare", null, null], ["Paper forms app", "The agreements redesign", null]]), JSON.stringify(parts.slice(1)));
   check("the long Now line stays on one line: nothing under 44 high, no sideways scroll", !(await small(page)).length && fits(await wide(page)), JSON.stringify([await small(page), await wide(page)]));
   await shot(page, "1-projects");
 
@@ -126,7 +124,7 @@ try {
   const L0 = await lines(page);
   const want = ["‹ Projects", "Edit", "Garden shed", "Pick up in a chat", "A shed for the tools",
     "Goal", "Goal one", "“First test goal.”", "How this helps: A dry place for the tools means less to replace.",
-    "Purpose", "So the tools stay dry.",
+    "Purpose", "“So the tools stay dry.”",
     "Plan · 7 pieces", "✓", "Dig the base", "Done", "✓", "Lay the floor", "Done", "●", "Raise the walls", "Built, not live", "◐", "Fit the roof", "In progress",
     "○", PIECES[4].title.slice(0, 120), "Not started", "○", PIECES[5].title, "Not started", "○", "Move the tools in", "Not started", "Lives in: notes/shed",
     "Progress", "2 of 7 done", "Now: " + NOWLINE, "Updated Nov 13", "To do", "✓", "Buy the roof felt", "+ Add a to-do"];
@@ -166,7 +164,7 @@ try {
   await page.locator("#page [data-dl=view][data-v=projects]").tap(); await sleep(200);
   await page.locator(`#page [data-dl=open][data-id="${hs}"]`).tap(); await sleep(200);
   const L1 = await lines(page);
-  const want1 = ["‹ Projects", "Edit", "Parked", "HelloSign App design", "Pick up in a chat", "The agreements redesign", "Goal", "Goal one", "“First test goal.”", "How this helps: not written yet.",
+  const want1 = ["‹ Projects", "Edit", "Parked", "Paper forms app", "Pick up in a chat", "The agreements redesign", "Goal", "Goal one", "“First test goal.”", "How this helps: not written yet.",
     "Purpose", "Not written yet.", "▸ The longer answer", "Plan", "No plan yet.", "Lives in: fleet/wayfinder/mini-apps/agreements and https://example.org/agreements.", "Progress", "Nothing done yet.", "To do", "✓", "Read the old mockups", "+ Add a to-do"];
   check("a parked project says \"Parked\" above its name, and each empty block says so in its own words (a why that reads \"not written yet\" counts as empty)", JSON.stringify(L1) === JSON.stringify(want1), JSON.stringify(L1));
   const lk = await page.evaluate(() => { const a = document.querySelector("#page .dl-where a"); return [a?.getAttribute("href"), a?.target, a?.rel, document.querySelectorAll("#page .dl-where a").length]; });
@@ -176,7 +174,7 @@ try {
   const pt = await page.evaluate(() => { const t = document.querySelector("#page .dl-ptext"), a = t && t.querySelector("a");
     return { text: t?.innerText, exp: document.querySelector("#page [data-dl=longer]").getAttribute("aria-expanded"), label: document.querySelector("#page [data-dl=longer]").textContent, href: a?.getAttribute("href"), target: a?.target, rel: a?.rel, links: t ? t.querySelectorAll("a").length : 0 }; });
   check("a tap opens the longer answer: line breaks kept, the link tappable and opening in a new tab",
-    pt.exp === "true" && pt.label === "▾ The longer answer" && /^Work as an offering, not a burden\.\nSadhguru: https:\/\/isha/.test(pt.text || "") && /\n\n/.test(pt.text || "") && pt.href === "https://isha.sadhguru.org/en/wisdom/article/work" && pt.target === "_blank" && /noopener/.test(pt.rel || "") && pt.links === 1, JSON.stringify(pt));
+    pt.exp === "true" && pt.label === "▾ The longer answer" && /^Work as an offering, not a burden\.\nA teacher: https:\/\/example/.test(pt.text || "") && /\n\n/.test(pt.text || "") && pt.href === "https://example.org/en/wisdom/article/work" && pt.target === "_blank" && /noopener/.test(pt.rel || "") && pt.links === 1, JSON.stringify(pt));
   check("opening it changes no row's height and no other block's", q0.length >= 5 && same(await heights(page, "#page .dl-row, #page .dl-ctx:not(:has([data-dl=longer]))"), q0), `before ${q0}`);
   check("no sideways scroll with a long unbroken word in the longer answer; nothing under 44 high", fits(await wide(page)) && !(await small(page)).length, JSON.stringify([await wide(page), await small(page)]));
   await shot(page, "4-parked-project-longer-answer");
@@ -192,10 +190,10 @@ try {
   await page.locator(".dl-acts [data-dl=unpark]").tap(); await settle(calls0 + 1);
   let d = await dev();
   check("Unpark sends parked false and the project is open again", d.calls[calls0].op === "project.set" && d.calls[calls0].id === hs && d.calls[calls0].parked === false && Object.keys(d.calls[calls0]).length === 3 && d.list.projects.find((p) => p.id === hs).parked === null, JSON.stringify(d.calls[calls0]));
-  check("it says \"Unparked\" with Undo, and the screen no longer says Parked", (await text(page, "#dlToast")) === "Unparked Undo" && !(await page.evaluate(() => !!document.querySelector("#page .dl-kick"))) && (await page.evaluate(() => document.querySelector(".dl-pname").textContent)) === "HelloSign App design", await text(page, "#dlToast"));
+  check("it says \"Unparked\" with Undo, and the screen no longer says Parked", (await text(page, "#dlToast")) === "Unparked Undo" && !(await page.evaluate(() => !!document.querySelector("#page .dl-kick"))) && (await page.evaluate(() => document.querySelector(".dl-pname").textContent)) === "Paper forms app", await text(page, "#dlToast"));
   await page.locator("#page [data-dl=view][data-v=projects]").tap(); await sleep(200);
   const v2 = await projRows(page);
-  check("back on Projects it sits under its goal again and the Parked group is gone", JSON.stringify(v2) === JSON.stringify(["# Goal one", "Garden shed / 1", "HelloSign App design / 1", "# No goal yet", "Bare", "+ Add project"]), JSON.stringify(v2));
+  check("back on Projects it sits under its goal again and the Parked group is gone", JSON.stringify(v2) === JSON.stringify(["# Goal one", "Garden shed / 1", "Paper forms app / 1", "# No goal yet", "Bare", "+ Add project"]), JSON.stringify(v2));
 
   /* ── a project with nothing written yet ── */
   await page.locator(`#page [data-dl=open][data-id="${bare}"]`).tap(); await sleep(200);

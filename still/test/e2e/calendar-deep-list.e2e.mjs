@@ -219,7 +219,7 @@ try {
   check("Edit saves what it is, why and the goal, to the server's own id for the project", d.calls[9].op === "project.set" && d.calls[9].id === pid && !/^new/.test(d.calls[9].id) && d.list.projects[0].goal === "g1" && d.list.projects[0].what === "New pages for the studio site", JSON.stringify(d.calls[9]).slice(0, 160));
   const p1 = await page.evaluate(() => [...document.querySelectorAll("#page .dl-ctx p")].map((p) => [p.textContent.slice(0, 30), p.className]));
   check("the project's screen then shows what it is, its goal with the goal's own sentence, and his purpose", (await page.evaluate(() => document.querySelector("#page .dl-what")?.textContent)) === "New pages for the studio site" &&
-    JSON.stringify(p1) === JSON.stringify([["Goal one", "dl-limb"], ["“First test goal.”", "dl-quote"], ["How this helps: not written ye", ""], ["So renters Supercalifragilisti", "dl-pre"], ["No plan yet.", "no"], ["Nothing done yet.", "no"]]), JSON.stringify(p1));
+    JSON.stringify(p1) === JSON.stringify([["Goal one", "dl-limb"], ["“First test goal.”", "dl-quote"], ["How this helps: not written ye", ""], ["“So renters Supercalifragilist", "dl-pre"], ["No plan yet.", "no"], ["Nothing done yet.", "no"]]), JSON.stringify(p1));
   w = await wide(page);
   check("no sideways scroll on the project's screen: the long why wraps", fits(w), JSON.stringify(w));
   await page.locator("#page [data-dl=newtask]").tap(); await sleep(200);
@@ -269,7 +269,7 @@ try {
   await page.locator("#page [data-dl=editproject]").tap(); await sleep(150);
   await page.locator(".dl-acts [data-dl=closeproject]").tap(); await sleep(250);
   const cl = await page.evaluate(() => ({ rows: [...document.querySelectorAll("#page .dl-prow .dl-t")].map((t) => t.textContent), more: document.querySelector("#page [data-dl=closed]")?.textContent, toast: document.querySelector("#dlToast").textContent }));
-  check("Close project takes it off Projects, shows \"1 closed\" and offers Undo", JSON.stringify(cl.rows) === JSON.stringify(["Website refresh"]) && cl.more === "1 closed" && cl.toast === "ClosedUndo", JSON.stringify(cl));
+  check("Close project takes it off Projects, shows \"1 closed\" and offers Undo", JSON.stringify(cl.rows) === JSON.stringify(["Website refresh"]) && cl.more === "▸ 1 closed" && cl.toast === "ClosedUndo", JSON.stringify(cl));
   await page.locator("#dlToast [data-dl=undo]").tap(); await sleep(300);
   check("Undo reopens it", (await page.evaluate(() => [...document.querySelectorAll("#page .dl-prow .dl-t")].map((t) => t.textContent))).length === 2 && (await dev()).list.projects.every((p) => !p.closed));
 

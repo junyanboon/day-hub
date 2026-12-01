@@ -16,7 +16,7 @@
 <script src="calendar-core.js?v=48"></script>
 <script src="calendar-commute.js?v=12"></script>
 <script src="cards-vault.js?v=2"></script><script src="cards.js?v=7"></script>
-<script src="deep-list.js?v=2"></script>
+<script src="deep-list.js?v=3"></script>
 <script src="quest-trips.js?v=20261121a" data-helpers></script>
 <script>
 /* The look saved on this device (the Look row in Settings; Studio when none) goes on here, before anything is drawn,
@@ -2538,9 +2538,9 @@ function dlPaint(up, dots) {
       <div class="dl-nrow"><h2 class="dl-pname">${esc(pv.name)}${pv.closed ? `<small>${W.closedTag}</small>` : ""}</h2>${pv.pickup ? `<button class="dl-btn dl-quiet" data-dl="pick" aria-expanded="${DL.showPick}">${W.pickupChat}</button>` : ""}</div>
       ${pv.has.what ? `<p class="dl-what">${esc(pv.what)}</p>` : ""}
       ${pv.pickup && DL.showPick ? `<div class="card dl-pick"><p id="dlPickWords">${esc(pv.pickup)}</p><button class="dl-btn" data-dl="copy">${DL.copied === "yes" ? W.copied : W.copy}</button></div><p class="dl-sub" role="status">${DL.copied === "no" ? W.copyFail : W.copyHint}</p>` : ""}
-      ${part(W.goalHead, g.empty ? no(g.empty) : `<p class="dl-limb"><i class="dl-dot"></i>${esc(g.name)}</p><p class="dl-quote">&ldquo;${esc(g.sentence)}&rdquo;</p><p>${esc(g.helps)}</p>`)}
-      ${part(W.purpose, (pu.empty ? no(pu.empty) : `<p class="dl-pre">${links(pu.words)}</p>`) + (pu.longer ? `<button class="dl-more" data-dl="longer" aria-expanded="${DL.showLonger}">${esc(L.foldLabel(DL.showLonger, W.longer))}</button>${DL.showLonger ? `<p class="dl-pre dl-ptext">${links(pu.longer)}</p>` : ""}` : ""))}
-      <p class="lbl dl-g">${esc(pl.head)}</p>${pl.pieces.length ? `<div class="dl-list dl-pieces">${pl.pieces.map((x) => `<div class="dl-row dl-piece ${x.state}"><span class="dl-pm" aria-hidden="true">${x.mark}</span><span class="dl-t">${esc(x.title)}</span><span class="dl-ps">${esc(x.word)}</span></div>`).join("")}</div>` : `<div class="card dl-ctx">${no(pl.empty)}</div>`}
+      ${part(W.goalHead, g.empty ? no(g.empty) : `<p class="dl-limb"><i class="dl-dot"></i>${esc(g.name)}</p>${g.quote ? `<p class="dl-quote">${esc(g.quote)}</p>` : ""}<p>${esc(g.helps)}</p>`)}
+      ${part(W.purpose, (pu.empty ? no(pu.empty) : `<p class="dl-pre">${links(pu.quote)}</p>`) + (pu.longer ? `<button class="dl-more" data-dl="longer" aria-expanded="${DL.showLonger}">${esc(L.foldLabel(DL.showLonger, W.longer))}</button>${DL.showLonger ? `<p class="dl-pre dl-ptext">${links(pu.longer)}</p>` : ""}` : ""))}
+      <p class="lbl dl-g">${esc(pl.head)}</p>${pl.pieces.length ? `<div class="dl-list">${pl.pieces.map((x) => `<div class="dl-row dl-piece ${x.state}"><span class="dl-pm" aria-hidden="true">${x.mark}</span><span class="dl-t">${esc(x.title)}</span><span class="dl-ps">${esc(x.word)}</span></div>`).join("")}</div>` : `<div class="card dl-ctx">${no(pl.empty)}</div>`}
       ${pl.where ? `<p class="dl-sub dl-where">${links(pl.where)}</p>` : ""}
       ${part(W.progressHead, pr.empty ? no(pr.empty) : `${pr.tally ? `<p class="dl-tally">${esc(pr.tally)}</p><div class="dl-bar" role="img" aria-label="${esc(pr.tally)}"><i style="width:${pr.pct}%"></i></div>` : ""}${pr.now ? `<p>${esc(pr.now)}</p>` : ""}${pr.day ? `<p class="dl-s">${esc(pr.day)}</p>` : ""}`)}
       <p class="lbl dl-g">${W.todo}</p>${pv.open.length ? rows(pv.open, { day: true }) : ""}${addRow("newtask", W.addTodo)}
@@ -2561,7 +2561,7 @@ function dlPaint(up, dots) {
       body = (v.empty ? empty(W.noProjects) : v.groups.map((g) => `<p class="lbl dl-g">${g.goal ? '<i class="dl-dot"></i>' : ""}${esc(g.name)}</p><div class="dl-list">${g.projects.map(projRow).join("")}</div>`).join("")) +
         (v.parked.length ? `<button class="dl-more" data-dl="parked" aria-expanded="${DL.showParked}">${esc(L.foldLabel(DL.showParked, v.parkedLabel))}</button>${DL.showParked ? `<div class="dl-list">${v.parked.map(projRow).join("")}</div>` : ""}` : "") +
         addRow("newproject", W.addProject) +
-        (v.closed.length ? `<button class="dl-more" data-dl="closed" aria-expanded="${DL.showClosed}">${esc(v.closedLabel)}</button>${DL.showClosed ? `<div class="dl-list">${v.closed.map(projRow).join("")}</div>` : ""}` : "");
+        (v.closed.length ? `<button class="dl-more" data-dl="closed" aria-expanded="${DL.showClosed}">${esc(L.foldLabel(DL.showClosed, v.closedLabel))}</button>${DL.showClosed ? `<div class="dl-list">${v.closed.map(projRow).join("")}</div>` : ""}` : "");
     }
     if (DL.view === "today") body += `<div class="card dl-blocks"><p class="lbl">${W.blocks}</p><div class="wkd" aria-label="This week">${dots}</div>${up.map((e) => rowHTML(e, true)).join("") || `<span class="meta">${W.noBlocks}</span>`}</div>`;
   }

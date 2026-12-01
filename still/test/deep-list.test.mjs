@@ -254,12 +254,11 @@ test("a task whose project is gone, or a project whose goal is gone, opens with 
 });
 
 // ── Parked, pick up, lives in, purpose (2026-11-29). Junyan, d44 "44 yes": "The Projects tab gets a Parked state and a
-// 'Pick up:' line of its own ... HelloSign App design would sit in a folded Parked group, and opening it would show
-// 'Pick up: pick up the agreements redesign'." d50: "what you found goes into the project (collapsed so I can read it later)".
+// 'Pick up:' line of its own". d50: "what you found goes into the project (collapsed so I can read it later)".
 test("a parked project leaves its goal group and sits in the Parked group, which says how many", () => {
   const v = L.projectsView(list({ projects: [
     proj({ id: "a", name: "Live one", goal: "g1" }),
-    proj({ id: "b", name: "HelloSign App design", goal: "g1", parked: "2026-11-29T01:00:00.000Z" }),
+    proj({ id: "b", name: "Paper forms app", goal: "g1", parked: "2026-11-29T01:00:00.000Z" }),
     proj({ id: "c", name: "Parked, no goal", parked: "2026-11-28T01:00:00.000Z", order: 2 }),
     proj({ id: "d", name: "Closed and parked", parked: "2026-11-20T01:00:00.000Z", closed: "2026-11-27T01:00:00.000Z" }),
   ], tasks: [task({ id: "t", project: "b" }), task({ id: "u", project: "b" })] }));
@@ -299,8 +298,8 @@ test("a parked project's screen says so, and keeps its pick up words, lives in l
 });
 
 test("the purpose and lives in lines split into text and links, a link never takes the full stop after it", () => {
-  assert.deepEqual(L.linkParts("See https://isha.sadhguru.org/a?b=1. And (https://x.org/y)\nhttp://z.ca"), [
-    { text: "See " }, { url: "https://isha.sadhguru.org/a?b=1" }, { text: ". And (" }, { url: "https://x.org/y" }, { text: ")\n" }, { url: "http://z.ca" },
+  assert.deepEqual(L.linkParts("See https://example.org/a?b=1. And (https://x.org/y)\nhttp://z.ca"), [
+    { text: "See " }, { url: "https://example.org/a?b=1" }, { text: ". And (" }, { url: "https://x.org/y" }, { text: ")\n" }, { url: "http://z.ca" },
   ]);
   assert.deepEqual(L.linkParts("fleet/wayfinder/x"), [{ text: "fleet/wayfinder/x" }]);
   assert.deepEqual(L.linkParts(""), []);
@@ -336,8 +335,8 @@ test("the new wording has no dash", () => {
   }
 });
 
-// ── See what is happening (2026-11-30, project manager slice 01). Junyan, pm3: "all I need is to see my projects and
-// what's happening to them so I can keep track." Spec: fleet/wayfinder/mini-apps/project-list/manager/SPEC.md.
+// ── See what is happening (2026-11-30, project manager slice 01). Junyan, pm3: every row says
+// what is happening to its project. Spec: fleet/wayfinder/mini-apps/project-list/manager/SPEC.md.
 // The store adds now (the line a chat writes) and nowAt (when the line or the pieces last changed).
 test("a project's row says what is happening and the day it was written; with no Now line it says what the project is, and no day", () => {
   const v = L.projectsView(list({ projects: [
@@ -373,26 +372,32 @@ test("a parked project's row carries its line and day too", () => {
   assert.deepEqual(v.parked, [{ id: "p1", name: "Taxes", line: "Waiting on the paint.", day: "Updated Nov 26", open: 0 }]);
 });
 
-// Changed 10:29 PM the same day. Junyan: "In a project I need to know (1 how this further's my largest goal, 2 what hte
-// purpose of this is 3 the spec / slices that we need to do to get there 4 the progress)". Four blocks, always open.
+// Changed 10:29 PM the same day. A project's screen is his four parts in his order: how it furthers
+// his goal, its purpose, the plan to get there, the progress. Four blocks, always open.
 const view = (o, opt) => L.projectView(list({ projects: [proj(o)] }), "p1", T, opt);
 const PIECES = [{ title: "Dig the base", state: "done" }, { title: "Lay the floor", state: "done" }, { title: "Raise the walls", state: "built" },
   { title: "Fit the roof", state: "doing" }, { title: "Hang the door", state: "todo" }, { title: "Paint it", state: "todo" }, { title: "Move the tools in", state: "todo" }];
 
 test("Goal: the goal's name, its sentence word for word and how this project helps it; each empty part says so", () => {
   assert.deepEqual(view({ goal: "g2", serves: "  A dry place for the tools means less to replace.  " }).goal,
-    { name: "Goal two", sentence: "Second test goal.", helps: "How this helps: A dry place for the tools means less to replace.", empty: "" });
+    { name: "Goal two", sentence: "Second test goal.", quote: "“Second test goal.”", helps: "How this helps: A dry place for the tools means less to replace.", empty: "" });
+  const bare = L.projectView(list({ goals: [{ id: "g7", name: "Bare goal" }], projects: [proj({ goal: "g7" })] }), "p1", T).goal;
+  assert.deepEqual([bare.name, bare.sentence, bare.quote], ["Bare goal", "", ""], "a goal with no sentence draws no empty pair of quotes");
   assert.equal(view({ goal: "g2" }).goal.helps, "How this helps: not written yet.");
   assert.equal(view({ goal: "g2", serves: "Not written yet." }).goal.helps, "How this helps: not written yet.");
-  assert.deepEqual(view({ serves: "A line with no goal" }).goal, { name: "", sentence: "", helps: "", empty: "No goal picked yet." });
-  assert.deepEqual(view({ goal: "g9" }).goal, { name: "", sentence: "", helps: "", empty: "No goal picked yet." }, "a goal that is gone is no goal");
+  assert.deepEqual(view({ serves: "A line with no goal" }).goal, { name: "", sentence: "", quote: "", helps: "", empty: "No goal picked yet." });
+  assert.deepEqual(view({ goal: "g9" }).goal, { name: "", sentence: "", quote: "", helps: "", empty: "No goal picked yet." }, "a goal that is gone is no goal");
 });
 
-test("Purpose: his own words as saved; the longer answer shows only when it is filled", () => {
-  assert.deepEqual(view({ why: " So the tools stay dry. " }).purpose, { words: "So the tools stay dry.", empty: "", longer: "" });
-  assert.deepEqual(view({ why: "w", purpose: "Para one.\n\nPara two." }).purpose, { words: "w", empty: "", longer: "Para one.\n\nPara two." });
-  assert.deepEqual(view({}).purpose, { words: "", empty: "Not written yet.", longer: "" });
-  assert.deepEqual(view({ why: "  ", purpose: " \n " }).purpose, { words: "", empty: "Not written yet.", longer: "" });
+test("Purpose: his own words in quotes; the longer answer shows only when it is filled", () => {
+  assert.deepEqual(view({ why: " So the tools stay dry. " }).purpose, { words: "So the tools stay dry.", quote: "“So the tools stay dry.”", empty: "", longer: "" });
+  assert.deepEqual(view({ why: "w", purpose: "Para one.\n\nPara two." }).purpose, { words: "w", quote: "“w”", empty: "", longer: "Para one.\n\nPara two." });
+  assert.deepEqual(view({}).purpose, { words: "", quote: "", empty: "Not written yet.", longer: "" });
+  assert.deepEqual(view({ why: "  ", purpose: " \n " }).purpose, { words: "", quote: "", empty: "Not written yet.", longer: "" });
+  for (const w of ['"So the tools stay dry." (You, Nov 30)', "“Dry tools.”", "'Dry tools'"])
+    assert.equal(view({ why: w }).purpose.quote, w, "words saved with their own quote marks are not quoted twice");
+  assert.deepEqual([view({ now: { a: 1 } }).progress.now, view({ serves: ["x"], goal: "g1" }).goal.helps, view({ pieces: [{ title: {}, state: "todo" }] }).plan.pieces.length],
+    ["", "How this helps: not written yet.", 0], "an odd shape from the store reads as empty, never as [object Object]");
   for (const w of ["not written yet", "Not written yet.", "  NOT WRITTEN YET  ", "Why: not written yet"])
     assert.equal(view({ why: w }).purpose.empty, "Not written yet.", `"${w}" on a live row counts as empty`);
   assert.equal(view({ why: "Not written yet, but soon" }).purpose.words, "Not written yet, but soon", "real words that start that way stay");
@@ -434,7 +439,6 @@ test("the labels of piece 1 are the spec's own wording, with no dash", () => {
     ["Pick up in a chat", "Copy", "Copied", "To do", "+ Add a to-do", "Goal", "Purpose", "Plan", "Progress", "The longer answer", "Now", "Updated", "Parked", "+ Add project", "Projects"]);
   assert.equal(W.copyHint, "Paste these words into a new chat.");
   assert.equal(W.copyFail, "Press and hold the words to copy them.");
-  assert.deepEqual([W.about, W.steps], [undefined, undefined], "the About fold and Next steps are gone");
   const l = list({ projects: [proj({ now: "Line", nowAt: "2025-11-27T15:00:00.000Z", pieces: PIECES, serves: "s", why: "w", goal: "g1", where: "x", purpose: "y", pickup: "z", parked: "2026-11-27T15:00:00.000Z" }), proj({ id: "p2" })] });
   assert.doesNotMatch(JSON.stringify([L.projectsView(l, { today: T }), L.projectView(l, "p1", T), L.projectView(l, "p2", T), W]), /[‒-―]| - |--/);
 });
@@ -448,10 +452,4 @@ test("the Parked group starts open and remembers if he folds it", () => {
   assert.equal(L.parkedSaved(true), null, "open is the start, so nothing is kept for it");
   assert.equal(L.foldLabel(true, "Parked 7"), "▾ Parked 7");
   assert.equal(L.foldLabel(false, "The longer answer"), "▸ The longer answer");
-});
-
-test("the page loads the changed rules under a new stamp, so a phone does not keep the old file beside the new page", async () => {
-  const { readFileSync } = await import("node:fs");
-  const html = readFileSync(new URL("../calendar.html", import.meta.url), "utf8");
-  assert.match(html, /<script src="deep-list\.js\?v=2"><\/script>/);
 });

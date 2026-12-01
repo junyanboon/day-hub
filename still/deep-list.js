@@ -15,14 +15,13 @@
    Old rows without these fields read as unparked and empty.
 
    See what is happening (2026-11-30, the project manager's first piece; spec in
-   fleet/wayfinder/mini-apps/project-list/manager/SPEC.md). Junyan: "all I need is to see my projects and what's
-   happening to them so I can keep track." A project also holds
+   fleet/wayfinder/mini-apps/project-list/manager/SPEC.md). Every row says what is happening to its project.
+   A project also holds
      now (the one line a chat writes), nowAt (when the line or the pieces last changed, set by the server),
      serves (how it helps its goal, his words), pieces [{ title, state: todo | doing | built | done }] (the plan).
    A row is the name, the Now line (else what it is) and "Updated <day>". The Parked group starts open and remembers
-   a fold. A project's screen is his four parts, always open, in his order: "In a project I need to know (1 how this
-   further's my largest goal, 2 what hte purpose of this is 3 the spec / slices that we need to do to get there 4 the
-   progress)": Goal, Purpose (why; purpose is the longer answer folded under it), Plan (the pieces, then Lives in),
+   a fold. A project's screen is his four parts, always open, in his order (how it furthers his goal, its purpose, the
+   plan to get there, the progress): Goal, Purpose (why; purpose is the longer answer folded under it), Plan (the pieces, then Lives in),
    Progress (counted from the pieces here, never stored). A row without the new fields reads as empty.
 
    These are the rules as plain functions, so still/test/deep-list.test.mjs can check them in node; calendar.html draws
@@ -36,7 +35,7 @@
     tabs: { today: "Today", inbox: "Inbox", projects: "Projects" },
     overdue: "Overdue", today: "Today", inbox: "Inbox", inboxSub: "Not in a project yet",
     noToday: "Nothing due today. Tap + to add a task.", noInbox: "Inbox is empty. Tap + to add a task.",
-    noProjects: "No projects yet. Add your first one.", 
+    noProjects: "No projects yet. Add your first one.",
     addProject: "+ Add project", noGoalGroup: "No goal yet",
     noWhat: "not written yet",
     what: "What it is", name: "Name", project: "Project", day: "Day",
@@ -63,7 +62,7 @@
   const addDays = (d, n) => { const t = new Date(d + "T12:00:00Z"); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
   const isDay = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d || "");
   const ZONE = "America/Toronto";
-  const text = (v) => String(v == null ? "" : v).trim();
+  const text = (v) => (v == null || typeof v === "object" ? "" : String(v).trim());
 
   /** A day as he reads it: Today, Tomorrow, Yesterday, else "Thu Dec 3", with the year when it is not this year. */
   function dayLabel(due, today) {
@@ -135,6 +134,8 @@
     return { groups, parked, parkedLabel: parked.length ? `${WORDS.parked} ${parked.length}` : "", closed, closedLabel: closed.length ? `${closed.length} closed` : "", empty: !live.length };
   }
   /* A line that only says nothing is written (6 of his 11 live rows held "not written yet" as their why) is empty. */
+  /* his words go in quotes; words saved with their own quote marks are left as they are */
+  const quoted = (v) => (!v || /^["'“‘]/.test(v) ? v : `“${v}”`);
   const written = (v) => (/^((why|how this helps)\s*:\s*)?not written yet\.?$/i.test(text(v)) ? "" : text(v));
   /* A plan piece's four states: the mark and the one word the page shows. A state the page does not know reads todo. */
   const STATES = { todo: ["○", "Not started"], doing: ["◐", "In progress"], built: ["●", "Built, not live"], done: ["✓", "Done"] };
@@ -154,9 +155,9 @@
     return { id, name: String(p.name || ""), closed: !!p.closed, parked: !p.closed && !!p.parked, wait: !!p.wait,
       pickup: text(p.pickup), has: { what: !!p.what },
       what: p.what ? String(p.what) : `${WORDS.what}: ${WORDS.noWhat}`,
-      goal: g ? { name: String(g.name || ""), sentence: text(g.sentence), helps: `${WORDS.helps}: ${written(p.serves) || WORDS.noHelps}`, empty: "" }
-        : { name: "", sentence: "", helps: "", empty: WORDS.noGoalPicked },
-      purpose: { words: written(p.why), empty: written(p.why) ? "" : WORDS.noPurpose, longer: text(p.purpose) },
+      goal: g ? { name: String(g.name || ""), sentence: text(g.sentence), quote: quoted(text(g.sentence)), helps: `${WORDS.helps}: ${written(p.serves) || WORDS.noHelps}`, empty: "" }
+        : { name: "", sentence: "", quote: "", helps: "", empty: WORDS.noGoalPicked },
+      purpose: { words: written(p.why), quote: quoted(written(p.why)), empty: written(p.why) ? "" : WORDS.noPurpose, longer: text(p.purpose) },
       plan: { head: n ? `${WORDS.planHead} · ${n} ${n === 1 ? "piece" : "pieces"}` : WORDS.planHead, pieces, empty: n ? "" : WORDS.noPlan,
         where: text(p.where) ? `${WORDS.where}: ${text(p.where)}` : "" },
       progress: { tally: n ? `${nDone} of ${n} done` : "", pct: n ? Math.round((100 * nDone) / n) : 0, now: now ? `${WORDS.now}: ${now}` : "",
