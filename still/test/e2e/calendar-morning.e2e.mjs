@@ -142,6 +142,30 @@ try {
     check("no page errors (computer, after sync)", !mac.errors.length, mac.errors.join("; "));
     await mac.ctx.close();
   }
+  /* ---- two devices at once: the other device's save lands between this page's read and its save, and takes calTicks whole on the
+     server (its ts is newer). The page's check after its save finds its tick missing and sends it again: both ticks end up kept ---- */
+  {
+    const { ctx, page, errors } = await open(phone);
+    await openEv(page, "^morning routine$", FRI); await settle(page); await sleep(400);
+    let raced = false;
+    await page.route("**/quest/state", async (route) => {
+      if (route.request().method() === "POST" && !raced) {
+        raced = true;
+        const st = (await dev(BASE)).state, other = JSON.parse(JSON.stringify(st.calTicks || {}));
+        ((other[FRI] ||= {}).morning ||= {}).honey = { on: true, at: Date.now() };
+        await fetch(BASE + "/quest/state", { method: "POST", headers: { "x-quest-key": "test" }, body: JSON.stringify({ ts: Date.now() + 1e9, xp: st.xp || 0, calTicks: other }) });
+      }
+      await route.continue();
+    });
+    await tick(page, "quote", true); await sleep(900); await settle(page); await sleep(300);
+    const s1 = await srvTicks(BASE, FRI, "morning");
+    check("two devices at once: the other device's save did land in between", raced);
+    check("two devices at once: the server keeps both ticks (this page sent its own again)", s1.includes("honey") && s1.includes("quote"), s1.join());
+    check("two devices at once: this page shows both", (await ticked(page)).includes("honey") && (await ticked(page)).includes("quote"), (await ticked(page)).join());
+    await page.unroute("**/quest/state");
+    check("no page errors (two devices at once)", !errors.length, errors.join("; "));
+    await ctx.close();
+  }
   /* ---- signed out (12 hours away): the tick is kept on the device, the page says Sign in, and it goes up once signed in again ---- */
   {
     const { ctx, page, errors } = await open(phone);
@@ -156,7 +180,7 @@ try {
     await page.evaluate(() => localStorage.setItem("quest-key", "test"));   // signed in again
     await page.reload(); await page.waitForSelector(".ev", { state: "attached" }); await sleep(600);
     await openEv(page, "^morning routine$", FRI); await settle(page); await sleep(800);
-    check("signed in again: the tick is still there and has gone up to the server (kept, not lost)", (await ticked(page)).includes("smile") && JSON.stringify(await srvTicks(BASE, FRI, "morning")) === JSON.stringify(["smile"]), (await ticked(page)).join() + " / " + (await srvTicks(BASE, FRI, "morning")).join());
+    check("signed in again: the tick is still there and has gone up to the server (kept, not lost)", (await ticked(page)).includes("smile") && (await srvTicks(BASE, FRI, "morning")).includes("smile"), (await ticked(page)).join() + " / " + (await srvTicks(BASE, FRI, "morning")).join());
     check("no page errors (signed out)", !errors.length, errors.join("; "));
     await ctx.close();
   }

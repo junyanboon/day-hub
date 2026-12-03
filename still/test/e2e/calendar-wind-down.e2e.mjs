@@ -126,7 +126,7 @@ try {
     await page.locator("#rtMin").click(); await sleep(200);
     check("Start the minute shows 60 seconds", (await page.evaluate(() => document.querySelector("#rtMinN")?.textContent)) === "60");
     await page.clock.runFor(10_000); await sleep(100);
-    // 49 or 50: under the full run's load the fake clock's tick can land a beat after the 100 ms read (seen once, 2026-12-03)
+    // 49 or 50: the fake clock's tick can land a beat before the 100 ms read; 49 was seen once in a run of this file alone (2026-12-03)
     check("the timer counts down", (await page.evaluate(() => document.querySelector("#rtMinN")?.textContent)) .match(/^(49|50)$/) !== null, await page.evaluate(() => document.querySelector("#rtMinN")?.textContent));
     await page.clock.runFor(51_000); await sleep(200);
     check("after the minute the timer gives way to 'Sit the minute again' or 'Start the minute'", await page.evaluate(() => !document.querySelector("#rtMinN") && !!document.querySelector("#rtMin")));
