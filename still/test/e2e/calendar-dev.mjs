@@ -5,6 +5,7 @@
 // Nothing here is saved: writes answer OK and change the list in memory only.
 import http from "node:http";
 import fs from "node:fs";
+import vm from "node:vm";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -89,6 +90,11 @@ if (process.env.DEV_MONTH) {
   events = events.filter((x) => x.allDay || dayOf(x) !== (x.title === "Sleep" ? 9 : 10));
 }
 const tasks = [];
+/* Day Quest's state for /quest/state, merged with the page's own quest-merge.js (still-api runs the same file) */
+const qmCtx = {}; qmCtx.globalThis = qmCtx;
+vm.runInNewContext(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../../quest-merge.js"), "utf8"), qmCtx);
+const QM = qmCtx.QuestMerge;
+let qstate = {}, qposts = 0, qfail = false;
 let places = [];
 const commuteNotes = [], commuteFiles = {}, commuteRoutes = [];   // still-api /quest/commute/*, in memory
 /* Slice 2: /quest/commute/directions, faked in still-api's answer shape (test/fake-routes.mjs there holds the same sample trip). The
@@ -274,6 +280,26 @@ http.createServer(async (req, res) => {
     const pl = { category: "place", notes: "", savedBy: "Junyan", lat: null, lng: null, ...b.place, id: b.place.id || "pl" + (++n), ...(b.place.lat == null && f ? f : {}) };
     const i = places.findIndex((p) => p.id === pl.id); if (i >= 0) places[i] = pl; else places.push(pl);
     return send(res, 200, { ok: true, place: pl });
+  }
+  /* Day Quest's synced state (still-api GET and POST /quest/state), in memory and merged the server's way (quest-merge.js, the same file), for
+     the Wind Down block's deathbed answer (calendar routines slice 01). GET /__dev/state peeks; ?reset=1 empties it; ?fail=1 makes every save
+     answer 500 until ?fail=0; POST /__dev/state seeds it. */
+  if (u.pathname === "/__dev/state") {
+    if (req.method === "POST") { qstate = await readBody(req); return send(res, 200, { ok: true }); }
+    if (u.searchParams.get("reset")) { qstate = {}; qposts = 0; qfail = false; }
+    if (u.searchParams.get("fail")) qfail = u.searchParams.get("fail") === "1";
+    return send(res, 200, { state: qstate, posts: qposts, fail: qfail });
+  }
+  if (u.pathname === "/quest/state") {
+    if (req.headers["x-quest-key"] !== "test") return send(res, 401, { error: "wrong pairing code (the dev server's code is: test)" });
+    if (req.method === "GET") return send(res, 200, qstate);
+    const b = await readBody(req); qposts++;
+    if (qfail) return send(res, 500, { error: "the state store is down" });
+    if (typeof b.ts !== "number" || typeof b.xp !== "number") return send(res, 400, { error: "need {ts, xp, ...}" });
+    const merged = QM.mergeQuest(qstate, b);
+    if (!QM.same(merged, b)) merged.ts = Math.max(+qstate.ts || 0, b.ts) + 1;
+    qstate = merged;
+    return send(res, 200, { ok: true, state: qstate });
   }
   if (u.pathname.startsWith("/planner/")) {
     if (req.headers["x-quest-key"] !== "test") return send(res, 401, { error: "wrong pairing code (the dev server's code is: test)" });

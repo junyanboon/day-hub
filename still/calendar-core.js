@@ -771,7 +771,57 @@
   /** Minutes after midnight → "1:45 PM" (the sheet's Starts and Ends rows). */
   const clock = (min) => { const h = Math.floor(min / 60) % 24; return `${h % 12 || 12}:${String(min % 60).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 
+  /* ---- Wind Down checklist on the block (calendar routines slice 01, Junyan 2026-12-02: "can it be inside the calendar when i click on
+     the actual block?"; "I also want the end of day deathbed question to be on the block (move it over)"; wd3: no prana). The rows are
+     his picks from Isha's "Small Steps for a Big Day", in the spec's wording and order. Ticks are kept by row id (not place), per night. ---- */
+  const WIND_DOWN = [
+    { id: "shower", t: "Shower before sleep" },
+    { id: "drellie", t: "Dr Ellie PM" },
+    { id: "lamp", t: "Light the oil lamp" },
+    { id: "mortal", t: "Remind yourself you are mortal" },
+    { id: "deathbed", t: "Sit as if on your deathbed", bed: true },
+    { id: "layout", t: "Lay out what you need for Bhuta Shuddhi and the Guru Pooja chant" },
+    { id: "quiet", t: "Quiet until bed: reading or stretching, no screens" },
+    { id: "asleep", t: "Fall asleep in awareness" },
+  ];
+  /** The checklist a block opens, by its title: "wind" for Wind Down (or Bedtime), else null. Never Sleep, which shares Wind Down's kind. */
+  const routineOf = (title) => (RX_WIND.test(title || "") && !RX_SLEEP.test(title || "") ? "wind" : null);
+  /** The night a block belongs to: the day it starts, less 4 hours, so a start after midnight is still the night before (Day Quest's game day, gameYmd). */
+  const nightOf = (ms, tz) => wall(ms - 4 * 3600000, tz).day;
+  const RT_NIGHTS = 14;
+  const isObj = (x) => !!x && typeof x === "object" && !Array.isArray(x);
+  /** That night's ticks for a list, {rowId: true}, from what is stored ({night: {list: {rowId: true}}}); junk reads as none. */
+  function routineTicks(all, night, list) {
+    const n = isObj(all) && isObj(all[night]) ? all[night][list] : null;
+    return isObj(n) ? { ...n } : {};
+  }
+  /** A tick (on) or untick: a new copy of what is stored, keeping RT_NIGHTS nights: this one and the newest others. */
+  function tickRoutine(all, night, list, id, on) {
+    const out = {};
+    for (const [k, v] of Object.entries(isObj(all) ? all : {})) if (isObj(v)) out[k] = { ...v };
+    const ticks = routineTicks(out, night, list);
+    if (on) ticks[id] = true; else delete ticks[id];
+    out[night] = { ...(out[night] || {}), [list]: ticks };
+    // the night just ticked always stays; of the others, the newest RT_NIGHTS - 1 (an old block ticked never loses its own tick)
+    for (const k of Object.keys(out).filter((k) => k !== night).sort().slice(0, -(RT_NIGHTS - 1) || undefined)) delete out[k];
+    return out;
+  }
+  const BED_ANSWERS = ["yes", "partly", "no"];
+  /** The deathbed answer, saved where Day Quest saved it (quest.html openNight onBed): G.night[night].bed = {answer, line, at} in the synced
+      state (POST /quest/state). srv is the server's copy just read; the copy to send back changes only that night's bed (and marks Day Quest's
+      day sat when its day is that night), with ts past the server's, so the server's merge (quest-merge.js, newer copy wins `night`) keeps it. */
+  function bedState(srv, night, bed, now) {
+    if (!BED_ANSWERS.includes(bed && bed.answer)) throw new Error("answer must be yes, partly or no");
+    const s = isObj(srv) ? srv : {}, at = new Date(now).toISOString();
+    const nights = isObj(s.night) ? s.night : {};
+    const out = { ...s, ts: Math.max(now, (+s.ts || 0) + 1), xp: typeof s.xp === "number" ? s.xp : 0,
+      night: { ...nights, [night]: { ...(isObj(nights[night]) ? nights[night] : {}), bed: { answer: bed.answer, line: String(bed.line || "").trim().slice(0, 500), at } } } };
+    if (isObj(s.day) && s.day.date === night && !s.day.deathbed) out.day = { ...s.day, deathbed: at };
+    return out;
+  }
+
   root.CalCore = { wall, instant, offset, addDays, dowOf, weekStart, isoWeek, addMonths, monthKey, monthsFor,
+    WIND_DOWN, routineOf, nightOf, routineTicks, tickRoutine, bedState,
     KINDS, MODES, modeOf, guessKind, kindOf, layout, pieces, coversDay, manyDays, allDayRows, dayFull, DAY_FROM, DAY_TO, routineBlocks, fitSleep, mealBlocks, veggieSlot, fitNewEvent, placeSuggestions, PLACE_MIN, mealIcon, MEALS, ROUTINE, BEDTIME, bedtimeOf, nightIcon, floats, floatPiece, tailHours, orderBetween, groupOf, dropTask, blockMinutes, hm, dur, SWIPE, swipeLock, swipeCommit, HOUR, pinchHeight, hourMin, pinchMinute, pinchScroll, cardFit, cardTime, startHour, LOOKS, lookId, startLook, LOOK_RESET, placeOf, sunTimes, sunHalf, lookFace, tripCards, tripLinks, homeFit, homeShift,
     sheetForm, sheetWhen, sheetPatch, locationPatch, sheetLength, sheetLen, sheetStart, sheetEnd, sheetDay, sheetEndDay, sheetAllDay, notesRich, notesText, dayText, clock, toMin };
 })(typeof window !== "undefined" ? window : globalThis);
