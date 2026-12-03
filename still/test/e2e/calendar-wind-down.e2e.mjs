@@ -58,7 +58,7 @@ try {
     // a real click on the block in the grid
     await page.locator(`.col[data-day="${NIGHT}"] .ev`, { hasText: "Wind down" }).first().click(); await sleep(500);
     check("1280: a click on his own Wind down block shows the eight rows, in the spec's words and order", JSON.stringify(await rowTexts(page)) === JSON.stringify(ROWS), (await rowTexts(page)).join(" | "));
-    check("BUILD names this copy", await page.evaluate(() => /dinner warning/i.test(CalHook.BUILD)), await page.evaluate(() => CalHook.BUILD));
+    check("BUILD names this copy", await page.evaluate(() => /sun and soil/i.test(CalHook.BUILD)), await page.evaluate(() => CalHook.BUILD));
     check("no prana anywhere in the panel (wd3)", !/prana|points|\bxp\b/i.test(await page.evaluate(() => document.querySelector("#pbody").textContent)));
     check("the checklist names its night", await page.evaluate((n) => document.querySelector("#pbody .rt")?.dataset.night === n, NIGHT));
     // tick and untick, in place (the panel is not redrawn: the title box keeps what was typed)

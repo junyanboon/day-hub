@@ -66,6 +66,14 @@ if (process.env.DEV_DINNER) {
   events = events.filter((x) => !(x.title === "Dinner" && late.has(x.start)));
   events.push(E(1, 20, 30, 21, 30, "Dinner", "junyan"), E(2, 18, 30, 19, 30, "Dinner", "junyan"), E(3, 21, 0, 21, 45, "Dinner", "junyan"));
 }
+/* DEV_SUN=1 (calendar routines slice 04, Sun and soil): days 1 to 3 lose the other sample plans (the daily Dinner, Morning Yoga and Wind down stay).
+   Day 1 has a free mid-morning (Sun and soil at 10 am), day 2 is taken from 7 am to 2:30 pm (it goes to the afternoon, after the suggested Domestic and
+   Nutty Pudding), day 3 is taken through the daylight (no Sun and soil). */
+if (process.env.DEV_SUN) {
+  const keep = new Set(["Dinner", "Morning Yoga", "Wind down"]), d1 = new Date(at(1, 0)).getTime(), d4 = new Date(at(4, 0)).getTime();
+  events = events.filter((x) => x.allDay || keep.has(x.title) || new Date(x.start).getTime() < d1 || new Date(x.start).getTime() >= d4);
+  events.push(E(2, 7, 0, 13, 0, "Workshop", "junyan"), E(2, 13, 0, 14, 30, "Rehearsal", "junyan"), E(3, 7, 0, 17, 30, "Retreat day", "junyan"));
+}
 let sugg = [{ id: "sg_1", status: "open", title: "Pack for FICTION stay", start: at(2, 19), end: at(2, 20), calId: "joint", by: "Desk Hand session", why: "You drive out at 10:30 Friday" }];
 /* DEV_ALLDAY_BARS=1 (wf22, 2026-11-29, all-day events over several days draw as one bar): his "Montreal trip" over today and the next
    two days, Caney's "Caney at her sister's" over the last two of those, a one-day "Pay hydro" on today, and a Suggested all-day

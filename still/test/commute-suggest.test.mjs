@@ -235,7 +235,7 @@ test("the To line shows the place's name over its address when one was picked, f
 
 test("page: the second switch, the load of places, the suggestion draw, the gym wording and the stamps", () => {
   const html = fs.readFileSync(fileURLToPath(new URL("../calendar.html", import.meta.url)), "utf8");
-  assert.match(html, /const BUILD = "2026-12-03b dinner warning";/);
+  assert.match(html, /const BUILD = "2026-12-03c sun and soil";/);
   assert.match(html, /calendar-commute\.js\?v=12/);
   assert.match(html, /calendar-core\.js\?v=\d+"/, "the core moved on (d70 Domestic)");
   assert.match(html, /id="cmSuggSw"/);
@@ -371,7 +371,7 @@ test("d67: the page draws it from the same switch, Skip and calendar as the To s
   assert.match(draw, /CalCommute\.commuteSuggestions\(/, "one call draws both kinds, behind S.cmSuggest, skip[id] and homeCal()");
   // slice 02: the clock drop comes after the fitting (C.placeSuggestions), read from each block's "ends" flag
   assert.match(draw, /add\(b, d, cal, b\.key !== "domestic"\)/, "an ended Domestic stays; the night blocks still go");
-  assert.match(draw, /!\(g\.ends && g\.e <= now\)/);
+  assert.match(draw, /!\(g\.ends && \(g\.ends === "start" \? g\.s : g\.e\) <= now\)/);   // ends: at the end (Sun and soil, "start": at its start, routines slice 04)
   const commuteLoop = draw.slice(draw.indexOf("commuteSuggestions"));
   assert.match(commuteLoop, /if \(!skip\[`auto:\$\{b\.key\}:\$\{d\}`\]\) add\(b, d, cmCal, false\);/, "an earlier Commute suggestion is not hidden by the clock; a skipped one is");
   assert.match(draw, /C\.routineBlocks\(d, mine\.filter\(\(e\) => e\.e > ma && e\.s < z\), S\.tz, \{ bedtime: S\.bedtime, skipVeggie: !!skip\[`auto:veggie:\$\{d\}`\] \}\)/, "the routine search no longer takes the clock");
