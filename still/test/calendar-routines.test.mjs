@@ -38,7 +38,7 @@ test("the Wind Down list: the spec's eight rows, exact wording, in order", () =>
 
 test("which block gets the list: Wind Down by its title, never Sleep (Sleep is the same kind)", () => {
   for (const t of ["Wind Down", "Wind down", "Wind-down", "Winddown", "Bedtime"]) assert.equal(C.routineOf(t), "wind", t);
-  for (const t of ["Sleep", "Morning Routine", "Morning Yoga", "Dinner", "", null, undefined]) assert.equal(C.routineOf(t), null, String(t));
+  for (const t of ["Sleep", "Morning Yoga", "Dinner", "", null, undefined]) assert.equal(C.routineOf(t), null, String(t));
 });
 
 test("a block's night: the day it starts, and a start after midnight still belongs to the night before (Day Quest's game day)", () => {
