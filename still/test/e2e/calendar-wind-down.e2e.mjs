@@ -58,7 +58,7 @@ try {
     // a real click on the block in the grid
     await page.locator(`.col[data-day="${NIGHT}"] .ev`, { hasText: "Wind down" }).first().click(); await sleep(500);
     check("1280: a click on his own Wind down block shows the eight rows, in the spec's words and order", JSON.stringify(await rowTexts(page)) === JSON.stringify(ROWS), (await rowTexts(page)).join(" | "));
-    check("BUILD names this copy", await page.evaluate(() => /wind down list/i.test(CalHook.BUILD)), await page.evaluate(() => CalHook.BUILD));
+    check("BUILD names this copy", await page.evaluate(() => /morning list/i.test(CalHook.BUILD)), await page.evaluate(() => CalHook.BUILD));
     check("no prana anywhere in the panel (wd3)", !/prana|points|\bxp\b/i.test(await page.evaluate(() => document.querySelector("#pbody").textContent)));
     check("the checklist names its night", await page.evaluate((n) => document.querySelector("#pbody .rt")?.dataset.night === n, NIGHT));
     // tick and untick, in place (the panel is not redrawn: the title box keeps what was typed)
@@ -102,7 +102,9 @@ try {
     check("375: the sheet shows the eight rows", JSON.stringify(await rowTexts(page)) === JSON.stringify(ROWS), (await rowTexts(page)).join(" | "));
     const heights = () => page.evaluate(() => [...document.querySelectorAll("#pbody .rt-row")].map((r) => r.getBoundingClientRect().height));
     const before = await heights();
-    for (const r of ["shower", "drellie", "lamp", "mortal", "deathbed", "layout", "quiet", "asleep"]) await tick(page, r, true);
+    // ticks are synced now (rt1): rows the computer ticked earlier arrive already ticked, so tap only the rest
+    await sleep(800); const already = await ticked(page);
+    for (const r of ["shower", "drellie", "lamp", "mortal", "deathbed", "layout", "quiet", "asleep"]) if (!already.includes(r)) await tick(page, r, true);
     const after = await heights();
     check("375: a tick changes no row's height (all eight, the long row 6 too)", JSON.stringify(before) === JSON.stringify(after) && before.every((h) => h >= 44), `${before.join()} / ${after.join()}`);
     check("375: all eight ticked by touch", (await ticked(page)).length === 8, (await ticked(page)).join());
@@ -124,7 +126,8 @@ try {
     await page.locator("#rtMin").click(); await sleep(200);
     check("Start the minute shows 60 seconds", (await page.evaluate(() => document.querySelector("#rtMinN")?.textContent)) === "60");
     await page.clock.runFor(10_000); await sleep(100);
-    check("the timer counts down", (await page.evaluate(() => document.querySelector("#rtMinN")?.textContent)) === "50", await page.evaluate(() => document.querySelector("#rtMinN")?.textContent));
+    // 49 or 50: the fake clock's tick can land a beat before the 100 ms read; 49 was seen once in a run of this file alone (2026-12-03)
+    check("the timer counts down", (await page.evaluate(() => document.querySelector("#rtMinN")?.textContent)) .match(/^(49|50)$/) !== null, await page.evaluate(() => document.querySelector("#rtMinN")?.textContent));
     await page.clock.runFor(51_000); await sleep(200);
     check("after the minute the timer gives way to 'Sit the minute again' or 'Start the minute'", await page.evaluate(() => !document.querySelector("#rtMinN") && !!document.querySelector("#rtMin")));
     // an answer saves at once and ticks row 5

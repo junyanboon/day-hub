@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Calendar">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Calendar</title>
-<script src="calendar-core.js?v=49"></script>
+<script src="calendar-core.js?v=50"></script>
 <script src="calendar-commute.js?v=12"></script>
 <script src="cards-vault.js?v=2"></script><script src="cards.js?v=7"></script>
 <script src="deep-list.js?v=1"></script>
@@ -51,7 +51,7 @@
   first paint). Two more were dropped on 2026-11-29 (wf23); a device that saved one of them opens in Studio.
   Each type's helper and page are later tickets (034 to 043); until then a type page lists its next blocks.
 
-  Backend: still-api /planner/* (src/planner.mjs, planner-tasks.mjs, suggestions.mjs), gated by the
+  Backend: still-api /planner/* (src/planner.mjs, planner-tasks.mjs, suggestions.mjs), and /quest/state for the routine ticks (calTicks, rt1), gated by the
   Day Quest pairing code (localStorage "quest-key", header X-Quest-Key).
   Suggestions from Claude sessions show as dashed ghosts; a click on one opens Skip and Accept (still/CALENDAR-SUGGESTIONS.md).
   The goal tracker's "Work block · 🎯 A/B" titles are shown exactly as written.
@@ -448,6 +448,9 @@ div.month>.mbar.out{opacity:.4}
    so no row moves (measured at 375 wide in calendar-wind-down.e2e.mjs). */
 .rt{flex:none;border:1px solid var(--line);border-radius:14px;background:var(--raise);overflow:hidden}
 .rt-h{margin:0;padding:10px 14px 8px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--soft)}
+/* the Morning Routine's sunrise line under the heading (slice 02): a recommendation only, plain and quiet */
+.rt-sun{margin:-4px 0 0;padding:0 14px 8px;font-size:13px;line-height:18px;color:var(--soft)}
+.rt-sun+.rt-sun{margin-top:-6px}
 .rt-row{display:flex;align-items:center;gap:2px;min-height:48px;border-top:1px solid var(--line)}
 .rt-box{flex:none;display:grid;place-items:center;width:44px;height:48px;margin:0;padding:0;border:0;background:none;-webkit-tap-highlight-color:transparent}
 .rt-box::before{content:"";box-sizing:border-box;width:22px;height:22px;border-radius:50%;border:2px solid var(--soft);background:transparent}
@@ -1287,7 +1290,7 @@ if (TOUCH) for (const g of ["gesturestart", "gesturechange"]) document.addEventL
    which shows this build, the phone's answers and a log of every day change with its cause. Until then CalHook.on is
    null and diag() does nothing. BUILD names this copy of the page, so a screenshot proves which copy ran: change it on
    every change to this page or calendar-readout.js (the date plus a letter). */
-const BUILD = "2026-12-02a wind down list";
+const BUILD = "2026-12-03a morning list, synced ticks";
 const CalHook = window.CalHook = { BUILD, on: null };
 const diag = (kind, msg) => { if (CalHook.on) CalHook.on(kind, msg); };
 /* The iPhone home screen app's fit (2026-11-12): html.hs in a home screen app on touch, html.hsfill and --hsgap when
@@ -2140,8 +2143,11 @@ function placeMonthBars() {
 /* ---------- the Wind Down checklist on the block (calendar routines slice 01, Junyan 2026-12-02) ----------
    "can it be inside the calendar when i click on the actual block? I'm decommisioning the day quest"; "I also want the end of day deathbed
    question to be on the block (move it over)"; wd3: no prana. A Wind Down block (his own or suggested, by its title: C.routineOf) shows
-   C.WIND_DOWN as a checklist on the computer panel and the phone sheet. Ticks are kept on this device per night (localStorage
-   "cal-routine-ticks", C.tickRoutine), since the calendar has no synced store of its own (rt1). A tick changes the row in place, never
+   C.WIND_DOWN as a checklist on the computer panel and the phone sheet; a Morning Routine block shows C.MORNING under its sunrise line
+   (slice 02, C.routineHead). Ticks of both lists are kept per day in Day Quest's synced state, calTicks (rt1, Junyan 2026-12-03: "1 yes, let
+   the calendar use the same server storage"): this device's copy in localStorage "cal-routine-ticks" draws at once, and rtSync reads the
+   server, merges row by row (C.tickPatch, the later change wins) and sends only the ticks, so a tick never undoes a newer deathbed
+   answer. Signed out or offline, a tick stays on the device and goes up with the next sync. A tick changes the row in place, never
    the panel, so typing elsewhere is kept. Row 5's text opens the guided deathbed sitting moved from Day Quest (quest-night.js): three
    things to look at, a one-minute timer, "Was today worthwhile?" with three answers and a line; the answer is saved where Day Quest kept it,
    night[date].bed in its synced state (GET then POST /quest/state, C.bedState). */
@@ -2152,16 +2158,19 @@ const RT_ANSWERS = [
   ["no", "Not really", "That is honest, and useful. What is one small thing you would change tomorrow?"],
 ];
 /* the sitting's state for the block on screen: open or not, seconds left, the answer and line (read from the server when it opens) */
-const RT = { night: null, open: false, left: null, timer: null, bed: null, loaded: false, q: Promise.resolve(), kept: "", saving: false };
+const RT = { night: null, list: null, open: false, left: null, timer: null, bed: null, loaded: false, q: Promise.resolve(), kept: "", saving: false,
+  syncT: null, syncing: 0, warned: "" };
 const rtAll = () => { try { return JSON.parse(store.get(RTK) || "{}"); } catch { return {}; } };
-function rtStop() { clearInterval(RT.timer); Object.assign(RT, { night: null, open: false, left: null, timer: null, bed: null, loaded: false, kept: "", saving: false }); }
+function rtStop() { clearInterval(RT.timer); Object.assign(RT, { night: null, list: null, open: false, left: null, timer: null, bed: null, loaded: false, kept: "", saving: false }); }
 function rtHtml(ev) {
   const list = ev && !ev.allDay && !ev.isNew && ev.s ? C.routineOf(ev.title) : null;
-  if (list !== "wind") return "";
-  const night = C.nightOf(ev.s, S.tz), ticks = C.routineTicks(rtAll(), night, list);
-  if (RT.night !== night) { rtStop(); RT.night = night; }
-  const rows = C.WIND_DOWN.map((r) => `<div class="rt-row${ticks[r.id] ? " done" : ""}" data-rt="${r.id}"><button type="button" class="rt-box" role="checkbox" aria-checked="${!!ticks[r.id]}" aria-label="${esc(r.t)}"></button><button type="button" class="rt-t"${r.bed ? ` data-rtbed aria-expanded="${RT.open}"` : ""}>${esc(r.t)}</button></div>${r.bed && RT.open ? rtBedHtml() : ""}`).join("");
-  return `<div class="rt" data-night="${night}" data-list="${list}"><p class="rt-h">Wind Down</p>${rows}</div>`;
+  if (!list) return "";
+  // the block's day: Wind Down's night (a start after midnight is still the night before), the Morning Routine's own day
+  const night = list === "wind" ? C.nightOf(ev.s, S.tz) : C.wall(ev.s, S.tz).day, ticks = C.routineTicks(rtAll(), night, list);
+  if (RT.night !== night || RT.list !== list) { rtStop(); RT.night = night; RT.list = list; setTimeout(rtSync, 0); }   // a new block: read the server's ticks
+  const h = C.routineHead(ev, S.tz);
+  const rows = C.ROUTINE_LISTS[list].map((r) => `<div class="rt-row${ticks[r.id] ? " done" : ""}" data-rt="${r.id}"><button type="button" class="rt-box" role="checkbox" aria-checked="${!!ticks[r.id]}" aria-label="${esc(r.t)}"></button><button type="button" class="rt-t"${r.bed ? ` data-rtbed aria-expanded="${RT.open}"` : ""}>${esc(r.t)}</button></div>${r.bed && RT.open ? rtBedHtml() : ""}`).join("");
+  return `<div class="rt" data-night="${night}" data-list="${list}"><p class="rt-h">${esc(h.title)}</p>${h.lines.map((l) => `<p class="rt-sun">${esc(l)}</p>`).join("")}${rows}</div>`;
 }
 function rtBedHtml() {
   const bed = RT.bed || {}, pick = RT_ANSWERS.find((a) => a[0] === bed.answer);
@@ -2188,8 +2197,44 @@ function rtPaint() {
 }
 function rtTick(row, on) {
   const box = $("#pbody .rt"); if (!box) return;
-  store.set(RTK, JSON.stringify(C.tickRoutine(rtAll(), box.dataset.night, box.dataset.list, row.dataset.rt, on)));
+  store.set(RTK, JSON.stringify(C.tickRoutine(rtAll(), box.dataset.night, box.dataset.list, row.dataset.rt, on, Date.now())));
   row.classList.toggle("done", on); row.querySelector(".rt-box").setAttribute("aria-checked", String(on));
+  if (!authed()) { if (RT.warned !== "signin") { RT.warned = "signin"; toast("Sign in to keep your ticks on all your devices"); } return; }   // kept here (said once); it goes up once signed in
+  clearTimeout(RT.syncT); RT.syncT = setTimeout(() => { RT.syncT = null; rtSync(); }, 600);   // quick ticks go up as one save
+}
+/** A tick save waiting or running (the browser tests wait for none). */
+const rtBusy = () => !!RT.syncT || RT.syncing > 0;
+/** Show the open checklist's ticks from this device's copy, row by row in place (a sync brought the other device's). */
+function rtShowTicks() {
+  const box = $("#pbody .rt"); if (!box) return;
+  const ticks = C.routineTicks(rtAll(), box.dataset.night, box.dataset.list);
+  for (const row of box.querySelectorAll(".rt-row")) { const on = !!ticks[row.dataset.rt]; row.classList.toggle("done", on); row.querySelector(".rt-box").setAttribute("aria-checked", String(on)); }
+}
+/** One sync of the ticks with Day Quest's state, in the same line as the deathbed saves (RT.q): read the server's copy, merge this device's
+    in row by row, keep the result here, and send only the ticks when the server lacks something. A failure keeps the ticks here for the
+    next sync and says so once. */
+function rtSync() {
+  if (!authed()) return Promise.resolve(false);
+  RT.syncing++;
+  return (RT.q = RT.q.then(async () => {
+    try {
+      const keep = RT.night;   // the open block's day stays, however old
+      // read, merge, send; then read again: a save from the other device between our read and our send can take calTicks
+      // whole on the server (its merge keeps the newer copy), so a tick it dropped is sent again (at most 3 rounds)
+      for (let round = 0; round < 3; round++) {
+        const srv = await api("/quest/state"), p = C.tickPatch(srv, rtAll(), Date.now(), keep);
+        // ticks made while this ran are kept: merge what came back into what is here now
+        store.set(RTK, JSON.stringify(C.mergeTicks(rtAll(), p ? p.ticks : srv && srv.calTicks, keep)));
+        rtShowTicks();
+        if (!p) break;
+        await send("/quest/state", "POST", p.body);
+      }
+      RT.warned = ""; return true;
+    } catch (e) {
+      if (!RT.warned) { RT.warned = e.message; toast("Ticks kept on this device, not saved yet: " + e.message, { bad: true }); }
+      return false;
+    } finally { RT.syncing--; }
+  }));
 }
 /** The saved answer for this night, read once when the sitting opens. */
 async function rtLoad() {
@@ -4521,6 +4566,9 @@ function setup() {
   wireSwipe($("#view")); wirePinch($("#view")); wirePacking(); tripWire(); dlWire();
   addEventListener("resize", function onResize() { size(); placeMonthBars(); });
   addEventListener("focus", () => { if (S.tab !== "event" && authed()) { refresh(); loadSide(); } });
+  // an open Wind Down or Morning Routine block reads the other device's ticks when the page comes back (rt1)
+  const rtBack = () => { if (!document.hidden && $("#pbody .rt")) rtSync(); };
+  addEventListener("focus", rtBack); document.addEventListener("visibilitychange", rtBack);
   setInterval(() => { showLook(); tickNow(); if (S.tab === "now" && S.page === "cal" && !dragging) paintPanel(); renderRail(); }, 30000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) showLook(); });
   document.addEventListener("visibilitychange", () => { if (document.hidden) sgFlush(); });

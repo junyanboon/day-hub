@@ -55,6 +55,9 @@ if (process.env.DEV_CANEY_TODAY) events.push(E(0, 2, 0, 3, 0, "Her early plan", 
 /* DEV_CANEY_ALLDAY=1 (oc2, 2026-11-29): an all-day event of hers on a day with no other all-day pill, so her pill shows by itself (the one on day 3 sits behind "2 more") */
 if (process.env.DEV_CANEY_ALLDAY) events.push(A(1, 1, "Caney at her mom's", "caney"));
 if (NO_WIND) events = events.filter((x) => x.title !== "Wind down" && x.title !== "Morning Yoga");
+/* DEV_MORNING=1 (calendar routines slice 02): his own Morning Routine tomorrow at 8:00 (after the December sunrise, about 7:30) and the day
+   after at 6:30 (before it), for the sunrise line and the morning checklist */
+if (process.env.DEV_MORNING) events.push(E(1, 8, 0, 8, 45, "Morning Routine"), E(2, 6, 30, 7, 15, "Morning Routine"));
 let sugg = [{ id: "sg_1", status: "open", title: "Pack for FICTION stay", start: at(2, 19), end: at(2, 20), calId: "joint", by: "Desk Hand session", why: "You drive out at 10:30 Friday" }];
 /* DEV_ALLDAY_BARS=1 (wf22, 2026-11-29, all-day events over several days draw as one bar): his "Montreal trip" over today and the next
    two days, Caney's "Caney at her sister's" over the last two of those, a one-day "Pay hydro" on today, and a Suggested all-day

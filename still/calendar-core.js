@@ -784,27 +784,102 @@
     { id: "quiet", t: "Quiet until bed: reading or stretching, no screens" },
     { id: "asleep", t: "Fall asleep in awareness" },
   ];
-  /** The checklist a block opens, by its title: "wind" for Wind Down (or Bedtime), else null. Never Sleep, which shares Wind Down's kind. */
-  const routineOf = (title) => (RX_WIND.test(title || "") && !RX_SLEEP.test(title || "") ? "wind" : null);
+  /* The Morning Routine list (calendar routines slice 02, Junyan 2026-12-02: "wd4 (morning list too): yes"; "19, 20 , 21, 22, 23, 24, 33"):
+     his picks from the same Isha cards, in the spec's wording and order. No prana (wd3). */
+  const MORNING = [
+    { id: "smile", t: "Wake up with a smile" },
+    { id: "hands", t: "Rub your hands on waking" },
+    { id: "right", t: "Get up on your right side" },
+    { id: "copper", t: "Drink the copper water" },
+    { id: "honey", t: "Honey in warm water" },
+    { id: "neem", t: "Neem and turmeric" },
+    { id: "quote", t: "Read Sadhguru's daily quote" },
+  ];
+  const ROUTINE_LISTS = { wind: WIND_DOWN, morning: MORNING };
+  /** The checklist a block opens, by its title: "wind" for Wind Down (or Bedtime), "morning" for Morning Routine, else null. Never Sleep,
+      which shares Wind Down's kind. */
+  const routineOf = (title) => {
+    const t = title || "";
+    if (RX_WIND.test(t) && !RX_SLEEP.test(t)) return "wind";
+    return RX_MORNING.test(t) && !RX_SLEEP.test(t) ? "morning" : null;
+  };
+  const ROUTINE_TITLE = { wind: "Wind Down", morning: "Morning Routine" };
+  /** The checklist's heading for a block: {title, lines}, or null for a block with no checklist. A Morning Routine adds its own day's sunrise
+      ("Sunrise 7:32 AM", sunTimes at the calendar zone's city) and "Starts after sunrise" when it starts after the minute shown. A recommendation
+      only (Junyan: "17 maybe make a recommendation on the morning routine to show the sunrise time"): nothing is moved. */
+  function routineHead(ev, tz) {
+    const list = routineOf(ev && ev.title);
+    if (!list) return null;
+    const lines = [];
+    if (list === "morning" && ev.s != null) {
+      const w = wall(ev.s, tz), rise = sunTimes(w.day, placeOf(tz)).rise;
+      if (rise != null) {
+        const r = wall(rise, tz);
+        lines.push("Sunrise " + clock(r.min));
+        if (r.day === w.day && w.min > r.min) lines.push("Starts after sunrise");
+      }
+    }
+    return { title: ROUTINE_TITLE[list], lines };
+  }
   /** The night a block belongs to: the day it starts, less 4 hours, so a start after midnight is still the night before (Day Quest's game day, gameYmd). */
   const nightOf = (ms, tz) => wall(ms - 4 * 3600000, tz).day;
   const RT_NIGHTS = 14;
   const isObj = (x) => !!x && typeof x === "object" && !Array.isArray(x);
-  /** That night's ticks for a list, {rowId: true}, from what is stored ({night: {list: {rowId: true}}}); junk reads as none. */
-  function routineTicks(all, night, list) {
-    const n = isObj(all) && isObj(all[night]) ? all[night][list] : null;
-    return isObj(n) ? { ...n } : {};
-  }
-  /** A tick (on) or untick: a new copy of what is stored, keeping RT_NIGHTS nights: this one and the newest others. */
-  function tickRoutine(all, night, list, id, on) {
+  /* Ticks are kept in Day Quest's synced state (rt1, Junyan 2026-12-03: "1 yes, let the calendar use the same server storage"), at calTicks:
+     {day: {list: {rowId: {on, at}}}}, one store for both lists. Every row keeps when it last changed (at, ms), and an untick is kept as
+     {on: false} rather than dropped, so two devices merge row by row and the later change wins (mergeTicks). Slice 01 kept {rowId: true} on
+     the device: read as ticked with no time, so any timed change beats it. */
+  const tickRow = (v) => (v === true ? { on: true, at: 0 } : isObj(v) && typeof v.on === "boolean" ? { on: v.on, at: +v.at || 0 } : null);
+  /** A clean copy of a tick store: rows read by tickRow, junk dropped. */
+  function cleanTicks(all) {
     const out = {};
-    for (const [k, v] of Object.entries(isObj(all) ? all : {})) if (isObj(v)) out[k] = { ...v };
-    const ticks = routineTicks(out, night, list);
-    if (on) ticks[id] = true; else delete ticks[id];
-    out[night] = { ...(out[night] || {}), [list]: ticks };
-    // the night just ticked always stays; of the others, the newest RT_NIGHTS - 1 (an old block ticked never loses its own tick)
-    for (const k of Object.keys(out).filter((k) => k !== night).sort().slice(0, -(RT_NIGHTS - 1) || undefined)) delete out[k];
+    for (const [d, lists] of Object.entries(isObj(all) ? all : {})) {
+      if (!isObj(lists)) continue;
+      for (const [l, rows] of Object.entries(lists)) {
+        if (!isObj(rows)) continue;
+        for (const [id, v] of Object.entries(rows)) { const r = tickRow(v); if (r) ((out[d] ||= {})[l] ||= {})[id] = r; }
+      }
+    }
     return out;
+  }
+  /** That day's ticks for a list, {rowId: true}, from a tick store; junk reads as none. */
+  function routineTicks(all, night, list) {
+    const n = isObj(all) && isObj(all[night]) ? all[night][list] : null, out = {};
+    if (isObj(n)) for (const [id, v] of Object.entries(n)) { const r = tickRow(v); if (r && r.on) out[id] = true; }
+    return out;
+  }
+  /** Keep the newest RT_NIGHTS days of a store, and always `keep` (the day just ticked, so an old block never loses its own tick). */
+  function pruneTicks(out, keep) {
+    for (const k of Object.keys(out).filter((k) => k !== keep).sort().slice(0, -(keep ? RT_NIGHTS - 1 : RT_NIGHTS) || undefined)) delete out[k];
+    return out;
+  }
+  /** A tick (on) or untick at time `at` (ms): a new copy of the store, the input left as it was. */
+  function tickRoutine(all, night, list, id, on, at = 0) {
+    const out = cleanTicks(all);
+    ((out[night] ||= {})[list] ||= {})[id] = { on: !!on, at: +at || 0 };
+    return pruneTicks(out, night);
+  }
+  /** Two tick stores as one: row by row the later change wins (b on a tie), the newest RT_NIGHTS days kept, and the day
+      `keep` (the open block's) whatever its age. */
+  function mergeTicks(a, b, keep = null) {
+    const out = cleanTicks(a);
+    for (const [d, lists] of Object.entries(cleanTicks(b)))
+      for (const [l, rows] of Object.entries(lists))
+        for (const [id, r] of Object.entries(rows)) {
+          const mine = out[d] && out[d][l] && out[d][l][id];
+          if (!mine || r.at >= mine.at) ((out[d] ||= {})[l] ||= {})[id] = r;
+        }
+    return pruneTicks(out, keep || null);
+  }
+  const canonJ = (x) => (Array.isArray(x) ? "[" + x.map(canonJ).join(",") + "]"
+    : isObj(x) ? "{" + Object.keys(x).sort().map((k) => JSON.stringify(k) + ":" + canonJ(x[k])).join(",") + "}" : JSON.stringify(x));
+  /** One sync of the ticks with the server copy just read (srv): {ticks, body} where ticks is this device's store merged with the server's
+      and body is what to POST to /quest/state, or null when the server already has it all. The body holds only ts, xp and calTicks, so the
+      server's merge keeps everything else it has (a newer deathbed answer included); ts moves past the server's so calTicks is taken. */
+  function tickPatch(srv, local, now, keep = null) {
+    const s = isObj(srv) ? srv : {}, have = mergeTicks({}, s.calTicks, keep), ticks = mergeTicks(local, s.calTicks, keep);
+    if (canonJ(ticks) === canonJ(have)) return null;
+    return { ticks, body: { ts: Math.max(now, (+s.ts || 0) + 1), xp: typeof s.xp === "number" ? s.xp : 0, calTicks: ticks } };
   }
   const BED_ANSWERS = ["yes", "partly", "no"];
   /** The deathbed answer, saved where Day Quest saved it (quest.html openNight onBed): G.night[night].bed = {answer, line, at} in the synced
@@ -817,11 +892,12 @@
     const out = { ...s, ts: Math.max(now, (+s.ts || 0) + 1), xp: typeof s.xp === "number" ? s.xp : 0,
       night: { ...nights, [night]: { ...(isObj(nights[night]) ? nights[night] : {}), bed: { answer: bed.answer, line: String(bed.line || "").trim().slice(0, 500), at } } } };
     if (isObj(s.day) && s.day.date === night && !s.day.deathbed) out.day = { ...s.day, deathbed: at };
+    delete out.calTicks;   // the ticks are not sent back with the answer, so a newer tick from the other device is never undone (rt1)
     return out;
   }
 
   root.CalCore = { wall, instant, offset, addDays, dowOf, weekStart, isoWeek, addMonths, monthKey, monthsFor,
-    WIND_DOWN, routineOf, nightOf, routineTicks, tickRoutine, bedState,
+    WIND_DOWN, MORNING, ROUTINE_LISTS, routineOf, routineHead, nightOf, routineTicks, tickRoutine, mergeTicks, tickPatch, bedState,
     KINDS, MODES, modeOf, guessKind, kindOf, layout, pieces, coversDay, manyDays, allDayRows, dayFull, DAY_FROM, DAY_TO, routineBlocks, fitSleep, mealBlocks, veggieSlot, fitNewEvent, placeSuggestions, PLACE_MIN, mealIcon, MEALS, ROUTINE, BEDTIME, bedtimeOf, nightIcon, floats, floatPiece, tailHours, orderBetween, groupOf, dropTask, blockMinutes, hm, dur, SWIPE, swipeLock, swipeCommit, HOUR, pinchHeight, hourMin, pinchMinute, pinchScroll, cardFit, cardTime, startHour, LOOKS, lookId, startLook, LOOK_RESET, placeOf, sunTimes, sunHalf, lookFace, tripCards, tripLinks, homeFit, homeShift,
     sheetForm, sheetWhen, sheetPatch, locationPatch, sheetLength, sheetLen, sheetStart, sheetEnd, sheetDay, sheetEndDay, sheetAllDay, notesRich, notesText, dayText, clock, toMin };
 })(typeof window !== "undefined" ? window : globalThis);
