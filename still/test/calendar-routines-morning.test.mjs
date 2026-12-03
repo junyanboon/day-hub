@@ -184,3 +184,30 @@ test("ticks sync: only the newest 14 days are kept, and junk reads as nothing", 
   for (const bad of [null, "x", [], { "2026-12-03": "x" }, { "2026-12-03": { morning: { smile: "yes" } } }])
     assert.deepEqual(J(C.routineTicks(C.mergeTicks(bad, {}), "2026-12-03", "morning")), {});
 });
+
+test("ticks sync: two devices read before either saves; the save that loses is found by the check after it and sent again", () => {
+  const D = "2026-12-03";
+  let srv = SRV();
+  const mac = C.tickRoutine({}, D, "morning", "smile", true, T0), phone = C.tickRoutine({}, D, "morning", "copper", true, T0 + 10);
+  const pMac = C.tickPatch(srv, mac, T0 + 1000), pPhone = C.tickPatch(srv, phone, T0 + 900);   // both read the same old copy
+  srv = post(srv, pPhone.body);
+  srv = post(srv, pMac.body);   // the computer's newer ts takes calTicks whole: the phone's tick is gone from the server
+  assert.deepEqual(J(C.routineTicks(srv.calTicks, D, "morning")), { smile: true });
+  // the phone's check after its save sees the server lacks its tick and sends again
+  const again = C.tickPatch(srv, C.mergeTicks(phone, pPhone.ticks), T0 + 2000);
+  assert.ok(again, "the check after the save finds the lost tick");
+  srv = post(srv, again.body);
+  assert.deepEqual(J(C.routineTicks(srv.calTicks, D, "morning")), { smile: true, copper: true });
+  assert.equal(C.tickPatch(srv, again.ticks, T0 + 3000), null, "and then nothing is left to send");
+});
+
+test("ticks sync: the open block's day is kept through a merge, even when the server holds 14 newer days", () => {
+  let srvTicks = {};
+  for (let i = 0; i < 14; i++) srvTicks = C.tickRoutine(srvTicks, `2026-12-${String(i + 10).padStart(2, "0")}`, "wind", "lamp", true, T0);
+  const all = C.tickRoutine({}, "2026-11-20", "morning", "smile", true, T0);   // an old block he opened and ticked on this device
+  assert.deepEqual(J(C.routineTicks(C.mergeTicks(all, srvTicks, "2026-11-20"), "2026-11-20", "morning")), { smile: true });
+  assert.equal(Object.keys(C.mergeTicks(all, srvTicks, "2026-11-20")).length, 14);
+  const p = C.tickPatch({ ...SRV(), calTicks: srvTicks }, all, T0 + 1000, "2026-11-20");
+  assert.deepEqual(J(C.routineTicks(p.ticks, "2026-11-20", "morning")), { smile: true });
+  assert.deepEqual(J(C.routineTicks(p.body.calTicks, "2026-11-20", "morning")), { smile: true });
+});

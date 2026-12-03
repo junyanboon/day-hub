@@ -51,7 +51,7 @@
   first paint). Two more were dropped on 2026-11-29 (wf23); a device that saved one of them opens in Studio.
   Each type's helper and page are later tickets (034 to 043); until then a type page lists its next blocks.
 
-  Backend: still-api /planner/* (src/planner.mjs, planner-tasks.mjs, suggestions.mjs), gated by the
+  Backend: still-api /planner/* (src/planner.mjs, planner-tasks.mjs, suggestions.mjs), and /quest/state for the routine ticks (calTicks, rt1), gated by the
   Day Quest pairing code (localStorage "quest-key", header X-Quest-Key).
   Suggestions from Claude sessions show as dashed ghosts; a click on one opens Skip and Accept (still/CALENDAR-SUGGESTIONS.md).
   The goal tracker's "Work block · 🎯 A/B" titles are shown exactly as written.
@@ -2199,7 +2199,7 @@ function rtTick(row, on) {
   const box = $("#pbody .rt"); if (!box) return;
   store.set(RTK, JSON.stringify(C.tickRoutine(rtAll(), box.dataset.night, box.dataset.list, row.dataset.rt, on, Date.now())));
   row.classList.toggle("done", on); row.querySelector(".rt-box").setAttribute("aria-checked", String(on));
-  if (!authed()) { toast("Sign in to keep your ticks on all your devices"); return; }   // kept here; it goes up once signed in
+  if (!authed()) { if (RT.warned !== "signin") { RT.warned = "signin"; toast("Sign in to keep your ticks on all your devices"); } return; }   // kept here (said once); it goes up once signed in
   clearTimeout(RT.syncT); RT.syncT = setTimeout(() => { RT.syncT = null; rtSync(); }, 600);   // quick ticks go up as one save
 }
 /** A tick save waiting or running (the browser tests wait for none). */
@@ -2218,11 +2218,17 @@ function rtSync() {
   RT.syncing++;
   return (RT.q = RT.q.then(async () => {
     try {
-      const srv = await api("/quest/state"), p = C.tickPatch(srv, rtAll(), Date.now());
-      // ticks made while this ran are kept: merge what came back into what is here now
-      store.set(RTK, JSON.stringify(C.mergeTicks(rtAll(), p ? p.ticks : srv && srv.calTicks)));
-      rtShowTicks();
-      if (p) await send("/quest/state", "POST", p.body);
+      const keep = RT.night;   // the open block's day stays, however old
+      // read, merge, send; then read again: a save from the other device between our read and our send can take calTicks
+      // whole on the server (its merge keeps the newer copy), so a tick it dropped is sent again (at most 3 rounds)
+      for (let round = 0; round < 3; round++) {
+        const srv = await api("/quest/state"), p = C.tickPatch(srv, rtAll(), Date.now(), keep);
+        // ticks made while this ran are kept: merge what came back into what is here now
+        store.set(RTK, JSON.stringify(C.mergeTicks(rtAll(), p ? p.ticks : srv && srv.calTicks, keep)));
+        rtShowTicks();
+        if (!p) break;
+        await send("/quest/state", "POST", p.body);
+      }
       RT.warned = ""; return true;
     } catch (e) {
       if (!RT.warned) { RT.warned = e.message; toast("Ticks kept on this device, not saved yet: " + e.message, { bad: true }); }

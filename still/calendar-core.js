@@ -859,8 +859,9 @@
     ((out[night] ||= {})[list] ||= {})[id] = { on: !!on, at: +at || 0 };
     return pruneTicks(out, night);
   }
-  /** Two tick stores as one: row by row the later change wins (b on a tie), the newest RT_NIGHTS days kept. */
-  function mergeTicks(a, b) {
+  /** Two tick stores as one: row by row the later change wins (b on a tie), the newest RT_NIGHTS days kept, and the day
+      `keep` (the open block's) whatever its age. */
+  function mergeTicks(a, b, keep = null) {
     const out = cleanTicks(a);
     for (const [d, lists] of Object.entries(cleanTicks(b)))
       for (const [l, rows] of Object.entries(lists))
@@ -868,15 +869,15 @@
           const mine = out[d] && out[d][l] && out[d][l][id];
           if (!mine || r.at >= mine.at) ((out[d] ||= {})[l] ||= {})[id] = r;
         }
-    return pruneTicks(out, null);
+    return pruneTicks(out, keep || null);
   }
   const canonJ = (x) => (Array.isArray(x) ? "[" + x.map(canonJ).join(",") + "]"
     : isObj(x) ? "{" + Object.keys(x).sort().map((k) => JSON.stringify(k) + ":" + canonJ(x[k])).join(",") + "}" : JSON.stringify(x));
   /** One sync of the ticks with the server copy just read (srv): {ticks, body} where ticks is this device's store merged with the server's
       and body is what to POST to /quest/state, or null when the server already has it all. The body holds only ts, xp and calTicks, so the
       server's merge keeps everything else it has (a newer deathbed answer included); ts moves past the server's so calTicks is taken. */
-  function tickPatch(srv, local, now) {
-    const s = isObj(srv) ? srv : {}, have = mergeTicks({}, s.calTicks), ticks = mergeTicks(local, s.calTicks);
+  function tickPatch(srv, local, now, keep = null) {
+    const s = isObj(srv) ? srv : {}, have = mergeTicks({}, s.calTicks, keep), ticks = mergeTicks(local, s.calTicks, keep);
     if (canonJ(ticks) === canonJ(have)) return null;
     return { ticks, body: { ts: Math.max(now, (+s.ts || 0) + 1), xp: typeof s.xp === "number" ? s.xp : 0, calTicks: ticks } };
   }
