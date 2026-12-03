@@ -122,3 +122,11 @@ test("deathbed: only the three answers are taken, and the line is kept short", (
   assert.equal(C.bedState(SRV(), "2026-12-02", { answer: "no", line: "  x  " }, AT).night["2026-12-02"].bed.line, "x");
   assert.equal(C.bedState(SRV(), "2026-12-02", { answer: "no", line: "y".repeat(2000) }, AT).night["2026-12-02"].bed.line.length, 500);
 });
+
+test("ticks: ticking an older night never drops the tick just made (review fix)", () => {
+  let all = {};
+  for (let d = 1; d <= 20; d++) all = C.tickRoutine(all, `2026-11-${String(d).padStart(2, "0")}`, "wind", "lamp", true);
+  all = C.tickRoutine(all, "2026-10-01", "wind", "shower", true);
+  assert.deepEqual(J(C.routineTicks(all, "2026-10-01", "wind")), { shower: true });
+  assert.equal(Object.keys(all).length, 14);
+});

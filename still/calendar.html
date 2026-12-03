@@ -452,8 +452,10 @@ div.month>.mbar.out{opacity:.4}
 .rt-box{flex:none;display:grid;place-items:center;width:44px;height:48px;margin:0;padding:0;border:0;background:none;-webkit-tap-highlight-color:transparent}
 .rt-box::before{content:"";box-sizing:border-box;width:22px;height:22px;border-radius:50%;border:2px solid var(--soft);background:transparent}
 .rt-box[aria-checked="true"]::before{border-color:var(--mine);background:var(--mine) center/14px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M3 7.4l2.6 2.6L11 4.6' fill='none' stroke='%230e1015' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
-.rt-t{flex:1;min-width:0;display:flex;align-items:center;gap:8px;min-height:48px;margin:0;padding:8px 14px 8px 0;border:0;background:none;color:var(--ink);font-size:15px;line-height:20px;text-align:left;-webkit-tap-highlight-color:transparent}
-.rt-t[data-rtbed]::after{content:"\2304";flex:none;margin-left:auto;color:var(--faint);font-size:16px;line-height:20px;text-decoration:none}
+.rt-t{position:relative;flex:1;min-width:0;display:flex;align-items:center;gap:8px;min-height:48px;margin:0;padding:8px 14px 8px 0;border:0;background:none;color:var(--ink);font-size:15px;line-height:20px;text-align:left;-webkit-tap-highlight-color:transparent}
+/* the chevron sits out of the flow, so a ticked row's line-through does not strike it */
+.rt-t[data-rtbed]{padding-right:38px}
+.rt-t[data-rtbed]::after{content:"\2304";position:absolute;right:14px;top:50%;transform:translateY(-50%);color:var(--faint);font-size:16px;line-height:20px}
 .rt-t[aria-expanded="true"]::after{content:"\2303"}
 .rt-row.done .rt-t{color:var(--faint);text-decoration:line-through;text-decoration-color:var(--faint)}
 .rt-bed{padding:4px 14px 14px 46px;border-top:1px solid var(--hair);font-size:14px;line-height:1.45;color:var(--ink)}
@@ -2150,9 +2152,9 @@ const RT_ANSWERS = [
   ["no", "Not really", "That is honest, and useful. What is one small thing you would change tomorrow?"],
 ];
 /* the sitting's state for the block on screen: open or not, seconds left, the answer and line (read from the server when it opens) */
-const RT = { night: null, open: false, left: null, timer: null, bed: null, loaded: false, q: Promise.resolve(), kept: "" };
+const RT = { night: null, open: false, left: null, timer: null, bed: null, loaded: false, q: Promise.resolve(), kept: "", saving: false };
 const rtAll = () => { try { return JSON.parse(store.get(RTK) || "{}"); } catch { return {}; } };
-function rtStop() { clearInterval(RT.timer); Object.assign(RT, { night: null, open: false, left: null, timer: null, bed: null, loaded: false, kept: "" }); }
+function rtStop() { clearInterval(RT.timer); Object.assign(RT, { night: null, open: false, left: null, timer: null, bed: null, loaded: false, kept: "", saving: false }); }
 function rtHtml(ev) {
   const list = ev && !ev.allDay && !ev.isNew && ev.s ? C.routineOf(ev.title) : null;
   if (list !== "wind") return "";
@@ -2174,7 +2176,7 @@ function rtBedHtml() {
     <div class="rt-ans">${RT_ANSWERS.map(([k, l]) => `<button type="button" data-bed="${k}" class="${bed.answer === k ? "on" : ""}" aria-pressed="${bed.answer === k}">${l}</button>`).join("")}</div>
     ${pick ? `<div class="rt-hint">${esc(pick[2])}</div>
       <textarea id="rtBedLine" rows="2" placeholder="A line, if you want to keep it">${esc(bed.line || "")}</textarea>
-      <div class="rt-act"><button type="button" class="btn pri" id="rtBedSave">${esc(RT.kept || "Keep it")}</button></div>` : ""}
+      <div class="rt-act"><button type="button" class="btn pri" id="rtBedSave"${RT.saving ? " disabled" : ""}>${esc(RT.saving ? "Saving…" : RT.kept || "Keep it")}</button></div>` : ""}
   </div>`;
 }
 /** Redraw the checklist in place (the sitting opened, a timer ended, an answer came back), keeping what is typed in the line. */
@@ -2199,6 +2201,7 @@ async function rtLoad() {
 /** Save the answer and line (one save at a time, in order): read the server's copy, change that night's bed, send it back. true when it landed. */
 function rtSave() {
   const night = RT.night, bed = { ...RT.bed };
+  if (!authed()) { toast("Sign in to save the deathbed answer", { bad: true }); return Promise.resolve(false); }
   return (RT.q = RT.q.then(async () => {
     try { const srv = await api("/quest/state"); await send("/quest/state", "POST", C.bedState(srv, night, bed, Date.now())); return true; }
     catch (e) { toast("The deathbed answer was not saved: " + e.message, { bad: true }); return false; }
@@ -2206,9 +2209,8 @@ function rtSave() {
 }
 function rtClick(e) {
   const t = e.target, row = t.closest(".rt-row");
-  if (t.closest(".rt-box")) { rtTick(row, !row.classList.contains("done")); return; }
   if (t.closest("[data-rtbed]")) { RT.open = !RT.open; rtPaint(); if (RT.open) rtLoad(); return; }
-  if (t.closest(".rt-t")) { rtTick(row, !row.classList.contains("done")); return; }
+  if (t.closest(".rt-box, .rt-t")) { rtTick(row, !row.classList.contains("done")); return; }
   if (t.closest("#rtMin")) {
     clearInterval(RT.timer); RT.left = 60; rtPaint();
     RT.timer = setInterval(() => {
@@ -2227,8 +2229,13 @@ function rtClick(e) {
   }
   const keep = t.closest("#rtBedSave");
   if (keep) {
-    RT.bed = { ...RT.bed, line: $("#rtBedLine").value }; keep.textContent = "Saving…"; keep.disabled = true;
-    rtSave().then((ok) => { RT.kept = ok ? "Kept ✓" : "Not saved, try again"; const b = $("#rtBedSave"); if (b) { b.textContent = RT.kept; b.disabled = false; } });
+    const night = RT.night;
+    RT.bed = { ...RT.bed, line: $("#rtBedLine").value }; RT.saving = true; keep.textContent = "Saving…"; keep.disabled = true;
+    rtSave().then((ok) => {
+      if (RT.night !== night) return;   // another block opened meanwhile: its button is its own
+      RT.saving = false; RT.kept = ok ? "Kept ✓" : "Not saved, try again";
+      const b = $("#rtBedSave"); if (b) { b.textContent = RT.kept; b.disabled = false; }
+    });
   }
 }
 

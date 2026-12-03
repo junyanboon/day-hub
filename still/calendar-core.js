@@ -795,14 +795,15 @@
     const n = isObj(all) && isObj(all[night]) ? all[night][list] : null;
     return isObj(n) ? { ...n } : {};
   }
-  /** A tick (on) or untick: a new copy of what is stored, keeping only the newest RT_NIGHTS nights. */
+  /** A tick (on) or untick: a new copy of what is stored, keeping RT_NIGHTS nights: this one and the newest others. */
   function tickRoutine(all, night, list, id, on) {
     const out = {};
     for (const [k, v] of Object.entries(isObj(all) ? all : {})) if (isObj(v)) out[k] = { ...v };
     const ticks = routineTicks(out, night, list);
     if (on) ticks[id] = true; else delete ticks[id];
     out[night] = { ...(out[night] || {}), [list]: ticks };
-    for (const k of Object.keys(out).sort().slice(0, -RT_NIGHTS)) delete out[k];
+    // the night just ticked always stays; of the others, the newest RT_NIGHTS - 1 (an old block ticked never loses its own tick)
+    for (const k of Object.keys(out).filter((k) => k !== night).sort().slice(0, -(RT_NIGHTS - 1) || undefined)) delete out[k];
     return out;
   }
   const BED_ANSWERS = ["yes", "partly", "no"];
