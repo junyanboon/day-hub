@@ -58,6 +58,15 @@ if (NO_WIND) events = events.filter((x) => x.title !== "Wind down" && x.title !=
 /* DEV_MORNING=1 (calendar routines slice 02): his own Morning Routine tomorrow at 8:00 (after the December sunrise, about 7:30) and the day
    after at 6:30 (before it), for the sunrise line and the morning checklist */
 if (process.env.DEV_MORNING) events.push(E(1, 8, 0, 8, 45, "Morning Routine"), E(2, 6, 30, 7, 15, "Morning Routine"));
+/* DEV_DINNER=1 (calendar routines slice 03, dinner too close to bed): tomorrow's Dinner is his own at 8:30 to 9:30 pm (an hour before the
+   suggested 10:30 pm Sleep: warns), the day after at 6:30 to 7:30 pm (exactly 3 hours: no warning), and day 3 a short one at 9 to 9:45 pm (warns, a
+   short block). The
+   sample's 6 pm Dinner is taken off those three days. */
+if (process.env.DEV_DINNER) {
+  const late = new Set([1, 2, 3].map((d) => at(d, 18, 0)));
+  events = events.filter((x) => !(x.title === "Dinner" && late.has(x.start)));
+  events.push(E(1, 20, 30, 21, 30, "Dinner", "junyan"), E(2, 18, 30, 19, 30, "Dinner", "junyan"), E(3, 21, 0, 21, 45, "Dinner", "junyan"));
+}
 let sugg = [{ id: "sg_1", status: "open", title: "Pack for FICTION stay", start: at(2, 19), end: at(2, 20), calId: "joint", by: "Desk Hand session", why: "You drive out at 10:30 Friday" }];
 /* DEV_ALLDAY_BARS=1 (wf22, 2026-11-29, all-day events over several days draw as one bar): his "Montreal trip" over today and the next
    two days, Caney's "Caney at her sister's" over the last two of those, a one-day "Pay hydro" on today, and a Suggested all-day
