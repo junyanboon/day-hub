@@ -54,7 +54,7 @@ test("suggestions still work from the event sheet, and Accept or Skip on a phone
   // The Accept and Skip code and its notes are the suggestions piece's, as it went live (day-hub PR 191, his iPhone look, wf31): this file only pins that the Now tab's change left them alone.
   assert.match(html, /const suggDone = \(\) => \{ if \(sheetOn\(\)\) closeSheet\(\); else panel\("now"\); \};/);
   assert.equal(sugg.split('panel("now")').length - 1, 1, "only suggDone names the Now tab: acceptSugg and skipSugg go through it");
-  assert.equal(sugg.split("suggDone();").length - 1, 3, "three uses: Accept (the calendar's own, the server's) and Skip (one line for both kinds)");
+  assert.equal(sugg.split("suggDone();").length - 1, 2, "two uses: Accept (one line for the calendar's own and the server's, since the double-accept guard, 2026-12-02) and Skip (one line for both kinds)");
   for (const s of ['toast("Added to " + calOf(d.suggestion.eventCalId).name)', '"Skipped for today" : "Skipped for that day"', "toast(note, { undo })", 'toast("Added " + done.join(", ")']) assert.ok(sugg.includes(s), `note changed: ${s}`);
   assert.ok(html.includes("const g = S.ev.auto ? findByKey(keyOf(S.ev)) : S.ev;") && html.includes("else acceptSugg(g, { calId: $(\"#pCal\").value, title: $(\"#pTitle\").value.trim() || S.ev.title });"));
   assert.ok(html.includes('else if (t.id === "pSkip") skipSugg(S.ev);'));
