@@ -355,6 +355,33 @@
     return out.sort((a, b) => a.s - b.s);
   }
 
+  /* ---- Sun and soil (calendar routines slice 04; Junyan, 2026-12-02: "32 and 31 have to be made it's own joined block (suggested) in the day";
+     wd11: "wherever possible"; wd12: "yes"). Isha's "Sit in the sun" and "Feet in the soil" as one suggested block: 15 minutes, daylight only
+     (between that day's sunrise and sunset, sunTimes at the calendar zone's city), at mid-morning (10 am) when it is free, else the free daylight
+     time nearest it (the earlier on a tie). Free means clear of everything passed in: his own blocks and the other suggestions' times, so the
+     block is placed last and never makes another suggestion shrink or hide (rank SUN.rank in placeSuggestions). ---- */
+  const SUN = { len: 15, at: 10 * 60, step: 15, rank: 10 };
+  const RX_SUN = /\bsun and soil\b/i;
+  /** Where Sun and soil is suggested on `day`: {key, kind, title, s, e, why, rank} in ms, or null when he already has one that day or no 15 minutes
+      of daylight are free. busy: [{title, s, e}] ms, his own blocks and the other suggestions around that day. opts.place: [lat, lon] in place of
+      the zone's city. */
+  function sunSoilSlot(day, busy, tz, opts = {}) {
+    const M = 60000, len = SUN.len * M, q = SUN.step * M, [d0, d1] = dayBounds(day, tz), want = instant(day, SUN.at, tz);
+    const list = (busy || []).filter((e) => Number.isFinite(e.s) && Number.isFinite(e.e) && e.e > e.s);
+    if (list.some((e) => RX_SUN.test(e.title || "") && e.s >= d0 && e.s < d1)) return null;
+    const sun = sunTimes(day, opts.place || placeOf(tz));
+    const rise = sun.rise != null ? sun.rise : sun.up ? d0 : null, set = sun.rise != null ? sun.set : d1;
+    if (rise == null) return null;
+    // starts on the quarter hours of the daylight, and where a block ends (so a 15 minute gap off the quarter hour still counts)
+    const starts = new Set();
+    for (let t = Math.ceil(rise / q) * q; t + len <= set; t += q) starts.add(t);
+    for (const e of list) if (e.e >= rise && e.e + len <= set) starts.add(e.e);
+    const best = [...starts].sort((a, b) => Math.abs(a - want) - Math.abs(b - want) || a - b).find((t) => !list.some((e) => e.s < t + len && e.e > t));
+    if (best == null) return null;
+    return { key: "sun", kind: "yoga", title: "Sun and soil", s: best, e: best + len, rank: SUN.rank,
+      why: best === want ? "Mid-morning, in daylight" : "Nearest free daylight to 10 am" };
+  }
+
   /* ---- a new event from a click shrinks to fit (Junyan, 2026-11-30, cal5: "if you click on the page it proposes a new event that overlaps the existing
      event. it should shrink to fit into what's there") ----
      start: the clicked time (minutes from midnight, snapped by the page). blocks: [{s, e}] minutes of every block drawn in that column, real ones
@@ -384,7 +411,7 @@
   function placeSuggestions(fixed, sugg) {
     const M = 60000, busy = (fixed || []).filter((x) => x.e > x.s).map((x) => [x.s, x.e]);
     const out = (sugg || []).map((g) => ({ ...g, wantS: g.s, wantE: g.e }));
-    const rank = (o) => PLACE_RANK[o.kind] || 9;
+    const rank = (o) => o.rank || PLACE_RANK[o.kind] || 9;   // o.rank: a block that always goes last (Sun and soil)
     const order = out.slice().sort((a, b) => rank(a) - rank(b) || a.wantS - b.wantS || String(a.id).localeCompare(String(b.id)));
     for (const o of order) {
       let pieces = o.wantE > o.wantS ? [[o.wantS, o.wantE]] : [];
@@ -795,13 +822,19 @@
     { id: "neem", t: "Neem and turmeric" },
     { id: "quote", t: "Read Sadhguru's daily quote" },
   ];
-  const ROUTINE_LISTS = { wind: WIND_DOWN, morning: MORNING };
-  /** The checklist a block opens, by its title: "wind" for Wind Down (or Bedtime), "morning" for Morning Routine, else null. Never Sleep,
+  /* The Sun and soil list (calendar routines slice 04, Junyan 2026-12-02: "32 and 31 have to be made it's own joined block (suggested) in the day"). */
+  const SUN_SOIL = [
+    { id: "sun", t: "Sit in the sun" },
+    { id: "soil", t: "Feet in the soil" },
+  ];
+  const ROUTINE_LISTS = { wind: WIND_DOWN, morning: MORNING, sun: SUN_SOIL };
+  /** The checklist a block opens, by its title: "wind" for Wind Down (or Bedtime), "morning" for Morning Routine, "sun" for Sun and soil, else null. Never Sleep,
       which shares Wind Down's kind: a "Sleep" title has no Wind Down words, so it gets none. A Wind Down that also names sleep ("Wind down
       before sleep") is still a Wind Down and gets the list. */
   const routineOf = (title) => {
     const t = title || "";
     if (RX_WIND.test(t)) return "wind";
+    if (RX_SUN.test(t)) return "sun";
     return RX_MORNING.test(t) && !RX_SLEEP.test(t) ? "morning" : null;
   };
   /* Dinner too close to bed (calendar routines slice 03, Junyan 2026-12-02: "#2 should be set up so that dinner has a warning if it's too close to
@@ -821,7 +854,7 @@
     for (const e of events || []) if (e && !e.allDay && Number.isFinite(e.s) && e.e > ev.s && isSleep(e.title) && nightOf(e.s, tz) === night && (!first || e.s < first.s)) first = e;
     return first && first.s - ev.e < DINNER_GAP ? DINNER_WARN : null;
   }
-  const ROUTINE_TITLE = { wind: "Wind Down", morning: "Morning Routine" };
+  const ROUTINE_TITLE = { wind: "Wind Down", morning: "Morning Routine", sun: "Sun and soil" };
   /** The checklist's heading for a block: {title, lines}, or null for a block with no checklist. A Morning Routine adds its own day's sunrise
       ("Sunrise 7:32 AM", sunTimes at the calendar zone's city) and "Starts after sunrise" when it starts after the minute shown. A recommendation
       only (Junyan: "17 maybe make a recommendation on the morning routine to show the sunrise time"): nothing is moved. */
@@ -915,7 +948,7 @@
   }
 
   root.CalCore = { wall, instant, offset, addDays, dowOf, weekStart, isoWeek, addMonths, monthKey, monthsFor,
-    WIND_DOWN, MORNING, ROUTINE_LISTS, routineOf, routineHead, dinnerWarning, DINNER_WARN, isSleep, nightOf, routineTicks, tickRoutine, mergeTicks, tickPatch, bedState,
+    WIND_DOWN, MORNING, SUN_SOIL, ROUTINE_LISTS, sunSoilSlot, SUN, routineOf, routineHead, dinnerWarning, DINNER_WARN, isSleep, nightOf, routineTicks, tickRoutine, mergeTicks, tickPatch, bedState,
     KINDS, MODES, modeOf, guessKind, kindOf, layout, pieces, coversDay, manyDays, allDayRows, dayFull, DAY_FROM, DAY_TO, routineBlocks, fitSleep, mealBlocks, veggieSlot, fitNewEvent, placeSuggestions, PLACE_MIN, mealIcon, MEALS, ROUTINE, BEDTIME, bedtimeOf, nightIcon, floats, floatPiece, tailHours, orderBetween, groupOf, dropTask, blockMinutes, hm, dur, SWIPE, swipeLock, swipeCommit, HOUR, pinchHeight, hourMin, pinchMinute, pinchScroll, cardFit, cardTime, startHour, LOOKS, lookId, startLook, LOOK_RESET, placeOf, sunTimes, sunHalf, lookFace, tripCards, tripLinks, homeFit, homeShift,
     sheetForm, sheetWhen, sheetPatch, locationPatch, sheetLength, sheetLen, sheetStart, sheetEnd, sheetDay, sheetEndDay, sheetAllDay, notesRich, notesText, dayText, clock, toMin };
 })(typeof window !== "undefined" ? window : globalThis);

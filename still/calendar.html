@@ -1295,7 +1295,7 @@ if (TOUCH) for (const g of ["gesturestart", "gesturechange"]) document.addEventL
    which shows this build, the phone's answers and a log of every day change with its cause. Until then CalHook.on is
    null and diag() does nothing. BUILD names this copy of the page, so a screenshot proves which copy ran: change it on
    every change to this page or calendar-readout.js (the date plus a letter). */
-const BUILD = "2026-12-03b dinner warning";
+const BUILD = "2026-12-03c sun and soil";
 const CalHook = window.CalHook = { BUILD, on: null };
 const diag = (kind, msg) => { if (CalHook.on) CalHook.on(kind, msg); };
 /* The iPhone home screen app's fit (2026-11-12): html.hs in a home screen app on touch, html.hsfill and --hsgap when
@@ -1498,7 +1498,8 @@ function autoGhosts(days, evs) {
   /* ends: a block that is dropped once its end has passed (the night blocks and meals; Domestic and Commute stay, d70 and d68). The drop comes after
      the fitting below, so a past block keeps its room and nothing slides into its place. */
   const add = (b, d, c, ends) => want.push({ id: `auto:${b.key}:${d}`, auto: true, ghost: true, status: "open", allDay: false, calId: c.id, title: b.title, kind: b.kind, k: b.kind,
-    s: b.s, e: b.e, by: "the calendar", why: b.why, ends, ...(b.mode ? { mode: b.mode } : {}) });
+    s: b.s, e: b.e, by: "the calendar", why: b.why, ends, ...(b.mode ? { mode: b.mode } : {}), ...(b.rank ? { rank: b.rank } : {}) });
+  const server = S.sugg.filter((g) => g.status === "open" && !SGCUT.has(g.id) && !ACCEPTING.has(g.id) && !g.allDay).map((g) => ({ s: Date.parse(g.start), e: Date.parse(g.end) }));
   for (const d of days) {
     if (d < t) continue;
     const a = C.instant(d, 0, S.tz), z = C.instant(C.addDays(d, 2), 0, S.tz);   // that day and the next morning only
@@ -1516,13 +1517,19 @@ function autoGhosts(days, evs) {
     for (const b of cmCal ? CalCommute.commuteSuggestions({ day: d, events: mine, remembered: CM.places || [], home: cmHome(), tz: S.tz, now }) : []) {
       if (!skip[`auto:${b.key}:${d}`]) add(b, d, cmCal, false);   // an earlier Commute suggestion stays until the day ends (d68; the rule already drops past days)
     }
+    /* Sun and soil (calendar routines slice 04, Junyan 2026-12-02: "32 and 31 have to be made it's own joined block (suggested) in the day"): 15 minutes
+       of daylight, 10 am when free, else the nearest free daylight time, worked out last against his own blocks, the server's suggestions and every
+       suggestion above, so it never sits on one and never makes one shrink. Same Daily blocks switch; gone once its start passes ("start"). */
+    if (cal && !skip[`auto:sun:${d}`]) {
+      const b = C.sunSoilSlot(d, mine.filter((e) => e.e > a && e.s < z).concat(server, want.filter((w) => w.e > a && w.s < z)), S.tz);
+      if (b) add(b, d, cal, "start");
+    }
   }
   /* Suggestions never overlap (slice 02, C.placeSuggestions): every one is fitted at once, by clock time, round his own blocks and the server's
      suggestions (they keep their time like a real block). Each shows its earliest free piece of 15 minutes or more inside its wanted time, else it is
      not drawn. start and end are the shown time, so Accept saves what he sees. */
-  const server = S.sugg.filter((g) => g.status === "open" && !SGCUT.has(g.id) && !ACCEPTING.has(g.id) && !g.allDay).map((g) => ({ s: Date.parse(g.start), e: Date.parse(g.end) }));
-  return C.placeSuggestions([...mine, ...server], want).filter((g) => !g.hidden && !(g.ends && g.e <= now) && !ACCEPTING.has(g.id))
-    .map(({ ends, ...g }) => ({ ...g, start: new Date(g.s).toISOString(), end: new Date(g.e).toISOString() }));
+  return C.placeSuggestions([...mine, ...server], want).filter((g) => !g.hidden && !(g.ends && (g.ends === "start" ? g.s : g.e) <= now) && !ACCEPTING.has(g.id))
+    .map(({ ends, ...g }) => ({ ...g, ...(ends === "start" ? { goneAt: g.s } : {}), start: new Date(g.s).toISOString(), end: new Date(g.e).toISOString() }));
 }
 /** Studio shifts: timed events on a Staff Scheduling calendar. They sit in the slim rail, not as blocks. */
 const isStaff = (e) => S.rail && !e.ghost && !e.allDay && /staff/i.test(calOf(e.calId).name);
@@ -4588,7 +4595,8 @@ function setup() {
   // an open Wind Down or Morning Routine block reads the other device's ticks when the page comes back (rt1)
   const rtBack = () => { if (!document.hidden && $("#pbody .rt")) rtSync(); };
   addEventListener("focus", rtBack); document.addEventListener("visibilitychange", rtBack);
-  setInterval(() => { showLook(); tickNow(); if (S.tab === "now" && S.page === "cal" && !dragging) paintPanel(); renderRail(); }, 30000);
+  setInterval(() => { showLook(); tickNow(); if ((S.autoG || []).some((g) => g.goneAt && g.goneAt <= Date.now()) && !dragging) render();   // Sun and soil goes once its start passes, no reload
+    if (S.tab === "now" && S.page === "cal" && !dragging) paintPanel(); renderRail(); }, 30000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) showLook(); });
   document.addEventListener("visibilitychange", () => { if (document.hidden) sgFlush(); });
   addEventListener("pagehide", sgFlush);

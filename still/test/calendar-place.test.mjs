@@ -108,7 +108,7 @@ test("placeSuggestions takes no clock and leaves its input alone", () => {
 test("the page: BUILD names this copy, the core file's cache tag moved on, and a suggestion's panel has no Shortened line (Junyan, 2026-11-29: \"dropp that suggested and short from stuff this is obvious to me\")", async () => {
   const { readFileSync } = await import("node:fs");
   const html = readFileSync(new URL("../calendar.html", import.meta.url), "utf8");
-  assert.match(html, /const BUILD = "2026-12-03b dinner warning";/);
+  assert.match(html, /const BUILD = "2026-12-03c sun and soil";/);
   assert.match(html, /<script src="calendar-core\.js\?v=51"><\/script>/);
   assert.doesNotMatch(html, /so nothing overlaps/);
   assert.doesNotMatch(html, /function shortLine/);
