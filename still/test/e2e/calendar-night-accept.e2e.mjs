@@ -69,9 +69,11 @@ try {
 
     // a slow save, accepted twice: each block is posted once
     failPosts = false; posts = [];
+    // the ghosts are looked up BEFORE the first Accept: once it re-renders they leave S.autoG, and a second press on the same ghost must still be ignored
+    await page.evaluate(() => { window.__gs = Object.fromEntries(["wind", "sleep"].map((k) => [k, (S.autoG || []).find((x) => x.id === `auto:${k}:2026-11-27`)])); });
+    check("the ghosts to press twice were found before the first Accept", await page.evaluate(() => !!window.__gs.sleep && !!window.__gs.wind));
     await accept(); await sleep(150);
-    await page.evaluate(() => { const g = (S.autoG || []).find((x) => x.id === "auto:sleep:2026-11-27"); if (g) { acceptSugg(g); acceptSugg(g); } });
-    await page.evaluate(() => { const g = (S.autoG || []).find((x) => x.id === "auto:wind:2026-11-27"); if (g) acceptSugg(g); });
+    await page.evaluate(() => { acceptSugg(window.__gs.sleep); acceptSugg(window.__gs.sleep); acceptSugg(window.__gs.wind); });
     await sleep(3500);
     check("two quick Accepts post each block once", JSON.stringify([...posts].sort()) === JSON.stringify(["Morning Routine", "Sleep", "Wind Down"]), posts.join(", "));
     const evs = await serverEvents();

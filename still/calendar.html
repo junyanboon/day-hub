@@ -2380,7 +2380,9 @@ const suggDone = () => { if (sheetOn()) closeSheet(); else panel("now"); };
 async function acceptSugg(g, over = {}) {
   /* One Accept per suggestion, and per night set: the ghosts stay drawn while the save runs, so a second press would post the night again (2026-12-02).
      They are hidden at once and come back (render below) if the save fails. */
-  const set = g.auto ? nightSet(g) : [g], ids = set.map((x) => x.id);
+  const set = g.auto ? nightSet(g) : [g];
+  /* g.id is always guarded, even once the first Accept has taken the ghosts out of S.autoG and nightSet(g) comes back empty */
+  const ids = [...new Set([g.id, ...set.map((x) => x.id)])];
   if (ids.some((id) => ACCEPTING.has(id))) return;
   for (const id of ids) ACCEPTING.add(id);
   suggDone(); render();
