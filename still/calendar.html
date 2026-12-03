@@ -2385,8 +2385,8 @@ async function acceptSugg(g, over = {}) {
   const ids = [...new Set([g.id, ...set.map((x) => x.id)])];
   if (ids.some((id) => ACCEPTING.has(id))) return;
   for (const id of ids) ACCEPTING.add(id);
-  suggDone(); render();
   try {
+    suggDone(); render();
     if (g.auto) {
       if (set.length < 2) await createEvent({ calId: over.calId || g.calId, title: over.title || g.title, start: g.start, end: g.end, kind: g.kind, ...(g.mode ? { mode: g.mode } : {}) });
       else await acceptNight(set, g, over);
