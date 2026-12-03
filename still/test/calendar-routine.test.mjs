@@ -98,5 +98,5 @@ test("Accept on one night block adds all three for that day (d63)", async () => 
   const { readFileSync } = await import("node:fs");
   const html = readFileSync(new URL("../calendar.html", import.meta.url), "utf8");
   assert.match(html, /const NIGHT = \["wind", "sleep", "morning"\]/);
-  assert.match(html, /return acceptNight\(set, g, over\)/);
+  assert.match(html, /await acceptNight\(set, g, over\)/);
 });

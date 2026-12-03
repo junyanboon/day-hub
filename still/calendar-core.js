@@ -405,6 +405,29 @@
     return out;
   }
 
+  /* ---- Sleep takes the shape between Wind Down and Morning Routine (Junyan, 2026-12-02, d2: "If I move winddown sleep needs to be automatically
+     shrunken (it will always take the shape between winddown and morning routine blocks"). The night's three blocks are matched by title, the same
+     patterns routineCore uses, and by distance, so another night's blocks and a duplicate are never touched. ---- */
+  const NIGHT_NEAR = 12 * 60 * 60000;
+  const isReal = (e) => !e.allDay && !e.recurringEventId && Number.isFinite(e.s) && Number.isFinite(e.e) && e.e > e.s;
+  const nearest = (list, at, from) => list.map((e) => [Math.abs(from(e) - at), e]).filter(([d]) => d <= NIGHT_NEAR).sort((a, b) => a[0] - b[0]).map((x) => x[1])[0];
+  /** Moving or resizing Wind Down or Morning Routine: the change to make to that night's Sleep, or null. events: his timed events {id, calId, title, s, e}
+      in ms; ev: the block being changed (its old times); now: {s, e} its new times. Sleep starts where Wind Down ends and ends where Morning Routine
+      starts, only when all three exist and the result is longer than nothing. Returns {id, calId, start, end} (ISO) or null. */
+  function fitSleep(events, ev, now) {
+    const wind = RX_WIND.test(ev.title), morning = !wind && RX_MORNING.test(ev.title);
+    if (!wind && !morning) return null;
+    const others = events.filter((e) => isReal(e) && !(e.id === ev.id && e.calId === ev.calId));
+    const sleeps = others.filter((e) => RX_SLEEP.test(e.title) && !RX_WIND.test(e.title) && !RX_MORNING.test(e.title));
+    const sleep = wind ? nearest(sleeps, ev.e, (e) => e.s) : nearest(sleeps, ev.s, (e) => e.e);
+    if (!sleep) return null;
+    let from, to;
+    if (wind) { const m = nearest(others.filter((e) => RX_MORNING.test(e.title)), sleep.e, (e) => e.s); if (!m) return null; from = now.e; to = m.s; }
+    else { const w = nearest(others.filter((e) => RX_WIND.test(e.title)), sleep.s, (e) => e.e); if (!w) return null; from = w.e; to = now.s; }
+    if (!(to > from) || (from === sleep.s && to === sleep.e)) return null;
+    return { id: sleep.id, calId: sleep.calId, start: new Date(from).toISOString(), end: new Date(to).toISOString() };
+  }
+
   /* ---- the night blocks float (Junyan, 2026-11-27: "I want it to float directly in the calendar"): Wind Down, Sleep and Morning
      Routine, suggested or accepted, are drawn ONCE, in the column of the day they start, running on past midnight into a
      taller column, like Commute floats before its plan. The next day's column draws nothing for them (no duplicate). ---- */
@@ -749,7 +772,7 @@
   const clock = (min) => { const h = Math.floor(min / 60) % 24; return `${h % 12 || 12}:${String(min % 60).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 
   root.CalCore = { wall, instant, offset, addDays, dowOf, weekStart, isoWeek, addMonths, monthKey, monthsFor,
-    KINDS, MODES, modeOf, guessKind, kindOf, layout, pieces, coversDay, manyDays, allDayRows, dayFull, DAY_FROM, DAY_TO, routineBlocks, mealBlocks, veggieSlot, fitNewEvent, placeSuggestions, PLACE_MIN, mealIcon, MEALS, ROUTINE, BEDTIME, bedtimeOf, nightIcon, floats, floatPiece, tailHours, orderBetween, groupOf, dropTask, blockMinutes, hm, dur, SWIPE, swipeLock, swipeCommit, HOUR, pinchHeight, hourMin, pinchMinute, pinchScroll, cardFit, cardTime, startHour, LOOKS, lookId, startLook, LOOK_RESET, placeOf, sunTimes, sunHalf, lookFace, tripCards, tripLinks, homeFit, homeShift,
+    KINDS, MODES, modeOf, guessKind, kindOf, layout, pieces, coversDay, manyDays, allDayRows, dayFull, DAY_FROM, DAY_TO, routineBlocks, fitSleep, mealBlocks, veggieSlot, fitNewEvent, placeSuggestions, PLACE_MIN, mealIcon, MEALS, ROUTINE, BEDTIME, bedtimeOf, nightIcon, floats, floatPiece, tailHours, orderBetween, groupOf, dropTask, blockMinutes, hm, dur, SWIPE, swipeLock, swipeCommit, HOUR, pinchHeight, hourMin, pinchMinute, pinchScroll, cardFit, cardTime, startHour, LOOKS, lookId, startLook, LOOK_RESET, placeOf, sunTimes, sunHalf, lookFace, tripCards, tripLinks, homeFit, homeShift,
     sheetForm, sheetWhen, sheetPatch, locationPatch, sheetLength, sheetLen, sheetStart, sheetEnd, sheetDay, sheetEndDay, sheetAllDay, notesRich, notesText, dayText, clock, toMin };
 })(typeof window !== "undefined" ? window : globalThis);
 

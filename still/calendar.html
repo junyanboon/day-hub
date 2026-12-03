@@ -1442,7 +1442,7 @@ const bdayChip = (k) => { const n = birthdaysOn(k).length; return n ? `<button c
     locked the pills say only that something is due ("Card payment due"), with no card names. */
 function cardEvents(fromDay, toDay) { return window.Cards ? window.Cards.calEvents(store, fromDay, toDay, today()) : []; }
 function ghosts() {
-  return S.sugg.filter((g) => g.status === "open" && !SGCUT.has(g.id)).map((g) => ({ ...g, ghost: true,
+  return S.sugg.filter((g) => g.status === "open" && !SGCUT.has(g.id) && !ACCEPTING.has(g.id)).map((g) => ({ ...g, ghost: true,
     s: g.allDay ? null : Date.parse(g.start), e: g.allDay ? null : Date.parse(g.end), k: C.kindOf({ title: g.title, kind: g.kind, calName: calOf(g.calId).name }) }))
     .concat(S.autoG);
 }
@@ -1450,6 +1450,8 @@ function ghosts() {
    today and later days from his free time (today's Domestic and Commute suggestions stay after their time has passed, d68 and d70). They are worked out here, not stored: Accept writes the event to his own
    calendar, Skip is kept in this browser for that day (Junyan, 2026-11-21; 2026-11-28, "9 yes"). Settings can turn them off. */
 const RSKIP = "cal-routine-skip";
+/* Ids of suggestions whose Accept is saving (Junyan, 2026-12-02, "2 yes"): they are not drawn and a second Accept is ignored until the save ends. */
+const ACCEPTING = new Set();
 const ownCal = () => S.cals.find((c) => c.writable && c.name === "Junyan") || homeCal();
 function routineSkips() { try { return JSON.parse(store.get(RSKIP) || "{}"); } catch { return {}; } }
 function autoGhosts(days, evs) {
@@ -1485,8 +1487,8 @@ function autoGhosts(days, evs) {
   /* Suggestions never overlap (slice 02, C.placeSuggestions): every one is fitted at once, by clock time, round his own blocks and the server's
      suggestions (they keep their time like a real block). Each shows its earliest free piece of 15 minutes or more inside its wanted time, else it is
      not drawn. start and end are the shown time, so Accept saves what he sees. */
-  const server = S.sugg.filter((g) => g.status === "open" && !SGCUT.has(g.id) && !g.allDay).map((g) => ({ s: Date.parse(g.start), e: Date.parse(g.end) }));
-  return C.placeSuggestions([...mine, ...server], want).filter((g) => !g.hidden && !(g.ends && g.e <= now))
+  const server = S.sugg.filter((g) => g.status === "open" && !SGCUT.has(g.id) && !ACCEPTING.has(g.id) && !g.allDay).map((g) => ({ s: Date.parse(g.start), e: Date.parse(g.end) }));
+  return C.placeSuggestions([...mine, ...server], want).filter((g) => !g.hidden && !(g.ends && g.e <= now) && !ACCEPTING.has(g.id))
     .map(({ ends, ...g }) => ({ ...g, start: new Date(g.s).toISOString(), end: new Date(g.e).toISOString() }));
 }
 /** Studio shifts: timed events on a Staff Scheduling calendar. They sit in the slim rail, not as blocks. */
@@ -1553,6 +1555,17 @@ function askScope(what) {
     m.onclick = (e) => { const b = e.target.closest("button"); if (b || e.target === m) { m.remove(); res(b ? b.dataset.v || null : null); } };
   });
 }
+/** Wind Down or Morning Routine moved or resized (drag or edit): that night's Sleep is set to run from Wind Down's end to Morning Routine's start
+    (C.fitSleep; Junyan, 2026-12-02, d2). Returns the words to show when Sleep could not follow (the move that was saved stands), else null. */
+async function fitSleepTo(ev, fields) {
+  if (ev.allDay || !(fields.start || fields.end)) return null;
+  const now = { s: fields.start ? Date.parse(fields.start) : ev.s, e: fields.end ? Date.parse(fields.end) : ev.e };
+  const a = C.addDays(C.wall(Math.min(ev.s, now.s), S.tz).day, -2), b = C.addDays(C.wall(Math.max(ev.e, now.e), S.tz).day, 2);
+  const fit = C.fitSleep(eventsFor(a, b).filter((e) => !e.ghost), ev, now);
+  if (!fit) return null;
+  try { await send("/planner/event", "PATCH", { calId: fit.calId, id: fit.id, start: fit.start, end: fit.end }); S.months = {}; return null; }
+  catch (e) { return "Sleep did not follow: " + e.message; }
+}
 async function patchEvent(ev, fields, what) {
   let scope = "one";
   if (ev.recurringEventId) { scope = await askScope(what); if (!scope) { render(); return false; } }
@@ -1561,8 +1574,10 @@ async function patchEvent(ev, fields, what) {
   status("Saving…");
   try {
     const d = await send("/planner/event", "PATCH", body);
+    const fitted = scope === "one" ? await fitSleepTo(ev, fields) : null;   // before the cache is dropped, so it reads the times as they were
     if (scope === "all") S.months = {}; else dropMonthsAround(ev.start, fields.start);
     toast(scope === "all" ? "Saved for every repeat" : "Saved to Google Calendar");
+    if (fitted) toast(fitted, { bad: true });   // after the saved note, so the warning is not overwritten
     await refresh(true); return d;
   } catch (e) { status(""); toast(e.message, { bad: true }); render(); return false; }
 }
@@ -2363,10 +2378,24 @@ async function acceptNight(set, g, over) {
 const suggDone = () => { if (sheetOn()) closeSheet(); else panel("now"); };
 /* a Commute's way (walk, drive, transit) goes with it when accepted (cal5, 2026-11-30) */
 async function acceptSugg(g, over = {}) {
-  if (g.auto) { suggDone(); const set = nightSet(g); if (set.length < 2) { await createEvent({ calId: over.calId || g.calId, title: over.title || g.title, start: g.start, end: g.end, kind: g.kind, ...(g.mode ? { mode: g.mode } : {}) }); return; } return acceptNight(set, g, over); }
-  suggDone(); status("Saving…");
-  try { const d = await send("/planner/suggestions/accept", "POST", { id: g.id, ...over }); S.sugg = S.sugg.filter((x) => x.id !== g.id); dropMonthsAround(g.start); toast("Added to " + calOf(d.suggestion.eventCalId).name); await refresh(true); }
-  catch (e) { status(""); toast(e.message, { bad: true }); }
+  /* One Accept per suggestion, and per night set: the ghosts stay drawn while the save runs, so a second press would post the night again (2026-12-02).
+     They are hidden at once and come back (render below) if the save fails. */
+  const set = g.auto ? nightSet(g) : [g];
+  /* g.id is always guarded, even once the first Accept has taken the ghosts out of S.autoG and nightSet(g) comes back empty */
+  const ids = [...new Set([g.id, ...set.map((x) => x.id)])];
+  if (ids.some((id) => ACCEPTING.has(id))) return;
+  for (const id of ids) ACCEPTING.add(id);
+  try {
+    suggDone(); render();
+    if (g.auto) {
+      if (set.length < 2) await createEvent({ calId: over.calId || g.calId, title: over.title || g.title, start: g.start, end: g.end, kind: g.kind, ...(g.mode ? { mode: g.mode } : {}) });
+      else await acceptNight(set, g, over);
+      return;
+    }
+    status("Saving…");
+    try { const d = await send("/planner/suggestions/accept", "POST", { id: g.id, ...over }); S.sugg = S.sugg.filter((x) => x.id !== g.id); dropMonthsAround(g.start); toast("Added to " + calOf(d.suggestion.eventCalId).name); await refresh(true); }
+    catch (e) { status(""); toast(e.message, { bad: true }); }
+  } finally { for (const id of ids) ACCEPTING.delete(id); render(); }
 }
 /** Skip (Junyan, 2026-11-28, "9 yes"): the suggestion is gone for that day, and the note offers Undo, which takes it back.
     One the calendar made is kept in this browser (RSKIP). One from the server is hidden here at once and the skip is sent when the

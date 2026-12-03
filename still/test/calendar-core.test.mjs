@@ -177,3 +177,57 @@ test("the mode (its emoji) is guessed from the title, and a hand-picked mode bea
   assert.equal(m("Drive to the subway"), "drive", "the first word wins");
   assert.deepEqual(C.MODES.map((x) => [x[0], x[1], x[2]]), [["commute", "🚶", "Walk"], ["transit", "🚇", "Transit"], ["drive", "🚗", "Drive"]]);
 });
+
+/* Sleep fits between Wind Down and Morning Routine (Junyan, 2026-12-02, d2: "If I move winddown sleep needs to be automatically shrunken
+   (it will always take the shape between winddown and morning routine blocks"). All times UTC here; Toronto is 5 hours behind in December. */
+const T = (hhmm, day = "2026-12-03") => Date.parse(`${day}T${hhmm}:00Z`);
+const NIGHT_EVS = () => [
+  { id: "w", calId: "me", title: "Wind Down", s: T("03:00"), e: T("04:00") },   // 10 to 11 pm Toronto
+  { id: "s", calId: "me", title: "Sleep", s: T("04:00"), e: T("12:00") },       // 11 pm to 7 am
+  { id: "m", calId: "me", title: "Morning Routine", s: T("12:00"), e: T("13:00") }, // 7 to 8 am
+  { id: "x", calId: "me", title: "Samba", s: T("01:00"), e: T("02:00") },
+];
+const iso = (ms) => new Date(ms).toISOString();
+
+test("fitSleep: Wind Down moved from 10-11 pm to 10:30-11:30 pm makes Sleep 11:30 pm to 7 am", () => {
+  const evs = NIGHT_EVS();
+  const r = C.fitSleep(evs, evs[0], { s: T("03:30"), e: T("04:30") });
+  assert.deepEqual(r, { id: "s", calId: "me", start: iso(T("04:30")), end: iso(T("12:00")) });
+});
+
+test("fitSleep: Morning Routine moved to 7:30 am makes Sleep end at 7:30 am; resizing Wind Down's end does the same at the start", () => {
+  const evs = NIGHT_EVS();
+  assert.deepEqual(C.fitSleep(evs, evs[2], { s: T("12:30"), e: T("13:30") }), { id: "s", calId: "me", start: iso(T("04:00")), end: iso(T("12:30")) });
+  assert.deepEqual(C.fitSleep(evs, evs[0], { s: T("03:00"), e: T("05:00") }), { id: "s", calId: "me", start: iso(T("05:00")), end: iso(T("12:00")) });
+});
+
+test("fitSleep: nothing to do when one of the three is missing, the moved block is Sleep or something else, or Sleep already fits", () => {
+  const evs = NIGHT_EVS();
+  assert.equal(C.fitSleep(evs.filter((e) => e.id !== "m"), evs[0], { s: T("03:30"), e: T("04:30") }), null, "no Morning Routine");
+  assert.equal(C.fitSleep(evs.filter((e) => e.id !== "w"), evs[2], { s: T("12:30"), e: T("13:30") }), null, "no Wind Down");
+  assert.equal(C.fitSleep(evs.filter((e) => e.id !== "s"), evs[0], { s: T("03:30"), e: T("04:30") }), null, "no Sleep");
+  assert.equal(C.fitSleep(evs, evs[1], { s: T("05:00"), e: T("12:00") }), null, "Sleep itself moved");
+  assert.equal(C.fitSleep(evs, evs[3], { s: T("01:30"), e: T("02:30") }), null, "another event");
+  assert.equal(C.fitSleep(evs, evs[0], { s: T("03:00"), e: T("04:00") }), null, "already fits");
+});
+
+test("fitSleep: never zero or negative length, Sleep is left alone", () => {
+  const evs = NIGHT_EVS();
+  assert.equal(C.fitSleep(evs, evs[0], { s: T("11:00"), e: T("12:00") }), null, "Wind Down ends when Morning Routine starts");
+  assert.equal(C.fitSleep(evs, evs[0], { s: T("11:00"), e: T("13:00") }), null, "Wind Down ends after Morning Routine starts");
+  assert.equal(C.fitSleep(evs, evs[2], { s: T("04:00"), e: T("05:00") }), null, "Morning Routine starts when Wind Down ends");
+});
+
+test("fitSleep: picks the night by distance, so another night's blocks and a duplicate are not touched", () => {
+  const other = [
+    { id: "w2", calId: "me", title: "Wind Down", s: T("03:00", "2026-12-04"), e: T("04:00", "2026-12-04") },
+    { id: "s2", calId: "me", title: "Sleep", s: T("04:00", "2026-12-04"), e: T("12:00", "2026-12-04") },
+    { id: "m2", calId: "me", title: "Morning Routine", s: T("12:00", "2026-12-04"), e: T("13:00", "2026-12-04") },
+  ];
+  const evs = [...NIGHT_EVS(), ...other];
+  assert.equal(C.fitSleep(evs, evs[0], { s: T("03:30"), e: T("04:30") }).id, "s");
+  assert.equal(C.fitSleep(evs, other[2], { s: T("12:30", "2026-12-04"), e: T("13:30", "2026-12-04") }).id, "s2");
+  // an all-day Sleep is never fitted
+  const rec = NIGHT_EVS(); rec[1].allDay = true;
+  assert.equal(C.fitSleep(rec, rec[0], { s: T("03:30"), e: T("04:30") }), null);
+});
