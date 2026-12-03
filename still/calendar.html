@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Calendar">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Calendar</title>
-<script src="calendar-core.js?v=48"></script>
+<script src="calendar-core.js?v=49"></script>
 <script src="calendar-commute.js?v=12"></script>
 <script src="cards-vault.js?v=2"></script><script src="cards.js?v=7"></script>
 <script src="deep-list.js?v=1"></script>
@@ -443,6 +443,29 @@ div.month>.mbar.out{opacity:.4}
 .field{display:flex;flex-direction:column;gap:6px}
 .field input,.field select{width:100%;background:var(--raise);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
 .tinput{font-family:var(--display);font-size:20px!important;font-weight:700}
+/* the Wind Down checklist on the block (calendar routines slice 01, Junyan 2026-12-02): a Todoist feel in the calendar's own look. Round empty
+   box, a ticked row greys and strikes through, thin dividers, one accent (--mine). A tick changes only colours and the line, never a size,
+   so no row moves (measured at 375 wide in calendar-wind-down.e2e.mjs). */
+.rt{flex:none;border:1px solid var(--line);border-radius:14px;background:var(--raise);overflow:hidden}
+.rt-h{margin:0;padding:10px 14px 8px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--soft)}
+.rt-row{display:flex;align-items:center;gap:2px;min-height:48px;border-top:1px solid var(--line)}
+.rt-box{flex:none;display:grid;place-items:center;width:44px;height:48px;margin:0;padding:0;border:0;background:none;-webkit-tap-highlight-color:transparent}
+.rt-box::before{content:"";box-sizing:border-box;width:22px;height:22px;border-radius:50%;border:2px solid var(--soft);background:transparent}
+.rt-box[aria-checked="true"]::before{border-color:var(--mine);background:var(--mine) center/14px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M3 7.4l2.6 2.6L11 4.6' fill='none' stroke='%230e1015' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.rt-t{flex:1;min-width:0;display:flex;align-items:center;gap:8px;min-height:48px;margin:0;padding:8px 14px 8px 0;border:0;background:none;color:var(--ink);font-size:15px;line-height:20px;text-align:left;-webkit-tap-highlight-color:transparent}
+.rt-t[data-rtbed]::after{content:"\2304";flex:none;margin-left:auto;color:var(--faint);font-size:16px;line-height:20px;text-decoration:none}
+.rt-t[aria-expanded="true"]::after{content:"\2303"}
+.rt-row.done .rt-t{color:var(--faint);text-decoration:line-through;text-decoration-color:var(--faint)}
+.rt-bed{padding:4px 14px 14px 46px;border-top:1px solid var(--hair);font-size:14px;line-height:1.45;color:var(--ink)}
+.rt-bed .rt-hint{margin:8px 0;color:var(--soft);font-size:13px}
+.rt-bed ol{margin:8px 0 12px;padding-left:18px}.rt-bed li{margin-bottom:6px}
+.rt-bed h4{margin:14px 0 8px;font-size:15px;font-weight:600}
+.rt-min{display:flex;align-items:baseline;gap:8px;min-height:36px}.rt-min b{font-family:var(--display);font-size:28px;font-variant-numeric:tabular-nums;color:var(--mine)}.rt-min span{color:var(--soft);font-size:13px}
+.rt-ans{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.rt-ans button{min-height:44px;padding:6px 4px;border:1px solid var(--line);border-radius:10px;background:var(--raise2);font-size:14px}
+.rt-ans button.on{border-color:var(--mine);color:var(--mine)}
+.rt-bed textarea{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:9px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px;resize:vertical}
+.rt-bed .rt-act{display:flex;justify-content:flex-end;margin-top:8px}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 /* Commute panel (slice 1): colours come from the look variables only */
 .cmbox{display:flex;flex-direction:column;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px;background:color-mix(in srgb,var(--k-commute) 8%,var(--bg))}
@@ -1262,7 +1285,7 @@ if (TOUCH) for (const g of ["gesturestart", "gesturechange"]) document.addEventL
    which shows this build, the phone's answers and a log of every day change with its cause. Until then CalHook.on is
    null and diag() does nothing. BUILD names this copy of the page, so a screenshot proves which copy ran: change it on
    every change to this page or calendar-readout.js (the date plus a letter). */
-const BUILD = "2026-11-29m no suggested by lines";
+const BUILD = "2026-12-02a wind down list";
 const CalHook = window.CalHook = { BUILD, on: null };
 const diag = (kind, msg) => { if (CalHook.on) CalHook.on(kind, msg); };
 /* The iPhone home screen app's fit (2026-11-12): html.hs in a home screen app on touch, html.hsfill and --hsgap when
@@ -2112,12 +2135,110 @@ function placeMonthBars() {
   for (const b of read) if (b.top != null) b.el.style.marginTop = b.top + "px";
 }
 
+/* ---------- the Wind Down checklist on the block (calendar routines slice 01, Junyan 2026-12-02) ----------
+   "can it be inside the calendar when i click on the actual block? I'm decommisioning the day quest"; "I also want the end of day deathbed
+   question to be on the block (move it over)"; wd3: no prana. A Wind Down block (his own or suggested, by its title: C.routineOf) shows
+   C.WIND_DOWN as a checklist on the computer panel and the phone sheet. Ticks are kept on this device per night (localStorage
+   "cal-routine-ticks", C.tickRoutine), since the calendar has no synced store of its own (rt1). A tick changes the row in place, never
+   the panel, so typing elsewhere is kept. Row 5's text opens the guided deathbed sitting moved from Day Quest (quest-night.js): three
+   things to look at, a one-minute timer, "Was today worthwhile?" with three answers and a line; the answer is saved where Day Quest kept it,
+   night[date].bed in its synced state (GET then POST /quest/state, C.bedState). */
+const RTK = "cal-routine-ticks";
+const RT_ANSWERS = [
+  ["yes", "Yes, it was", "Good. Nothing left to finish tonight: let it go to sleep with you. What made it so?"],
+  ["partly", "Partly", "Name the part that was. Then one thing that would make tomorrow more so."],
+  ["no", "Not really", "That is honest, and useful. What is one small thing you would change tomorrow?"],
+];
+/* the sitting's state for the block on screen: open or not, seconds left, the answer and line (read from the server when it opens) */
+const RT = { night: null, open: false, left: null, timer: null, bed: null, loaded: false, q: Promise.resolve(), kept: "" };
+const rtAll = () => { try { return JSON.parse(store.get(RTK) || "{}"); } catch { return {}; } };
+function rtStop() { clearInterval(RT.timer); Object.assign(RT, { night: null, open: false, left: null, timer: null, bed: null, loaded: false, kept: "" }); }
+function rtHtml(ev) {
+  const list = ev && !ev.allDay && !ev.isNew && ev.s ? C.routineOf(ev.title) : null;
+  if (list !== "wind") return "";
+  const night = C.nightOf(ev.s, S.tz), ticks = C.routineTicks(rtAll(), night, list);
+  if (RT.night !== night) { rtStop(); RT.night = night; }
+  const rows = C.WIND_DOWN.map((r) => `<div class="rt-row${ticks[r.id] ? " done" : ""}" data-rt="${r.id}"><button type="button" class="rt-box" role="checkbox" aria-checked="${!!ticks[r.id]}" aria-label="${esc(r.t)}"></button><button type="button" class="rt-t"${r.bed ? ` data-rtbed aria-expanded="${RT.open}"` : ""}>${esc(r.t)}</button></div>${r.bed && RT.open ? rtBedHtml() : ""}`).join("");
+  return `<div class="rt" data-night="${night}" data-list="${list}"><p class="rt-h">Wind Down</p>${rows}</div>`;
+}
+function rtBedHtml() {
+  const bed = RT.bed || {}, pick = RT_ANSWERS.find((a) => a[0] === bed.answer);
+  return `<div class="rt-bed">
+    <div class="rt-hint">There is no wrong answer. The point is not to judge the day, only to see it plainly, so you don't carry it into sleep.</div>
+    <ol><li>Sit up on your bed and close your eyes. Take it as true: this is your last minute.</li>
+      <li>Run back through the day from waking up.</li>
+      <li>For each part, ask: was I really there for it, or somewhere else in my head? Was I kind to the people in it? Is anything left unsaid or undone?</li></ol>
+    ${RT.left != null ? `<div class="rt-min"><b id="rtMinN">${RT.left}</b><span>seconds left. Eyes closed.</span></div>`
+      : `<button type="button" class="btn" id="rtMin">${bed.answer ? "Sit the minute again" : "Start the minute"}</button>`}
+    <h4>Was today worthwhile?</h4>
+    <div class="rt-ans">${RT_ANSWERS.map(([k, l]) => `<button type="button" data-bed="${k}" class="${bed.answer === k ? "on" : ""}" aria-pressed="${bed.answer === k}">${l}</button>`).join("")}</div>
+    ${pick ? `<div class="rt-hint">${esc(pick[2])}</div>
+      <textarea id="rtBedLine" rows="2" placeholder="A line, if you want to keep it">${esc(bed.line || "")}</textarea>
+      <div class="rt-act"><button type="button" class="btn pri" id="rtBedSave">${esc(RT.kept || "Keep it")}</button></div>` : ""}
+  </div>`;
+}
+/** Redraw the checklist in place (the sitting opened, a timer ended, an answer came back), keeping what is typed in the line. */
+function rtPaint() {
+  const box = $("#pbody .rt"); if (!box || !S.ev) return;
+  const ta = $("#rtBedLine"); if (ta && RT.bed) RT.bed.line = ta.value;
+  const t = document.createElement("div"); t.innerHTML = rtHtml(S.ev);
+  if (t.firstElementChild) box.replaceWith(t.firstElementChild);
+}
+function rtTick(row, on) {
+  const box = $("#pbody .rt"); if (!box) return;
+  store.set(RTK, JSON.stringify(C.tickRoutine(rtAll(), box.dataset.night, box.dataset.list, row.dataset.rt, on)));
+  row.classList.toggle("done", on); row.querySelector(".rt-box").setAttribute("aria-checked", String(on));
+}
+/** The saved answer for this night, read once when the sitting opens. */
+async function rtLoad() {
+  if (RT.loaded || !authed()) return;
+  const night = RT.night; RT.loaded = true;
+  try { const g = await api("/quest/state"); const b = g && g.night && g.night[night] && g.night[night].bed;
+    if (b && RT.night === night && !RT.bed) { RT.bed = { answer: b.answer, line: b.line || "" }; rtPaint(); } } catch (e) { /* none read: the answers start blank */ }
+}
+/** Save the answer and line (one save at a time, in order): read the server's copy, change that night's bed, send it back. true when it landed. */
+function rtSave() {
+  const night = RT.night, bed = { ...RT.bed };
+  return (RT.q = RT.q.then(async () => {
+    try { const srv = await api("/quest/state"); await send("/quest/state", "POST", C.bedState(srv, night, bed, Date.now())); return true; }
+    catch (e) { toast("The deathbed answer was not saved: " + e.message, { bad: true }); return false; }
+  }));
+}
+function rtClick(e) {
+  const t = e.target, row = t.closest(".rt-row");
+  if (t.closest(".rt-box")) { rtTick(row, !row.classList.contains("done")); return; }
+  if (t.closest("[data-rtbed]")) { RT.open = !RT.open; rtPaint(); if (RT.open) rtLoad(); return; }
+  if (t.closest(".rt-t")) { rtTick(row, !row.classList.contains("done")); return; }
+  if (t.closest("#rtMin")) {
+    clearInterval(RT.timer); RT.left = 60; rtPaint();
+    RT.timer = setInterval(() => {
+      RT.left--; const n = $("#rtMinN"); if (n) n.textContent = RT.left;
+      if (RT.left <= 0) { clearInterval(RT.timer); RT.timer = null; RT.left = null; try { navigator.vibrate && navigator.vibrate(200); } catch {} rtPaint(); }
+    }, 1000);
+    return;
+  }
+  const ans = t.closest("[data-bed]");
+  if (ans) {
+    const ta = $("#rtBedLine");
+    RT.bed = { answer: ans.dataset.bed, line: ta ? ta.value : (RT.bed && RT.bed.line) || "" }; RT.kept = "";
+    const r = $('#pbody .rt-row[data-rt="deathbed"]'); if (r && !r.classList.contains("done")) rtTick(r, true);
+    rtPaint(); rtSave();
+    return;
+  }
+  const keep = t.closest("#rtBedSave");
+  if (keep) {
+    RT.bed = { ...RT.bed, line: $("#rtBedLine").value }; keep.textContent = "Saving…"; keep.disabled = true;
+    rtSave().then((ok) => { RT.kept = ok ? "Kept ✓" : "Not saved, try again"; const b = $("#rtBedSave"); if (b) { b.textContent = RT.kept; b.disabled = false; } });
+  }
+}
+
 /* ---------- the right panel: Now, event details, Settings, Shortcuts ---------- */
 /** Close the phone sheet (event or menu): the dash or a tap outside. Unsaved typing is dropped and a
     half-made new event is removed, as the old x did (Junyan, 2026-11-12, the dash and a tap outside replace the x). */
 function closeSheet() { panel("now"); document.body.classList.remove("popen"); }
 function panel(tab, ev) {
   if (tab !== "event") clearDraft();
+  rtStop();   // a panel opens: the deathbed sitting starts closed, its timer stops
   LOC.close();   // a Location list never carries over to another panel
   S.tab = tab; S.ev = ev || null; S.form = null;
   S.setScr = "home"; S.setTop = 0; stAskClose();   // Settings always opens on its home screen
@@ -2181,7 +2302,7 @@ function pEvent(ev) {
   return `<div class="r"><button class="btn" data-p="now">&#8249; Now</button><span class="spacer"></span><span class="meta">${esc(cal.name)}</span></div>
     <div class="field"><input class="tinput" id="pTitle" value="${esc(ev.title)}" placeholder="Title" aria-label="Title" ${dis}>
       ${ev.ghost ? "" : `<div style="color:var(--soft)">${lines}</div>`}</div>
-    ${commuteBox(ev)}
+    ${ev.ghost ? "" : rtHtml(ev)}${commuteBox(ev)}
     ${ev.ghost ? "" : `<div class="field"><label class="lbl" style="margin:0" for="pLoc">Location</label><input class="locin" id="pLoc" type="text" value="${esc(ev.location || "")}" placeholder="Add location" autocomplete="off" aria-controls="locSug" ${canEdit ? "" : "disabled"}>
       <div class="cmsug locsug" id="locSug" aria-live="polite"></div></div>`}
     ${ev.allDay || ev.ghost ? "" : `<div class="field tmrow"><label class="lbl" style="margin:0" for="pStart">Starts</label><input class="locin" id="pStart" type="time" value="${esc(S.form.tf.start)}" aria-label="Starts" ${dis}></div>
@@ -2192,7 +2313,7 @@ function pEvent(ev) {
     <div class="field"><label class="lbl" style="margin:0" for="pCal">Calendar</label><select id="pCal" ${dis}>${writable.map((c) => `<option value="${esc(c.id)}" ${c.id === ev.calId ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></div>
     ${canEdit ? "" : `<div class="meta">${esc(cal.name)} is read-only here.</div>`}
     <div class="r">${ev.ghost ? `<button class="btn" id="pSkip">Skip</button><span class="spacer"></span><button class="btn pri" id="pAcc">Accept</button>`
-      : `${isNew || !canEdit ? "" : '<button class="btn del" id="pDel">Delete</button>'}<span class="spacer"></span>${canEdit ? '<button class="btn pri" id="pSave">Save</button>' : ""}`}</div>
+      : `${isNew || !canEdit ? "" : '<button class="btn del" id="pDel">Delete</button>'}<span class="spacer"></span>${canEdit ? '<button class="btn pri" id="pSave">Save</button>' : ""}`}</div>${ev.ghost ? rtHtml(ev) : ""}
     ${!isNew && !ev.ghost && TYPES.includes(ev.k) ? `<button class="btn k-${ev.k}" data-page="${ev.k}" style="border-color:color-mix(in srgb,var(--c) 50%,transparent)">${esc(`Open the ${KNAME[ev.k]} page`)} &#8250;</button>` : ""}
     ${!isNew && !ev.ghost && ev.k === "pack" && WIDE.matches ? `<button class="btn k-pack" data-pkday="${esc(packDayOf(ev))}" style="border-color:color-mix(in srgb,var(--c) 50%,transparent)">Open packing list &#8250;</button>` : ""}`;
 
@@ -2217,13 +2338,13 @@ function pSheet(ev) {
   if (ev.ghost) return `<div class="sheet">
     <input class="tinput" id="pTitle" value="${esc(f.title)}" placeholder="Title" aria-label="Title" autocomplete="off">
     <div class="rows">${calRow}</div>
-    <div class="r"><button class="btn" id="pSkip">Skip</button><span class="spacer"></span><button class="btn pri" id="pAcc">Accept</button></div>
+    <div class="r"><button class="btn" id="pSkip">Skip</button><span class="spacer"></span><button class="btn pri" id="pAcc">Accept</button></div>${rtHtml(ev)}
   </div>`;
   const rich = C.notesRich(ev.description || ""), cm = commuteBox(ev);   // a Commute block draws its Commute part first (d6)
   const pick = (type, key, lbl) => `${out(key)}<input class="ov" type="${type}" data-f="${key}" value="${esc(f[key])}" aria-label="${lbl}" ${dis}>`;
   return `<div class="sheet">
     <div class="shead"><span></span><b>Event</b>${canEdit ? '<button class="btn pri" id="pSave">Save</button>' : "<span></span>"}</div>
-    <input class="tinput" id="pTitle" value="${esc(f.title)}" placeholder="Title" aria-label="Title" autocomplete="off" ${canEdit ? "" : "disabled"}>
+    <input class="tinput" id="pTitle" value="${esc(f.title)}" placeholder="Title" aria-label="Title" autocomplete="off" ${canEdit ? "" : "disabled"}>${rtHtml(ev)}
     ${cm}
     <div class="rows">
       ${row("Day", pick("date", "day", "Day"))}
@@ -4361,6 +4482,7 @@ function setup() {
   });
   $("#pbody").addEventListener("input", (e) => { const t = e.target; if (t.dataset.f && t.closest(".sheet")) { sheetInput(t); if (t.tagName === "TEXTAREA") grow(t); } });
   $("#pbody").addEventListener("click", (e) => { const t = e.target; if (!TOUCH && t.matches("input.ov") && t.showPicker) try { t.showPicker(); } catch {} });
+  $("#pbody").addEventListener("click", (e) => { if (e.target.closest(".rt")) rtClick(e); });
   $("#pbody").addEventListener("focusin", (e) => { if (e.target.closest(".sheet")) setTimeout(sheetFit, 350); });
   $("#pbody").addEventListener("keydown", (e) => { if (e.target.id === "pTitle" && e.key === "Enter") { if (S.ev.ghost) $("#pAcc").click(); else saveEvent(); } });
   $("#newTask").onkeydown = async (e) => {
