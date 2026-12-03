@@ -110,6 +110,6 @@ test("an all-day chip and the empty line under a bar stay one line; no style is 
 });
 
 test("the build label and the cache tag are bumped for this piece", () => {
-  assert.match(html, /const BUILD = "2026-12-03a morning list, synced ticks";/);
-  assert.match(html, /<script src="calendar-core\.js\?v=50"><\/script>/);
+  assert.match(html, /const BUILD = "2026-12-03b dinner warning";/);
+  assert.match(html, /<script src="calendar-core\.js\?v=51"><\/script>/);
 });

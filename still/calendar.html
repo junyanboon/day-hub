@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Calendar">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Calendar</title>
-<script src="calendar-core.js?v=50"></script>
+<script src="calendar-core.js?v=51"></script>
 <script src="calendar-commute.js?v=12"></script>
 <script src="cards-vault.js?v=2"></script><script src="cards.js?v=7"></script>
 <script src="deep-list.js?v=1"></script>
@@ -324,6 +324,11 @@ body:not(.touch) .pill.adbar .bt{position:sticky;left:calc(var(--gut) + 7px)}
 .ev .ei{flex:none;display:inline-block;width:1.25em;margin-right:3px;text-align:center;font-size:11.5px;line-height:1;vertical-align:-1px}
 .ev.tall b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:normal;-webkit-hyphens:auto;hyphens:auto}
 .ev.tall b .t{overflow:visible}
+/* dinner too close to bed (slice 03): one quiet amber line under the time, only on a card tall enough for it (cardFit "tall"); a shorter card would clip it, so there it
+   shows in the card's tooltip and its panel only. The card hides overflow and the title comes first, so the line never pushes the title out. */
+.ev .dw{display:block;font-style:normal;font-size:11px;line-height:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px;color:color-mix(in srgb,var(--amber) 75%,var(--ink))}
+.ev:not(.tall) .dw{display:none}
+.dw-p{flex:none;margin:0;padding:8px 12px;border-radius:10px;font-size:14px;line-height:20px;color:color-mix(in srgb,var(--amber) 75%,var(--ink));background:color-mix(in srgb,var(--amber) 12%,transparent)}
 .ev small{display:block;color:var(--card-time);font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap;margin-top:1px}
 .strip:not(.snug) .ev:not(.her) small{font-size:11.5px;line-height:1.2}
 /* wf20 (Junyan, 2026-11-29: "20 1"): on a close day column (under 160 wide: the phone at 3 and 7 days, the computer's week) a card shows its type
@@ -1290,7 +1295,7 @@ if (TOUCH) for (const g of ["gesturestart", "gesturechange"]) document.addEventL
    which shows this build, the phone's answers and a log of every day change with its cause. Until then CalHook.on is
    null and diag() does nothing. BUILD names this copy of the page, so a screenshot proves which copy ran: change it on
    every change to this page or calendar-readout.js (the date plus a letter). */
-const BUILD = "2026-12-03a morning list, synced ticks";
+const BUILD = "2026-12-03b dinner warning";
 const CalHook = window.CalHook = { BUILD, on: null };
 const diag = (kind, msg) => { if (CalHook.on) CalHook.on(kind, msg); };
 /* The iPhone home screen app's fit (2026-11-12): html.hs in a home screen app on touch, html.hsfill and --hsgap when
@@ -1732,10 +1737,10 @@ function strip(v) {
     if (k === t) h += `<div class="shade" id="shade" style="height:${nowY}"></div>`;
     const rr = staff.length ? 22 : 4;
     for (const p of C.layout(ps)) {
-      const e = p.ev, cal = calOf(e.calId), ro = !e.ghost && !cal.writable, her = C.isHers(e, cal), m = p.bot - p.top;
+      const e = p.ev, cal = calOf(e.calId), ro = !e.ghost && !cal.writable, her = C.isHers(e, cal), m = p.bot - p.top, dw = dwOf(e);
       h += `<div class="ev k-${e.k} ${C.cardFit(m, S.h)} ${e.ghost ? "ghost" : ""} ${ro ? "ro" : ""} ${her ? "her" : ""} ${k === t && p.bot <= nowW.min ? "done" : ""} ${S.ev && keyOf(S.ev) === keyOf(e) ? "on" : ""}" role="button" tabindex="0" data-key="${esc(keyOf(e))}" data-m="${m}"
-        style="top:${atMin(p.top)};height:${e.auto ? `max(calc(${m / 60} * var(--H) - 2px), 2px)` : `calc(max(${m / 60} * var(--H), 19px) - 2px)`};left:calc((100% - ${rr}px) * ${p.col / p.cols} + 2px);width:calc((100% - ${rr}px) * ${1 / p.cols} - 3px)" title="${esc(e.title)} · ${esc(cal.name)}">
-        <b>${kicon(e) && !e.title.includes(kicon(e)) ? `<span class="ei" aria-hidden="true">${kicon(e)}</span>` : ""}<span class="t">${esc(e.title)}</span></b><small><span class="t1">${C.hm(C.wall(e.s, S.tz).min)}${two() ? " · " + C.hm(C.wall(e.s, S.tz2).min) : ""}</span><span class="t2">${cardTimeOf(e, S.tz)}${two() ? `<span class="z2">${cardTimeOf(e, S.tz2)}</span>` : ""}</span></small>${ro || e.ghost ? "" : '<span class="h"></span>'}</div>`;
+        style="top:${atMin(p.top)};height:${e.auto ? `max(calc(${m / 60} * var(--H) - 2px), 2px)` : `calc(max(${m / 60} * var(--H), 19px) - 2px)`};left:calc((100% - ${rr}px) * ${p.col / p.cols} + 2px);width:calc((100% - ${rr}px) * ${1 / p.cols} - 3px)" title="${esc(e.title)} · ${esc(cal.name)}${dw ? " · " + esc(dw) : ""}">
+        <b>${kicon(e) && !e.title.includes(kicon(e)) ? `<span class="ei" aria-hidden="true">${kicon(e)}</span>` : ""}<span class="t">${esc(e.title)}</span></b><small><span class="t1">${C.hm(C.wall(e.s, S.tz).min)}${two() ? " · " + C.hm(C.wall(e.s, S.tz2).min) : ""}</span><span class="t2">${cardTimeOf(e, S.tz)}${two() ? `<span class="z2">${cardTimeOf(e, S.tz2)}</span>` : ""}</span></small>${dw ? `<em class="dw">${esc(dw)}</em>` : ""}${ro || e.ghost ? "" : '<span class="h"></span>'}</div>`;
     }
     for (const p of staff) h += `<button class="pip" data-key="${esc(p.id)}" title="${esc(p.ev.title)} · ${C.hm(p.top)}" style="top:${atMin(p.top)};height:max(16px, calc(${(p.bot - p.top) / 60} * var(--H) - 2px))">${staffIcon(p.ev.title)}</button>`;
     if (k === t) h += `<div class="nowline" id="nowline" style="top:${nowY}"></div>`;
@@ -2151,6 +2156,20 @@ function placeMonthBars() {
    the panel, so typing elsewhere is kept. Row 5's text opens the guided deathbed sitting moved from Day Quest (quest-night.js): three
    things to look at, a one-minute timer, "Was today worthwhile?" with three answers and a line; the answer is saved where Day Quest kept it,
    night[date].bed in its synced state (GET then POST /quest/state, C.bedState). */
+/* ---------- dinner too close to bed (calendar routines slice 03, Junyan 2026-12-02: "#2 should be set up so that dinner has a warning if it's too
+   close to bed"; "wd12 yes") ----------
+   His own (or accepted) Dinner block that ends under 3 hours before that night's Sleep (his own or the suggested one) shows C.DINNER_WARN on the
+   block and in its panel (computer panel and phone sheet). A warning only: nothing is moved or changed (C.dinnerWarning). On the block the line
+   sits under the time and is cut off first, so a short block keeps its title. */
+/** The warning for a block, or null: his own blocks only, measured against his own and the suggested blocks from the day before to the day
+    after (never Caney's Sleep). The block and its panel both ask here, so they always agree. */
+function dwOf(ev) {
+  if (!ev || ev.ghost || ev.isNew || ev.allDay || !ev.s || !/dinner/i.test(ev.title || "") || C.isHers(ev, calOf(ev.calId))) return null;
+  const d = C.wall(ev.s, S.tz).day;
+  const around = eventsFor(C.addDays(d, -1), C.addDays(d, 1)).concat(ghosts()).filter((e) => !e.allDay && (e.ghost || !C.isHers(e, calOf(e.calId))));
+  return C.dinnerWarning(ev, around, S.tz);
+}
+function dwHtml(ev) { const w = dwOf(ev); return w ? `<p class="dw-p" role="note">${esc(w)}</p>` : ""; }
 const RTK = "cal-routine-ticks";
 const RT_ANSWERS = [
   ["yes", "Yes, it was", "Good. Nothing left to finish tonight: let it go to sleep with you. What made it so?"],
@@ -2354,7 +2373,7 @@ function pEvent(ev) {
   return `<div class="r"><button class="btn" data-p="now">&#8249; Now</button><span class="spacer"></span><span class="meta">${esc(cal.name)}</span></div>
     <div class="field"><input class="tinput" id="pTitle" value="${esc(ev.title)}" placeholder="Title" aria-label="Title" ${dis}>
       ${ev.ghost ? "" : `<div style="color:var(--soft)">${lines}</div>`}</div>
-    ${ev.ghost ? "" : rtHtml(ev)}${commuteBox(ev)}
+    ${dwHtml(ev)}${ev.ghost ? "" : rtHtml(ev)}${commuteBox(ev)}
     ${ev.ghost ? "" : `<div class="field"><label class="lbl" style="margin:0" for="pLoc">Location</label><input class="locin" id="pLoc" type="text" value="${esc(ev.location || "")}" placeholder="Add location" autocomplete="off" aria-controls="locSug" ${canEdit ? "" : "disabled"}>
       <div class="cmsug locsug" id="locSug" aria-live="polite"></div></div>`}
     ${ev.allDay || ev.ghost ? "" : `<div class="field tmrow"><label class="lbl" style="margin:0" for="pStart">Starts</label><input class="locin" id="pStart" type="time" value="${esc(S.form.tf.start)}" aria-label="Starts" ${dis}></div>
@@ -2396,7 +2415,7 @@ function pSheet(ev) {
   const pick = (type, key, lbl) => `${out(key)}<input class="ov" type="${type}" data-f="${key}" value="${esc(f[key])}" aria-label="${lbl}" ${dis}>`;
   return `<div class="sheet">
     <div class="shead"><span></span><b>Event</b>${canEdit ? '<button class="btn pri" id="pSave">Save</button>' : "<span></span>"}</div>
-    <input class="tinput" id="pTitle" value="${esc(f.title)}" placeholder="Title" aria-label="Title" autocomplete="off" ${canEdit ? "" : "disabled"}>${rtHtml(ev)}
+    <input class="tinput" id="pTitle" value="${esc(f.title)}" placeholder="Title" aria-label="Title" autocomplete="off" ${canEdit ? "" : "disabled"}>${dwHtml(ev)}${rtHtml(ev)}
     ${cm}
     <div class="rows">
       ${row("Day", pick("date", "day", "Day"))}
