@@ -1737,10 +1737,10 @@ function strip(v) {
     if (k === t) h += `<div class="shade" id="shade" style="height:${nowY}"></div>`;
     const rr = staff.length ? 22 : 4;
     for (const p of C.layout(ps)) {
-      const e = p.ev, cal = calOf(e.calId), ro = !e.ghost && !cal.writable, her = C.isHers(e, cal), m = p.bot - p.top;
+      const e = p.ev, cal = calOf(e.calId), ro = !e.ghost && !cal.writable, her = C.isHers(e, cal), m = p.bot - p.top, dw = dwOf(e);
       h += `<div class="ev k-${e.k} ${C.cardFit(m, S.h)} ${e.ghost ? "ghost" : ""} ${ro ? "ro" : ""} ${her ? "her" : ""} ${k === t && p.bot <= nowW.min ? "done" : ""} ${S.ev && keyOf(S.ev) === keyOf(e) ? "on" : ""}" role="button" tabindex="0" data-key="${esc(keyOf(e))}" data-m="${m}"
-        style="top:${atMin(p.top)};height:${e.auto ? `max(calc(${m / 60} * var(--H) - 2px), 2px)` : `calc(max(${m / 60} * var(--H), 19px) - 2px)`};left:calc((100% - ${rr}px) * ${p.col / p.cols} + 2px);width:calc((100% - ${rr}px) * ${1 / p.cols} - 3px)" title="${esc(e.title)} · ${esc(cal.name)}${dwOf(e, timed) ? " · " + esc(dwOf(e, timed)) : ""}">
-        <b>${kicon(e) && !e.title.includes(kicon(e)) ? `<span class="ei" aria-hidden="true">${kicon(e)}</span>` : ""}<span class="t">${esc(e.title)}</span></b><small><span class="t1">${C.hm(C.wall(e.s, S.tz).min)}${two() ? " · " + C.hm(C.wall(e.s, S.tz2).min) : ""}</span><span class="t2">${cardTimeOf(e, S.tz)}${two() ? `<span class="z2">${cardTimeOf(e, S.tz2)}</span>` : ""}</span></small>${dwOf(e, timed) ? `<em class="dw">${esc(dwOf(e, timed))}</em>` : ""}${ro || e.ghost ? "" : '<span class="h"></span>'}</div>`;
+        style="top:${atMin(p.top)};height:${e.auto ? `max(calc(${m / 60} * var(--H) - 2px), 2px)` : `calc(max(${m / 60} * var(--H), 19px) - 2px)`};left:calc((100% - ${rr}px) * ${p.col / p.cols} + 2px);width:calc((100% - ${rr}px) * ${1 / p.cols} - 3px)" title="${esc(e.title)} · ${esc(cal.name)}${dw ? " · " + esc(dw) : ""}">
+        <b>${kicon(e) && !e.title.includes(kicon(e)) ? `<span class="ei" aria-hidden="true">${kicon(e)}</span>` : ""}<span class="t">${esc(e.title)}</span></b><small><span class="t1">${C.hm(C.wall(e.s, S.tz).min)}${two() ? " · " + C.hm(C.wall(e.s, S.tz2).min) : ""}</span><span class="t2">${cardTimeOf(e, S.tz)}${two() ? `<span class="z2">${cardTimeOf(e, S.tz2)}</span>` : ""}</span></small>${dw ? `<em class="dw">${esc(dw)}</em>` : ""}${ro || e.ghost ? "" : '<span class="h"></span>'}</div>`;
     }
     for (const p of staff) h += `<button class="pip" data-key="${esc(p.id)}" title="${esc(p.ev.title)} · ${C.hm(p.top)}" style="top:${atMin(p.top)};height:max(16px, calc(${(p.bot - p.top) / 60} * var(--H) - 2px))">${staffIcon(p.ev.title)}</button>`;
     if (k === t) h += `<div class="nowline" id="nowline" style="top:${nowY}"></div>`;
@@ -2161,12 +2161,15 @@ function placeMonthBars() {
    His own (or accepted) Dinner block that ends under 3 hours before that night's Sleep (his own or the suggested one) shows C.DINNER_WARN on the
    block and in its panel (computer panel and phone sheet). A warning only: nothing is moved or changed (C.dinnerWarning). On the block the line
    sits under the time and is cut off first, so a short block keeps its title. */
-const dwOf = (ev, around) => ev && !ev.ghost && !C.isHers(ev, calOf(ev.calId)) ? C.dinnerWarning(ev, around, S.tz) : null;   // his blocks only, not Caney's
-function dwHtml(ev) {
-  if (!ev || ev.ghost || ev.isNew || ev.allDay || !ev.s) return "";
-  const d = C.wall(ev.s, S.tz).day, w = dwOf(ev, eventsFor(C.addDays(d, -1), C.addDays(d, 1)).filter((e) => !e.allDay).concat(ghosts().filter((g) => !g.allDay)));
-  return w ? `<p class="dw-p" role="note">${esc(w)}</p>` : "";
+/** The warning for a block, or null: his own blocks only, measured against his own and the suggested blocks from the day before to the day
+    after (never Caney's Sleep). The block and its panel both ask here, so they always agree. */
+function dwOf(ev) {
+  if (!ev || ev.ghost || ev.isNew || ev.allDay || !ev.s || !/dinner/i.test(ev.title || "") || C.isHers(ev, calOf(ev.calId))) return null;
+  const d = C.wall(ev.s, S.tz).day;
+  const around = eventsFor(C.addDays(d, -1), C.addDays(d, 1)).concat(ghosts()).filter((e) => !e.allDay && (e.ghost || !C.isHers(e, calOf(e.calId))));
+  return C.dinnerWarning(ev, around, S.tz);
 }
+function dwHtml(ev) { const w = dwOf(ev); return w ? `<p class="dw-p" role="note">${esc(w)}</p>` : ""; }
 const RTK = "cal-routine-ticks";
 const RT_ANSWERS = [
   ["yes", "Yes, it was", "Good. Nothing left to finish tonight: let it go to sleep with you. What made it so?"],

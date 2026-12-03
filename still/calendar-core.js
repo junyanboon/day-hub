@@ -798,7 +798,7 @@
   const ROUTINE_LISTS = { wind: WIND_DOWN, morning: MORNING };
   /** The checklist a block opens, by its title: "wind" for Wind Down (or Bedtime), "morning" for Morning Routine, else null. Never Sleep,
       which shares Wind Down's kind: a "Sleep" title has no Wind Down words, so it gets none. A Wind Down that also names sleep ("Wind down
-      before sleep") is still a Wind Down and gets the list (slice 01 review gap, fixed in slice 03). */
+      before sleep") is still a Wind Down and gets the list. */
   const routineOf = (title) => {
     const t = title || "";
     if (RX_WIND.test(t)) return "wind";
@@ -807,16 +807,19 @@
   /* Dinner too close to bed (calendar routines slice 03, Junyan 2026-12-02: "#2 should be set up so that dinner has a warning if it's too close to
      bed"; "wd12 yes"). A warning only: nothing is moved or changed. */
   const DINNER_GAP = 3 * 60 * 60000, DINNER_WARN = "Under 3 hours before bed";
+  /** A Sleep block by its title: names sleep, and is not a Wind Down or Morning Routine that also names it. */
+  const isSleep = (title) => { const t = title || ""; return RX_SLEEP.test(t) && !RX_WIND.test(t) && !RX_MORNING.test(t); };
   /** The warning for his own (or accepted) Dinner block, or null. ev: the block {title, s, e, ghost, allDay}; events: the blocks around it,
-      his own and suggested, in ms. That night's Sleep is a Sleep block (not one also named Wind Down or Morning Routine, own or suggested)
-      whose night (nightOf: its start less 4 hours) is the dinner's night; the first one starting after the dinner starts is used. The dinner
-      warns when it ends under 3 hours before that Sleep starts; exactly 3 hours does not; no Sleep that night means no warning. */
+      his own and suggested, in ms (the caller leaves out other people's). That night's Sleep is a Sleep block (isSleep) whose night (nightOf:
+      its start less 4 hours) is the dinner's night and that is still running when the dinner starts; the earliest such is used. The dinner
+      warns when it ends under 3 hours before that Sleep starts (a Sleep already under way warns too); exactly 3 hours does not; no Sleep that
+      night means no warning. */
   function dinnerWarning(ev, events, tz) {
     if (!ev || ev.ghost || ev.allDay || !RX_MEAL.dinner.test(ev.title || "") || !Number.isFinite(ev.s) || !Number.isFinite(ev.e)) return null;
     const night = nightOf(ev.s, tz);
-    const sleep = (events || []).filter((e) => e && !e.allDay && Number.isFinite(e.s) && RX_SLEEP.test(e.title || "") && !RX_WIND.test(e.title)
-      && !RX_MORNING.test(e.title) && e.s >= ev.s && nightOf(e.s, tz) === night).sort((a, b) => a.s - b.s)[0];
-    return sleep && sleep.s - ev.e < DINNER_GAP ? DINNER_WARN : null;
+    let first = null;
+    for (const e of events || []) if (e && !e.allDay && Number.isFinite(e.s) && e.e > ev.s && isSleep(e.title) && nightOf(e.s, tz) === night && (!first || e.s < first.s)) first = e;
+    return first && first.s - ev.e < DINNER_GAP ? DINNER_WARN : null;
   }
   const ROUTINE_TITLE = { wind: "Wind Down", morning: "Morning Routine" };
   /** The checklist's heading for a block: {title, lines}, or null for a block with no checklist. A Morning Routine adds its own day's sunrise
@@ -912,7 +915,7 @@
   }
 
   root.CalCore = { wall, instant, offset, addDays, dowOf, weekStart, isoWeek, addMonths, monthKey, monthsFor,
-    WIND_DOWN, MORNING, ROUTINE_LISTS, routineOf, routineHead, dinnerWarning, DINNER_WARN, nightOf, routineTicks, tickRoutine, mergeTicks, tickPatch, bedState,
+    WIND_DOWN, MORNING, ROUTINE_LISTS, routineOf, routineHead, dinnerWarning, DINNER_WARN, isSleep, nightOf, routineTicks, tickRoutine, mergeTicks, tickPatch, bedState,
     KINDS, MODES, modeOf, guessKind, kindOf, layout, pieces, coversDay, manyDays, allDayRows, dayFull, DAY_FROM, DAY_TO, routineBlocks, fitSleep, mealBlocks, veggieSlot, fitNewEvent, placeSuggestions, PLACE_MIN, mealIcon, MEALS, ROUTINE, BEDTIME, bedtimeOf, nightIcon, floats, floatPiece, tailHours, orderBetween, groupOf, dropTask, blockMinutes, hm, dur, SWIPE, swipeLock, swipeCommit, HOUR, pinchHeight, hourMin, pinchMinute, pinchScroll, cardFit, cardTime, startHour, LOOKS, lookId, startLook, LOOK_RESET, placeOf, sunTimes, sunHalf, lookFace, tripCards, tripLinks, homeFit, homeShift,
     sheetForm, sheetWhen, sheetPatch, locationPatch, sheetLength, sheetLen, sheetStart, sheetEnd, sheetDay, sheetEndDay, sheetAllDay, notesRich, notesText, dayText, clock, toMin };
 })(typeof window !== "undefined" ? window : globalThis);

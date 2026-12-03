@@ -60,8 +60,7 @@ if (NO_WIND) events = events.filter((x) => x.title !== "Wind down" && x.title !=
 if (process.env.DEV_MORNING) events.push(E(1, 8, 0, 8, 45, "Morning Routine"), E(2, 6, 30, 7, 15, "Morning Routine"));
 /* DEV_DINNER=1 (calendar routines slice 03, dinner too close to bed): tomorrow's Dinner is his own at 8:30 to 9:30 pm (an hour before the
    suggested 10:30 pm Sleep: warns), the day after at 6:30 to 7:30 pm (exactly 3 hours: no warning), and day 3 a short one at 9 to 9:45 pm (warns, a
-   short block). The
-   sample's 6 pm Dinner is taken off those three days. */
+   short block). The sample's 6 pm Dinner is taken off those three days. */
 if (process.env.DEV_DINNER) {
   const late = new Set([1, 2, 3].map((d) => at(d, 18, 0)));
   events = events.filter((x) => !(x.title === "Dinner" && late.has(x.start)));

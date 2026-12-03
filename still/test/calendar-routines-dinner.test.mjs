@@ -69,3 +69,29 @@ test("title fix: an own block titled with both wind down and sleep gets the Wind
   for (const t of ["Sleep", "sleep", "Sleep in"]) assert.equal(C.routineOf(t), null, t);
   assert.equal(C.routineHead({ title: "Wind down before sleep", s: at("2026-12-04T03:00:00Z") }, TO).title, "Wind Down");
 });
+
+test("a Sleep that already started before the dinner (same night) still warns", () => {
+  const d = ev("Dinner", "2026-12-04T04:00:00Z", "2026-12-04T04:45:00Z");    // 11 to 11:45 pm
+  const early = ev("Sleep", "2026-12-04T03:30:00Z", "2026-12-04T11:30:00Z");  // 10:30 pm
+  assert.equal(C.dinnerWarning(d, [d, early], TO), WARN);
+});
+
+test("several Sleeps that night: the earliest one still running after the dinner starts is used", () => {
+  const d = ev("Dinner", "2026-12-04T00:00:00Z", "2026-12-04T01:00:00Z");    // 7 to 8 pm: 3h before 11 pm
+  const nap = ev("Sleep", "2026-12-03T20:00:00Z", "2026-12-03T21:00:00Z");    // 3 pm nap, over before dinner
+  const late = ev("Sleep", "2026-12-04T05:00:00Z", "2026-12-04T12:00:00Z");   // midnight
+  assert.equal(C.dinnerWarning(d, [nap, d, sleep, late], TO), null);
+  assert.equal(C.dinnerWarning(d, [nap, d, late], TO), null);
+  const d2 = ev("Dinner", "2026-12-04T01:00:00Z", "2026-12-04T02:00:00Z");   // 8 to 9 pm
+  assert.equal(C.dinnerWarning(d2, [nap, d2, sleep, late], TO), WARN);
+});
+
+test("a repeating Dinner warns on each night it is too late", () => {
+  const d = ev("Dinner", "2026-12-04T02:00:00Z", "2026-12-04T03:00:00Z", { recurringEventId: "dinner" });
+  assert.equal(C.dinnerWarning(d, [d, sleep], TO), WARN);
+});
+
+test("isSleep: a Sleep block, not one also named Wind Down or Morning Routine", () => {
+  for (const t of ["Sleep", "sleep", "Sleep in"]) assert.equal(C.isSleep(t), true, t);
+  for (const t of ["Wind down before sleep", "Morning Routine after sleep", "Dinner", "", null]) assert.equal(C.isSleep(t), false, String(t));
+});
