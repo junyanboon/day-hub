@@ -828,7 +828,7 @@
     { id: "soil", t: "Feet in the soil" },
   ];
   const ROUTINE_LISTS = { wind: WIND_DOWN, morning: MORNING, sun: SUN_SOIL };
-  /** The checklist a block opens, by its title: "wind" for Wind Down (or Bedtime), "morning" for Morning Routine, else null. Never Sleep,
+  /** The checklist a block opens, by its title: "wind" for Wind Down (or Bedtime), "morning" for Morning Routine, "sun" for Sun and soil, else null. Never Sleep,
       which shares Wind Down's kind: a "Sleep" title has no Wind Down words, so it gets none. A Wind Down that also names sleep ("Wind down
       before sleep") is still a Wind Down and gets the list. */
   const routineOf = (title) => {
