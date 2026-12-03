@@ -185,3 +185,21 @@ test("ticks stay with their row through a move (they are kept by id), and a remo
   const gone = C.editRoutine({}, "wind", { remove: "lamp" }, T);
   assert.equal(C.routineRows(gone, "wind").filter((r) => on[r.id]).length, 0);
 });
+
+test("pending edits are replayed onto the server's list: a device that never read the server's edits keeps them and adds its own", () => {
+  // the server has the computer's edits; the phone, offline and fresh, adds a row and removes one on the built-in list
+  const srvLists = C.editRoutine(C.editRoutine({}, "wind", { add: "Brush teeth", id: "bt" }, T + 50), "wind", { remove: "drellie" }, T + 60);
+  const ops = [{ list: "wind", op: { add: "Feet in warm water", id: "fw" }, at: T + 10 }, { list: "wind", op: { remove: "quiet" }, at: T + 20 }];
+  const out = C.replayRoutine(srvLists, ops);
+  assert.deepEqual(J(texts(C.routineRows(out, "wind"))), ["Shower before sleep", "Light the oil lamp", "Remind yourself you are mortal", "Sit as if on your deathbed",
+    "Lay out what you need for Bhuta Shuddhi and the Guru Pooja chant", "Fall asleep in awareness", "Brush teeth", "Feet in warm water"]);
+  assert.ok(out.wind.at > srvLists.wind.at, "the replayed list is later than the server's, so it wins the next merge");
+  // an op that no longer applies (its row was removed on the other device) is skipped, the rest still apply
+  const out2 = C.replayRoutine(srvLists, [{ list: "wind", op: { remove: "drellie" }, at: T }, { list: "wind", op: { move: "bt", by: -1 }, at: T + 1 }]);
+  assert.deepEqual(J(ids(C.routineRows(out2, "wind")).slice(-2)), ["bt", "asleep"]);
+  // no ops: the base as it was; junk ops are skipped
+  assert.deepEqual(J(C.replayRoutine(srvLists, [])), J(C.mergeLists({}, srvLists)));
+  assert.deepEqual(J(C.replayRoutine(srvLists, [null, 5, { list: "nope", op: {} }])), J(C.mergeLists({}, srvLists)));
+  // the base is never changed
+  const before = J(srvLists); C.replayRoutine(srvLists, ops); assert.deepEqual(J(srvLists), before);
+});

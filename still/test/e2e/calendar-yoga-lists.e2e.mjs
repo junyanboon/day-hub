@@ -148,11 +148,22 @@ try {
     await ctx.close();
   }
 
-  /* ---- signed out: the page still opens and edits are kept here ---- */
+  /* ---- signed out while the Yoga page is open (signed out, the calendar shows only the sign-in): an edit is kept here, the page says Sign
+     in, nothing is sent; signed in again it goes up ---- */
   {
-    const { ctx, page, errors } = await open(desk, { key: "" });
-    await page.locator('#rail [data-page="yoga"]').click(); await sleep(500);
-    check("signed out: the Yoga page shows the lists", (await pageRows(page, "wind")).length === 8);
+    const { ctx, page, errors } = await open(desk);
+    await page.locator('#rail [data-page="yoga"]').click(); await settle(page); await sleep(500);
+    await page.evaluate(() => localStorage.removeItem("quest-key"));
+    const posts = (await dev(BASE)).posts;
+    await addRow(page, "morning", "Stretch on the floor");
+    const msg = await page.evaluate(() => document.querySelector("#toast.on")?.textContent || "");
+    check("signed out: the edit shows and the page says Sign in", (await pageRows(page, "morning")).includes("Stretch on the floor") && /sign in/i.test(msg), msg);
+    await sleep(1000);
+    check("signed out: nothing is sent to the server", (await dev(BASE)).posts === posts);
+    await page.evaluate(() => localStorage.setItem("quest-key", "test"));
+    await page.reload(); await page.waitForSelector(".ev", { state: "attached" }); await sleep(600);
+    await page.locator('#rail [data-page="yoga"]').click(); await settle(page); await sleep(800);
+    check("signed in again: the edit is kept and has gone up, beside the phone's edits", (await srvRows("morning") || []).includes("Stretch on the floor") && (await srvRows("morning")).includes("Ten minutes of sun"), J(await srvRows("morning")));
     check("no page errors (signed out)", !errors.length, errors.join("; "));
     await ctx.close();
   }
