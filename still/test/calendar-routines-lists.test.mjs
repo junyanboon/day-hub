@@ -203,3 +203,32 @@ test("pending edits are replayed onto the server's list: a device that never rea
   // the base is never changed
   const before = J(srvLists); C.replayRoutine(srvLists, ops); assert.deepEqual(J(srvLists), before);
 });
+
+test("an edit the server already has (its reply was lost) is not applied twice when replayed (review, 2026-12-03)", () => {
+  // add: the same id again is skipped, never a second row
+  const added = C.editRoutine({}, "wind", { add: "Brush teeth", id: "bt" }, T);
+  assert.equal(C.editRoutine(added, "wind", { add: "Brush teeth", id: "bt" }, T + 1), null);
+  const re = C.replayRoutine(added, [{ list: "wind", op: { add: "Brush teeth", id: "bt" }, at: T }]);
+  assert.equal(C.routineRows(re, "wind").filter((r) => r.t === "Brush teeth").length, 1);
+  // a move says where the row ends up (after which row; null is the top), so a replay leaves it there
+  const up = C.editRoutine({}, "wind", { move: "deathbed", after: "lamp" }, T);
+  assert.deepEqual(J(ids(C.routineRows(up, "wind")).slice(2, 5)), ["lamp", "deathbed", "mortal"]);
+  assert.equal(C.editRoutine(up, "wind", { move: "deathbed", after: "lamp" }, T + 1), null, "already there");
+  const again = C.replayRoutine(up, [{ list: "wind", op: { move: "deathbed", after: "lamp" }, at: T }]);
+  assert.deepEqual(J(ids(C.routineRows(again, "wind"))), J(ids(C.routineRows(up, "wind"))));
+  const top = C.editRoutine({}, "morning", { move: "quote", after: null }, T);
+  assert.equal(C.routineRows(top, "morning")[0].id, "quote");
+  assert.equal(C.editRoutine({}, "morning", { move: "quote", after: "gone" }, T), null, "the row it follows was removed");
+  assert.equal(C.editRoutine({}, "morning", { move: "quote", after: "quote" }, T), null);
+});
+
+test("a stored list whose rows are all junk falls back to the built-in list; a truly empty list stays empty (review, 2026-12-03)", () => {
+  assert.deepEqual(J(texts(C.routineRows({ wind: { rows: [1, {}, { id: "x" }], at: 5 } }, "wind"))), WIND);
+  assert.deepEqual(J(texts(C.routineRows({ morning: { rows: [null, { t: "no id" }], at: 5 } }, "morning"))), MORN);
+  assert.deepEqual(J(C.routineRows({ morning: { rows: [], at: 5 } }, "morning")), []);
+});
+
+test("the block escapes a row id from the synced lists (review, 2026-12-03)", () => {
+  const html = fs.readFileSync(fileURLToPath(new URL("../calendar.html", import.meta.url)), "utf8");
+  assert.ok(!/data-rt="\$\{r\.id\}"/.test(html), "data-rt must go through esc()");
+});

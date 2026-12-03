@@ -2213,7 +2213,7 @@ function rtHtml(ev) {
   const night = list === "wind" ? C.nightOf(ev.s, S.tz) : C.wall(ev.s, S.tz).day, ticks = C.routineTicks(rtAll(), night, list);
   if (RT.night !== night || RT.list !== list) { rtStop(); RT.night = night; RT.list = list; setTimeout(rtSync, 0); }   // a new block: read the server's ticks
   const h = C.routineHead(ev, S.tz);
-  const rows = C.routineRows(rlAll(), list).map((r) => `<div class="rt-row${ticks[r.id] ? " done" : ""}" data-rt="${r.id}"><button type="button" class="rt-box" role="checkbox" aria-checked="${!!ticks[r.id]}" aria-label="${esc(r.t)}"></button><button type="button" class="rt-t"${r.bed ? ` data-rtbed aria-expanded="${RT.open}"` : ""}>${esc(r.t)}</button></div>${r.bed && RT.open ? rtBedHtml() : ""}`).join("");
+  const rows = C.routineRows(rlAll(), list).map((r) => `<div class="rt-row${ticks[r.id] ? " done" : ""}" data-rt="${esc(r.id)}"><button type="button" class="rt-box" role="checkbox" aria-checked="${!!ticks[r.id]}" aria-label="${esc(r.t)}"></button><button type="button" class="rt-t"${r.bed ? ` data-rtbed aria-expanded="${RT.open}"` : ""}>${esc(r.t)}</button></div>${r.bed && RT.open ? rtBedHtml() : ""}`).join("");
   return `<div class="rt" data-night="${night}" data-list="${list}"><p class="rt-h">${esc(h.title)}</p>${h.lines.map((l) => `<p class="rt-sun">${esc(l)}</p>`).join("")}${rows}<button type="button" class="rt-edit" data-page="yoga">Change this list on the Yoga page &#8250;</button></div>`;
 }
 function rtBedHtml() {
@@ -2376,7 +2376,11 @@ function ylClick(e) {
   const sec = b.closest(".yl"), row = b.closest(".yl-row"); if (!sec || !row) return;
   const id = row.dataset.id, list = sec.dataset.yl;
   if (b.dataset.ylmove) {
-    if (ylEdit(list, { move: id, by: +b.dataset.ylmove })) $(`#page .yl[data-yl="${list}"] .yl-row[data-id="${CSS.escape(id)}"] [data-ylmove="${b.dataset.ylmove}"]`)?.focus({ preventScroll: true });
+    /* where the row ends up (after which row, null is the top), so a replay of an edit the server already has leaves it there (review 2026-12-03) */
+    const rows = C.routineRows(rlAll(), list), i = rows.findIndex((r) => r.id === id), by = +b.dataset.ylmove;
+    const after = by < 0 ? (i >= 2 ? rows[i - 2].id : null) : (rows[i + 1] ? rows[i + 1].id : undefined);
+    if (i < 0 || after === undefined) return;
+    if (ylEdit(list, { move: id, after })) $(`#page .yl[data-yl="${list}"] .yl-row[data-id="${CSS.escape(id)}"] [data-ylmove="${b.dataset.ylmove}"]`)?.focus({ preventScroll: true });
   } else ylEdit(list, { remove: id });
 }
 function ylSubmit(e) {
@@ -4648,6 +4652,10 @@ function setup() {
   $("#pbody").addEventListener("click", (e) => { const t = e.target; if (!TOUCH && t.matches("input.ov") && t.showPicker) try { t.showPicker(); } catch {} });
   $("#pbody").addEventListener("click", (e) => { if (e.target.closest(".rt")) rtClick(e); });
   $("#page").addEventListener("click", (e) => { if (S.page === "yoga") ylClick(e); });
+  /* list edits still waiting (made offline) go up when the device is back online or the page shows again (review 2026-12-03) */
+  const ylRetry = () => { if (authed() && rlQueue().length && document.visibilityState !== "hidden") rtSync(); };
+  window.addEventListener("online", ylRetry);
+  document.addEventListener("visibilitychange", ylRetry);
   $("#page").addEventListener("submit", (e) => { if (S.page === "yoga") ylSubmit(e); });
   $("#pbody").addEventListener("focusin", (e) => { if (e.target.closest(".sheet")) setTimeout(sheetFit, 350); });
   $("#pbody").addEventListener("keydown", (e) => { if (e.target.id === "pTitle" && e.key === "Enter") { if (S.ev.ghost) $("#pAcc").click(); else saveEvent(); } });

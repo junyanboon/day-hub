@@ -919,7 +919,7 @@
       seen.add(r.id); out.push({ id: r.id, t });
       if (out.length >= ROUTINE_ROWS_MAX) break;
     }
-    return out;
+    return e.rows.length && !out.length ? null : out;   // rows that are all junk: the built-in list, never an empty one (review 2026-12-03)
   }
   /** The rows a list's block shows, {id, t, bed?}, fresh copies: his edited list, else the built-in one. */
   function routineRows(lists, list) {
@@ -932,13 +932,16 @@
     }
     return rows.map((r) => (list === "wind" && r.id === BED_ID ? { ...r, bed: true } : r));
   }
-  /** One edit at time `at` (ms): {add: text, id?} at the end, {remove: id}, or {move: id, by: -1 | 1}. A new copy of the store, the input left
-      as it was; null when refused (empty text, a full list, the deathbed row's remove, an unknown row, a move off either end). */
+  /** One edit at time `at` (ms): {add: text, id?} at the end, {remove: id}, {move: id, after: id | null} (null is the top), or the older
+      {move: id, by: -1 | 1}. A new copy of the store, the input left as it was; null when refused (empty text, a full list, the deathbed
+      row's remove, an unknown row, a move off either end) or when it is already done: an add whose id is there, a move to where the row
+      already is. So an edit the server saved but whose reply was lost is never applied twice when it is replayed (review 2026-12-03). */
   function editRoutine(lists, list, op, at) {
     if (!ROUTINE_LISTS[list] || !isObj(op)) return null;
     const rows = routineRows(lists, list).map(({ id, t }) => ({ id, t }));
     if ("add" in op) {
       const t = cleanText(op.add); if (!t || rows.length >= ROUTINE_ROWS_MAX) return null;
+      if (typeof op.id === "string" && op.id && rows.some((r) => r.id === op.id.slice(0, 32))) return null;
       let id = typeof op.id === "string" && op.id ? op.id.slice(0, 32) : "r" + (+at || 0).toString(36);
       for (let n = 2; rows.some((r) => r.id === id) || id === BED_ID; n++) id = id.replace(/~\d+$/, "") + "~" + n;
       rows.push({ id, t });
@@ -946,6 +949,15 @@
       const i = rows.findIndex((r) => r.id === op.remove);
       if (i < 0 || op.remove === BED_ID) return null;
       rows.splice(i, 1);
+    } else if ("move" in op && "after" in op) {
+      const i = rows.findIndex((r) => r.id === op.move);
+      if (i < 0 || op.after === op.move) return null;
+      const before = i > 0 ? rows[i - 1].id : null;
+      if (before === op.after) return null;
+      const [row] = rows.splice(i, 1);
+      const k = op.after === null ? 0 : rows.findIndex((r) => r.id === op.after) + 1;
+      if (k === 0 && op.after !== null) return null;
+      rows.splice(k, 0, row);
     } else if ("move" in op) {
       const i = rows.findIndex((r) => r.id === op.move), j = i + (op.by < 0 ? -1 : 1);
       if (i < 0 || j < 0 || j >= rows.length) return null;
