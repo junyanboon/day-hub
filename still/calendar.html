@@ -1556,15 +1556,15 @@ function askScope(what) {
   });
 }
 /** Wind Down or Morning Routine moved or resized (drag or edit): that night's Sleep is set to run from Wind Down's end to Morning Routine's start
-    (C.fitSleep; Junyan, 2026-12-02, d2). A failure here is said, and does not undo the move that was saved. */
+    (C.fitSleep; Junyan, 2026-12-02, d2). Returns the words to show when Sleep could not follow (the move that was saved stands), else null. */
 async function fitSleepTo(ev, fields) {
-  if (ev.allDay || !(fields.start || fields.end)) return;
+  if (ev.allDay || !(fields.start || fields.end)) return null;
   const now = { s: fields.start ? Date.parse(fields.start) : ev.s, e: fields.end ? Date.parse(fields.end) : ev.e };
   const a = C.addDays(C.wall(Math.min(ev.s, now.s), S.tz).day, -2), b = C.addDays(C.wall(Math.max(ev.e, now.e), S.tz).day, 2);
   const fit = C.fitSleep(eventsFor(a, b).filter((e) => !e.ghost), ev, now);
-  if (!fit) return;
-  try { await send("/planner/event", "PATCH", { calId: fit.calId, id: fit.id, start: fit.start, end: fit.end }); S.months = {}; }
-  catch (e) { toast("Sleep did not follow: " + e.message, { bad: true }); }
+  if (!fit) return null;
+  try { await send("/planner/event", "PATCH", { calId: fit.calId, id: fit.id, start: fit.start, end: fit.end }); S.months = {}; return null; }
+  catch (e) { return "Sleep did not follow: " + e.message; }
 }
 async function patchEvent(ev, fields, what) {
   let scope = "one";
@@ -1574,9 +1574,10 @@ async function patchEvent(ev, fields, what) {
   status("Saving…");
   try {
     const d = await send("/planner/event", "PATCH", body);
-    if (scope === "one") await fitSleepTo(ev, fields);
+    const fitted = scope === "one" ? await fitSleepTo(ev, fields) : null;   // before the cache is dropped, so it reads the times as they were
     if (scope === "all") S.months = {}; else dropMonthsAround(ev.start, fields.start);
     toast(scope === "all" ? "Saved for every repeat" : "Saved to Google Calendar");
+    if (fitted) toast(fitted, { bad: true });   // after the saved note, so the warning is not overwritten
     await refresh(true); return d;
   } catch (e) { status(""); toast(e.message, { bad: true }); render(); return false; }
 }

@@ -18,7 +18,6 @@ const PORT = +(process.env.PORT || 8871), BASE = `http://localhost:${PORT}`;
 const URL_ = `${BASE}/still/calendar.html?api=${encodeURIComponent(BASE)}`;
 const NOW = "2026-11-25T15:00:00Z";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const flat = (s) => String(s || "").replace(/\s+/g, " ").trim();
 const results = [];
 const check = (name, ok, detail = "") => { results.push({ name, ok }); console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? "  (" + detail + ")" : ""}`); };
 const KEY = { "X-Quest-Key": "test", "content-type": "application/json" };
