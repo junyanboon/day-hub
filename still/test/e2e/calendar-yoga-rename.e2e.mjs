@@ -48,6 +48,10 @@ const row = (list, id) => `#page .yl[data-yl="${list}"] .yl-row[data-id="${id}"]
 const tap = async (page, sel, touch) => { const l = page.locator(sel).first(); if (touch) { await l.scrollIntoViewIfNeeded(); const b = await l.boundingBox(); await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); } else await l.click(); await sleep(250); };
 const srvRows = async (list) => { const l = ((await dev(BASE)).state.calLists || {})[list]; return l && Array.isArray(l.rows) ? l.rows : null; };
 const settle = (page) => page.waitForFunction(() => !rtBusy(), null, { timeout: 5000 }).catch(() => {});
+/** The rename box has closed */
+const gone = (page) => page.waitForSelector("#page .yl-rin", { state: "detached", timeout: 3000 }).catch(() => {});
+/** Every list edit made here is on the server (nothing waiting in the queue) */
+const synced = (page) => page.waitForFunction(() => !rtBusy() && rlQueue().length === 0, null, { timeout: 5000 }).catch(() => {});
 const toYoga = async (page) => { await page.locator('#rail [data-page="yoga"]').click(); await page.waitForSelector("#page .yl"); await sleep(300); };
 /** Open a row's edit box, put new text in it */
 const rename = async (page, list, id, text, touch = false) => {
@@ -78,7 +82,7 @@ try {
     const after = await pageRows(page, "wind");
     check("Save: the row shows the new name in the same place", after[2] === "Light the ghee lamp" && J(after.filter((_, i) => i !== 2)) === J(before.filter((_, i) => i !== 2)), after.join(" | "));
     check("Save closes the edit box", await page.locator("#page .yl-rin").count() === 0);
-    await settle(page); await sleep(500);
+    await synced(page);
     const srv = await srvRows("wind");
     check("the new name is saved to the synced state, same row id", srv && srv[2] && srv[2].id === "lamp" && srv[2].t === "Light the ghee lamp", J(srv));
     check("the rename left the rest of the state alone", (await dev(BASE)).state.night["2026-12-01"].feel === 3);
@@ -87,20 +91,20 @@ try {
     await rename(page, "wind", "shower", "Cold shower");
     await tap(page, `${row("wind", "shower")} button:text-is("Cancel")`);
     check("Cancel: the old name stays and the box closes", (await pageRows(page, "wind"))[0] === "Shower before sleep" && await page.locator("#page .yl-rin").count() === 0);
-    await rename(page, "wind", "shower", "Cold shower"); await page.keyboard.press("Escape"); await sleep(250);
+    await rename(page, "wind", "shower", "Cold shower"); await page.keyboard.press("Escape"); await gone(page);
     check("Escape: the old name stays and the box closes", (await pageRows(page, "wind"))[0] === "Shower before sleep" && await page.locator("#page .yl-rin").count() === 0);
     await rename(page, "wind", "shower", "   "); await tap(page, `${row("wind", "shower")} button:text-is("Save")`);
     check("Save with no text keeps the box open and the old name", await page.locator(`${row("wind", "shower")} .yl-rin`).count() === 1);
-    await page.keyboard.press("Escape"); await sleep(200);
+    await page.keyboard.press("Escape"); await gone(page);
     // Enter saves
-    await rename(page, "morning", "quote", "Read the daily quote"); await page.keyboard.press("Enter"); await sleep(300);
+    await rename(page, "morning", "quote", "Read the daily quote"); await page.keyboard.press("Enter"); await gone(page);
     check("Enter saves", (await pageRows(page, "morning")).at(-1) === "Read the daily quote" && await page.locator("#page .yl-rin").count() === 0);
 
     // the deathbed row: it can be renamed and still opens the guided minute
-    await rename(page, "wind", "deathbed", "Deathbed minute"); await page.keyboard.press("Enter"); await sleep(300);
+    await rename(page, "wind", "deathbed", "Deathbed minute"); await page.keyboard.press("Enter"); await gone(page);
     check("the deathbed row can be renamed and still says it opens the guided minute", /Deathbed minute/.test(await page.locator(row("wind", "deathbed")).textContent())
       && /guided minute/i.test(await page.locator(row("wind", "deathbed")).textContent()));
-    await settle(page); await sleep(400);
+    await synced(page);
 
     await page.locator('#page [data-page="cal"]').first().click(); await sleep(400);
     await openEv(page, "wind down", NIGHT); await settle(page);
@@ -116,6 +120,8 @@ try {
     await openEv(page, "wind down", NIGHT); await settle(page); await sleep(400);
     check("375: tonight's sheet shows the computer's new name", (await blockRows(page)).includes("Light the ghee lamp"), (await blockRows(page)).join(" | "));
     await tap(page, '#pbody .rt [data-page="yoga"]', true); await page.waitForSelector("#page .yl"); await sleep(300);
+    const nh = await page.evaluate(() => [...document.querySelectorAll("#page .yl-row .yl-t")].map((b) => b.getBoundingClientRect().height));
+    check("375: every row's name (the rename tap) is at least 44px tall", nh.length > 0 && nh.every((h) => h >= 44), nh.join());
     await tap(page, `${row("morning", "smile")} .yl-t`, true);
     const fs = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector("#page .yl-rin")).fontSize));
     check("375: the edit box's text is 16px or more (no zoom on focus)", fs >= 16, String(fs));
@@ -125,7 +131,7 @@ try {
     await page.locator(`${row("morning", "smile")} .yl-rin`).fill("Wake up smiling");
     await tap(page, `${row("morning", "smile")} button:text-is("Save")`, true);
     check("375: rename by touch", (await pageRows(page, "morning"))[0] === "Wake up smiling", (await pageRows(page, "morning")).join(" | "));
-    await settle(page); await sleep(500);
+    await synced(page);
     const m = await srvRows("morning");
     check("the phone's rename is on the server, beside the computer's", m && m[0].t === "Wake up smiling" && m.at(-1).t === "Read the daily quote", J(m));
     await page.reload(); await page.waitForSelector(".ev", { state: "attached" }); await sleep(600);

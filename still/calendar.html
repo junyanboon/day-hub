@@ -468,7 +468,7 @@ div.month>.mbar.out{opacity:.4}
 .yl-tx{flex:1;min-width:0;padding:6px 4px 6px 0;line-height:1.35;overflow-wrap:anywhere}
 /* rename in place (slice 05b): the name is a plain-looking button; a tap swaps the row for an edit box with Save and Cancel (16px text, so
    the iPhone does not zoom; 44px buttons) */
-.yl-row .yl-t{display:block;width:100%;height:auto;min-height:36px;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:inherit;line-height:1.35;text-align:left;place-items:initial;cursor:text;overflow-wrap:anywhere}
+.yl-row .yl-t{display:block;width:100%;height:auto;min-height:44px;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:inherit;line-height:1.35;text-align:left;place-items:initial;cursor:text;overflow-wrap:anywhere}
 .yl-ren{flex:1;min-width:0;display:flex;align-items:center;gap:6px;padding:6px 8px 6px 0}
 .yl-rin{flex:1;min-width:0;font:inherit;font-size:16px;background:var(--bg,transparent);border:1px solid var(--line);border-radius:10px;padding:8px 10px;color:inherit}
 .yl-row .yl-ren button{width:auto;min-width:44px;height:44px;padding:0 10px;font-size:15px}
@@ -2362,7 +2362,6 @@ function ylRenHtml(r) {
 }
 function ylRowsHtml(list) {
   const rows = C.routineRows(rlAll(), list);
-  if (YLR.list === list && !rows.some((r) => r.id === YLR.id)) Object.assign(YLR, { list: null, id: null, v: "" });   // removed on the other device
   return rows.map((r, i) => YLR.list === list && YLR.id === r.id ? ylRenHtml(r) : `<li class="yl-row" data-id="${esc(r.id)}"><span class="yl-tx"><button type="button" class="yl-t" data-ylren aria-label="${esc("Rename: " + r.t)}">${esc(r.t)}</button>${r.bed ? '<span class="yl-tag">Opens the guided minute</span>' : ""}</span>`
     + `<button type="button" data-ylmove="-1" aria-label="${esc("Move up: " + r.t)}"${i === 0 ? " disabled" : ""}>&#8593;</button>`
     + `<button type="button" data-ylmove="1" aria-label="${esc("Move down: " + r.t)}"${i === rows.length - 1 ? " disabled" : ""}>&#8595;</button>`
@@ -2377,6 +2376,9 @@ function ylHtml() {
 function ylPaint() {
   if (S.page !== "yoga") return;
   const keep = ylRenKeep();
+  if (YLR.list && !C.routineRows(rlAll(), YLR.list).some((r) => r.id === YLR.id)) {   // the row being renamed was removed on the other device
+    Object.assign(YLR, { list: null, id: null, v: "" }); toast("That step was removed on another device");
+  }
   for (const [l] of YL_LISTS) { const ol = $(`#page .yl[data-yl="${l}"] .yl-rows`); if (ol) ol.innerHTML = ylRowsHtml(l); }
   keep();
 }
@@ -2427,7 +2429,7 @@ function ylSubmit(e) {
     const inp = rf.querySelector(".yl-rin"), t = inp.value.trim(), { list, id } = YLR;
     if (!t || !list) { inp.focus(); return; }
     const was = (C.routineRows(rlAll(), list).find((r) => r.id === id) || {}).t;
-    if (t.replace(/\s+/g, " ") !== was && !ylEdit(list, { rename: id, t: inp.value })) { toast("Not renamed", { bad: true }); return; }
+    if (C.routineText(inp.value) !== was && !ylEdit(list, { rename: id, t: inp.value })) { toast("Not renamed", { bad: true }); return; }
     ylRenClose(); return;
   }
   const f = e.target.closest(".yl-add"); if (!f) return;
