@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Calendar">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Calendar</title>
-<script src="calendar-core.js?v=51"></script>
+<script src="calendar-core.js?v=52"></script>
 <script src="calendar-commute.js?v=12"></script>
 <script src="cards-vault.js?v=2"></script><script src="cards.js?v=7"></script>
 <script src="deep-list.js?v=1"></script>
@@ -466,6 +466,13 @@ div.month>.mbar.out{opacity:.4}
 .yl-rows{list-style:none;margin:0;padding:0}
 .yl-row{display:flex;align-items:center;min-height:48px;border-top:1px solid var(--line);padding-left:14px}
 .yl-tx{flex:1;min-width:0;padding:6px 4px 6px 0;line-height:1.35;overflow-wrap:anywhere}
+/* rename in place (slice 05b): the name is a plain-looking button; a tap swaps the row for an edit box with Save and Cancel (16px text, so
+   the iPhone does not zoom; 44px buttons) */
+.yl-row .yl-t{display:block;width:100%;height:auto;min-height:36px;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:inherit;line-height:1.35;text-align:left;place-items:initial;cursor:text;overflow-wrap:anywhere}
+.yl-ren{flex:1;min-width:0;display:flex;align-items:center;gap:6px;padding:6px 8px 6px 0}
+.yl-rin{flex:1;min-width:0;font:inherit;font-size:16px;background:var(--bg,transparent);border:1px solid var(--line);border-radius:10px;padding:8px 10px;color:inherit}
+.yl-row .yl-ren button{width:auto;min-width:44px;height:44px;padding:0 10px;font-size:15px}
+.yl-row .yl-ren .yl-save{color:var(--ink);font-weight:600}
 .yl-tag{display:block;font-size:12px;color:var(--soft)}
 .yl-row button,.yl-keep{flex:none;width:44px;height:44px;display:grid;place-items:center;margin:0;padding:0;border:0;background:none;color:var(--soft);font-size:17px;-webkit-tap-highlight-color:transparent}
 .yl-row button:disabled{opacity:.25}
@@ -1313,7 +1320,7 @@ if (TOUCH) for (const g of ["gesturestart", "gesturechange"]) document.addEventL
    which shows this build, the phone's answers and a log of every day change with its cause. Until then CalHook.on is
    null and diag() does nothing. BUILD names this copy of the page, so a screenshot proves which copy ran: change it on
    every change to this page or calendar-readout.js (the date plus a letter). */
-const BUILD = "2026-12-03c yoga lists";
+const BUILD = "2026-12-03d rename rows";
 const CalHook = window.CalHook = { BUILD, on: null };
 const diag = (kind, msg) => { if (CalHook.on) CalHook.on(kind, msg); };
 /* The iPhone home screen app's fit (2026-11-12): html.hs in a home screen app on touch, html.hsfill and --hsgap when
@@ -2346,9 +2353,17 @@ function rtClick(e) {
 const YL_LISTS = [["wind", "Wind Down"], ["morning", "Morning Routine"]];
 /** The rows of both lists as one string: a sync that changed nothing on screen draws nothing. */
 const canonRows = () => JSON.stringify(YL_LISTS.map(([l]) => C.routineRows(rlAll(), l)));
+/* the row being renamed (slice 05b, Junyan 2026-12-03, yl2: "yl2 yes rename row"): its list, its id and what is typed so far, so a redraw
+   (a sync, an edit on the other list) keeps the box, the typing and the cursor */
+const YLR = { list: null, id: null, v: "" };
+function ylRenHtml(r) {
+  return `<li class="yl-row yl-editing" data-id="${esc(r.id)}"><form class="yl-ren" autocomplete="off"><input class="yl-rin" maxlength="${C.ROUTINE_TEXT_MAX}" value="${esc(YLR.v)}" aria-label="${esc("New name for: " + r.t)}" enterkeyhint="done">`
+    + '<button type="submit" class="yl-save">Save</button><button type="button" class="yl-cancel" data-ylcancel>Cancel</button></form></li>';
+}
 function ylRowsHtml(list) {
   const rows = C.routineRows(rlAll(), list);
-  return rows.map((r, i) => `<li class="yl-row" data-id="${esc(r.id)}"><span class="yl-tx"><span class="yl-t">${esc(r.t)}</span>${r.bed ? '<span class="yl-tag">Opens the guided minute</span>' : ""}</span>`
+  if (YLR.list === list && !rows.some((r) => r.id === YLR.id)) Object.assign(YLR, { list: null, id: null, v: "" });   // removed on the other device
+  return rows.map((r, i) => YLR.list === list && YLR.id === r.id ? ylRenHtml(r) : `<li class="yl-row" data-id="${esc(r.id)}"><span class="yl-tx"><button type="button" class="yl-t" data-ylren aria-label="${esc("Rename: " + r.t)}">${esc(r.t)}</button>${r.bed ? '<span class="yl-tag">Opens the guided minute</span>' : ""}</span>`
     + `<button type="button" data-ylmove="-1" aria-label="${esc("Move up: " + r.t)}"${i === 0 ? " disabled" : ""}>&#8593;</button>`
     + `<button type="button" data-ylmove="1" aria-label="${esc("Move down: " + r.t)}"${i === rows.length - 1 ? " disabled" : ""}>&#8595;</button>`
     + (r.bed ? '<span class="yl-keep" aria-hidden="true"></span>' : `<button type="button" data-ylrm aria-label="${esc("Remove: " + r.t)}">&#10005;</button>`) + "</li>").join("")
@@ -2361,7 +2376,26 @@ function ylHtml() {
 /** Draw just the rows again (an edit, or a sync brought the other device's), leaving the add boxes and what is typed in them alone. */
 function ylPaint() {
   if (S.page !== "yoga") return;
+  const keep = ylRenKeep();
   for (const [l] of YL_LISTS) { const ol = $(`#page .yl[data-yl="${l}"] .yl-rows`); if (ol) ol.innerHTML = ylRowsHtml(l); }
+  keep();
+}
+/** Before a redraw: what is typed in the rename box and where the cursor is; the function it returns puts the cursor back afterwards. */
+function ylRenKeep() {
+  const i = $("#page .yl-rin"), f = !!i && document.activeElement === i, a = f ? i.selectionStart : null, b = f ? i.selectionEnd : null;
+  if (i) YLR.v = i.value;
+  return () => { const n = $("#page .yl-rin"); if (n && f) { n.focus({ preventScroll: true }); try { n.setSelectionRange(a, b); } catch {} } };
+}
+/** Open the rename box on a row (one at a time), the cursor at the end of the name. */
+function ylRenOpen(list, id) {
+  const r = C.routineRows(rlAll(), list).find((x) => x.id === id); if (!r) return;
+  Object.assign(YLR, { list, id, v: r.t }); ylPaint();
+  const i = $("#page .yl-rin"); if (i) { i.focus({ preventScroll: true }); i.setSelectionRange(i.value.length, i.value.length); }
+}
+/** Close the rename box; focus goes back to the row's name. */
+function ylRenClose() {
+  const { list, id } = YLR; Object.assign(YLR, { list: null, id: null, v: "" }); ylPaint();
+  if (list) $(`#page .yl[data-yl="${list}"] .yl-row[data-id="${CSS.escape(id)}"] .yl-t`)?.focus({ preventScroll: true });
 }
 function ylEdit(list, op) {
   const at = Date.now();
@@ -2372,6 +2406,9 @@ function ylEdit(list, op) {
   return true;
 }
 function ylClick(e) {
+  if (e.target.closest("[data-ylcancel]")) { ylRenClose(); return; }
+  const n = e.target.closest("[data-ylren]");
+  if (n) { const sec = n.closest(".yl"), row = n.closest(".yl-row"); if (sec && row) ylRenOpen(sec.dataset.yl, row.dataset.id); return; }
   const b = e.target.closest("[data-ylmove],[data-ylrm]"); if (!b || b.disabled) return;
   const sec = b.closest(".yl"), row = b.closest(".yl-row"); if (!sec || !row) return;
   const id = row.dataset.id, list = sec.dataset.yl;
@@ -2384,6 +2421,15 @@ function ylClick(e) {
   } else ylEdit(list, { remove: id });
 }
 function ylSubmit(e) {
+  const rf = e.target.closest(".yl-ren");
+  if (rf) {   // Save (or Enter) on a rename: no text keeps the box open; the same name just closes it
+    e.preventDefault();
+    const inp = rf.querySelector(".yl-rin"), t = inp.value.trim(), { list, id } = YLR;
+    if (!t || !list) { inp.focus(); return; }
+    const was = (C.routineRows(rlAll(), list).find((r) => r.id === id) || {}).t;
+    if (t.replace(/\s+/g, " ") !== was && !ylEdit(list, { rename: id, t: inp.value })) { toast("Not renamed", { bad: true }); return; }
+    ylRenClose(); return;
+  }
   const f = e.target.closest(".yl-add"); if (!f) return;
   e.preventDefault();
   const inp = f.querySelector(".yl-in"), list = f.closest(".yl").dataset.yl;
@@ -2720,9 +2766,11 @@ function renderPage() {
   const pg = $("#page"); pg.className = "page k-" + k;
   if (k === "yoga") {   // the routine lists (slice 05); a redraw keeps what is typed in an add box and where the cursor was
     const typed = [...pg.querySelectorAll(".yl-in")].map((i) => [i.closest(".yl").dataset.yl, i.value, document.activeElement === i]);
+    const keepRen = ylRenKeep();   // the rename box (slice 05b) keeps its typing and cursor too
     pg.innerHTML = `<div class="phead"><button class="btn" data-page="cal">&#8249; Calendar</button><span class="pi">${KICON[k]}</span><div style="min-width:0"><h2>${esc(KNAME[k])}</h2><div class="meta">Your Wind Down and Morning Routine. The blocks show these steps.</div></div><span class="spacer"></span><div class="wkd" aria-label="This week">${dots}</div></div>
       ${ylHtml()}<div class="pgrid"><div class="card"><p class="lbl">Next ${esc(KNAME[k])} blocks</p>${up.map((e) => rowHTML(e, true)).join("") || '<span class="meta">None planned. Add one on the calendar.</span>'}</div></div>`;
     for (const [l, v, f] of typed) { const i = pg.querySelector(`.yl[data-yl="${l}"] .yl-in`); if (i) { i.value = v; if (f) i.focus({ preventScroll: true }); } }
+    keepRen();
     return;
   }
   pg.innerHTML = `<div class="phead"><button class="btn" data-page="cal">&#8249; Calendar</button><span class="pi">${KICON[k]}</span><div style="min-width:0"><h2>${esc(KNAME[k])}</h2><div class="meta">Will be filled from ${esc(KFROM[k])}</div></div><span class="spacer"></span><div class="wkd" aria-label="This week">${dots}</div></div>
@@ -4657,6 +4705,9 @@ function setup() {
   window.addEventListener("online", ylRetry);
   document.addEventListener("visibilitychange", ylRetry);
   $("#page").addEventListener("submit", (e) => { if (S.page === "yoga") ylSubmit(e); });
+  /* the rename box (slice 05b): what is typed is kept for a redraw; Escape cancels */
+  $("#page").addEventListener("input", (e) => { if (e.target.classList.contains("yl-rin")) YLR.v = e.target.value; });
+  $("#page").addEventListener("keydown", (e) => { if (e.key === "Escape" && e.target.classList.contains("yl-rin")) { e.preventDefault(); e.stopPropagation(); ylRenClose(); } });
   $("#pbody").addEventListener("focusin", (e) => { if (e.target.closest(".sheet")) setTimeout(sheetFit, 350); });
   $("#pbody").addEventListener("keydown", (e) => { if (e.target.id === "pTitle" && e.key === "Enter") { if (S.ev.ghost) $("#pAcc").click(); else saveEvent(); } });
   $("#newTask").onkeydown = async (e) => {

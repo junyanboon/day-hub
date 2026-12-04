@@ -932,7 +932,7 @@
     }
     return rows.map((r) => (list === "wind" && r.id === BED_ID ? { ...r, bed: true } : r));
   }
-  /** One edit at time `at` (ms): {add: text, id?} at the end, {remove: id}, {move: id, after: id | null} (null is the top), or the older
+  /** One edit at time `at` (ms): {add: text, id?} at the end, {remove: id}, {rename: id, t: text}, {move: id, after: id | null} (null is the top), or the older
       {move: id, by: -1 | 1}. A new copy of the store, the input left as it was; null when refused (empty text, a full list, the deathbed
       row's remove, an unknown row, a move off either end) or when it is already done: an add whose id is there, a move to where the row
       already is. So an edit the server saved but whose reply was lost is never applied twice when it is replayed (review 2026-12-03). */
@@ -949,6 +949,13 @@
       const i = rows.findIndex((r) => r.id === op.remove);
       if (i < 0 || op.remove === BED_ID) return null;
       rows.splice(i, 1);
+    } else if ("rename" in op) {
+      /* rename in place (slice 05b, Junyan 2026-12-03, yl2: "yl2 yes rename row"): same id, same place, so its ticks stay; the same name
+         again is a no-op, so a replay of a rename the server already has changes nothing. The deathbed row may be renamed: its guided
+         minute goes by id, never by its words. */
+      const i = rows.findIndex((r) => r.id === op.rename), t = cleanText(op.t);
+      if (i < 0 || !t || rows[i].t === t) return null;
+      rows[i] = { id: rows[i].id, t };
     } else if ("move" in op && "after" in op) {
       const i = rows.findIndex((r) => r.id === op.move);
       if (i < 0 || op.after === op.move) return null;
