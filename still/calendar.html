@@ -2384,8 +2384,9 @@ function ylPaint() {
 }
 /** Before a redraw: what is typed in the rename box and where the cursor is; the function it returns puts the cursor back afterwards. */
 function ylRenKeep() {
-  const i = $("#page .yl-rin"), f = !!i && document.activeElement === i, a = f ? i.selectionStart : null, b = f ? i.selectionEnd : null;
-  if (i) YLR.v = i.value;
+  // the text itself is kept by the input listener (YLR.v); reading it back here would copy an old row's box into a newly opened one
+  const i = $("#page .yl-rin"), mine = !!i && i.closest(".yl-row")?.dataset.id === YLR.id && i.closest(".yl")?.dataset.yl === YLR.list;
+  const f = mine && document.activeElement === i, a = f ? i.selectionStart : null, b = f ? i.selectionEnd : null;
   return () => { const n = $("#page .yl-rin"); if (n && f) { n.focus({ preventScroll: true }); try { n.setSelectionRange(a, b); } catch {} } };
 }
 /** Open the rename box on a row (one at a time), the cursor at the end of the name. */

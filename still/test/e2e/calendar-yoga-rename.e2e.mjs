@@ -87,6 +87,13 @@ try {
     check("the new name is saved to the synced state, same row id", srv && srv[2] && srv[2].id === "lamp" && srv[2].t === "Light the ghee lamp", J(srv));
     check("the rename left the rest of the state alone", (await dev(BASE)).state.night["2026-12-01"].feel === 3);
 
+    // one box at a time: opening another row's box while one is open shows that row's own name (review 2026-12-03)
+    await rename(page, "wind", "mortal", "Half typed");
+    await tap(page, `${row("wind", "shower")} .yl-t`);
+    check("tapping another row's name while a box is open opens that row's box with its own name, and only one box",
+      await page.locator("#page .yl-rin").count() === 1 && (await page.inputValue(`${row("wind", "shower")} .yl-rin`)) === "Shower before sleep"
+      && (await pageRows(page, "wind"))[3] === "Remind yourself you are mortal", await page.locator("#page .yl-rin").count() + " " + (await pageRows(page, "wind")).join(" | "));
+    await page.keyboard.press("Escape"); await gone(page);
     // Cancel and Escape leave the name as it was; empty text saves nothing
     await rename(page, "wind", "shower", "Cold shower");
     await tap(page, `${row("wind", "shower")} button:text-is("Cancel")`);
