@@ -60,7 +60,7 @@ try {
   /* ---- computer width ---- */
   {
     const { ctx, page, errors, writes } = await open(desk);
-    check("BUILD names this copy", await page.evaluate(() => /yoga lists/i.test(CalHook.BUILD)), await page.evaluate(() => CalHook.BUILD));
+    check("BUILD names this copy", await page.evaluate(() => /rename rows/i.test(CalHook.BUILD)), await page.evaluate(() => CalHook.BUILD));
     const sleepAt = (k) => page.evaluate((k) => ghosts().concat(eventsFor(k, k)).filter((e) => /^sleep$/i.test(e.title) && !e.allDay && C.wall(e.s, S.tz).day === k).map((e) => C.wall(e.s, S.tz).min), k);
     const sThu = await sleepAt(THU), sFri = await sleepAt(FRI);
     check("the sample nights: Thursday's and Friday's Sleep (suggested) start at 10:30 pm", sThu.length === 1 && sThu[0] === 22 * 60 + 30 && sFri.length === 1 && sFri[0] === 22 * 60 + 30, sThu.join(",") + " / " + sFri.join(","));
