@@ -70,7 +70,7 @@ try {
     const h = await head(page);
     check("the list is headed Morning Routine, then that day's sunrise from the calendar's sunrise code", h[0] === "Morning Routine" && h[1] === want && /^Sunrise 7:\d\d AM$/.test(h[1]), h.join(" | ") + " / " + want);
     check("an 8:00 am start (after sunrise) adds 'Starts after sunrise'", h[2] === "Starts after sunrise" && h.length === 3, h.join(" | "));
-    check("BUILD names this copy", await page.evaluate(() => /dinner warning/i.test(CalHook.BUILD)), await page.evaluate(() => CalHook.BUILD));
+    check("BUILD names this copy", await page.evaluate(() => /yoga lists/i.test(CalHook.BUILD)), await page.evaluate(() => CalHook.BUILD));
     check("no prana anywhere in the panel", !/prana|points|\bxp\b/i.test(await page.evaluate(() => document.querySelector("#pbody").textContent)));
     check("the block still starts at 8:00 (the sunrise is a recommendation only)", (await page.inputValue("#pStart")) === "08:00", await page.inputValue("#pStart"));
     await openEv(page, "^morning routine$", FRI);

@@ -456,6 +456,24 @@ div.month>.mbar.out{opacity:.4}
 /* the Morning Routine's sunrise line under the heading (slice 02): a recommendation only, plain and quiet */
 .rt-sun{margin:-4px 0 0;padding:0 14px 8px;font-size:13px;line-height:18px;color:var(--soft)}
 .rt-sun+.rt-sun{margin-top:-6px}
+/* the checklist's way to the Yoga page, where the lists are changed (slice 05) */
+.rt-edit{display:block;width:100%;min-height:44px;padding:0 14px;border:0;border-top:1px solid var(--line);background:none;color:var(--soft);font:inherit;font-size:13px;text-align:left}
+/* both lists on the Yoga page (slice 05): the checklist's look, with up, down and remove on each row (44px), and an add box (16px text, so
+   the iPhone does not zoom) */
+.ylgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;align-items:start;max-width:1100px;margin-bottom:16px}
+.yl{padding:0;overflow:hidden;border-color:color-mix(in srgb,var(--c) 22%,var(--line))}
+.yl-h{margin:0;padding:12px 14px 8px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--soft)}
+.yl-rows{list-style:none;margin:0;padding:0}
+.yl-row{display:flex;align-items:center;min-height:48px;border-top:1px solid var(--line);padding-left:14px}
+.yl-tx{flex:1;min-width:0;padding:6px 4px 6px 0;line-height:1.35;overflow-wrap:anywhere}
+.yl-tag{display:block;font-size:12px;color:var(--soft)}
+.yl-row button,.yl-keep{flex:none;width:44px;height:44px;display:grid;place-items:center;margin:0;padding:0;border:0;background:none;color:var(--soft);font-size:17px;-webkit-tap-highlight-color:transparent}
+.yl-row button:disabled{opacity:.25}
+.yl-row [data-ylrm]{font-size:14px}
+.yl-none{padding:12px 14px;border-top:1px solid var(--line);color:var(--soft)}
+.yl-add{display:flex;gap:8px;padding:10px 14px 12px;border-top:1px solid var(--line)}
+.yl-in{flex:1;min-width:0;font:inherit;font-size:16px;background:var(--bg,transparent);border:1px solid var(--line);border-radius:10px;padding:8px 10px;color:inherit}
+.yl-addbtn{flex:none;min-height:44px}
 .rt-row{display:flex;align-items:center;gap:2px;min-height:48px;border-top:1px solid var(--line)}
 .rt-box{flex:none;display:grid;place-items:center;width:44px;height:48px;margin:0;padding:0;border:0;background:none;-webkit-tap-highlight-color:transparent}
 .rt-box::before{content:"";box-sizing:border-box;width:22px;height:22px;border-radius:50%;border:2px solid var(--soft);background:transparent}
@@ -1295,7 +1313,7 @@ if (TOUCH) for (const g of ["gesturestart", "gesturechange"]) document.addEventL
    which shows this build, the phone's answers and a log of every day change with its cause. Until then CalHook.on is
    null and diag() does nothing. BUILD names this copy of the page, so a screenshot proves which copy ran: change it on
    every change to this page or calendar-readout.js (the date plus a letter). */
-const BUILD = "2026-12-03b dinner warning";
+const BUILD = "2026-12-03c yoga lists";
 const CalHook = window.CalHook = { BUILD, on: null };
 const diag = (kind, msg) => { if (CalHook.on) CalHook.on(kind, msg); };
 /* The iPhone home screen app's fit (2026-11-12): html.hs in a home screen app on touch, html.hsfill and --hsgap when
@@ -2180,6 +2198,13 @@ const RT_ANSWERS = [
 const RT = { night: null, list: null, open: false, left: null, timer: null, bed: null, loaded: false, q: Promise.resolve(), kept: "", saving: false,
   syncT: null, syncing: 0, warned: "" };
 const rtAll = () => { try { return JSON.parse(store.get(RTK) || "{}"); } catch { return {}; } };
+/* his edited lists (slice 05, the Yoga page), synced with calLists in Day Quest's state by rtSync: RLK is the server's lists as last read,
+   RLQ the edits made here not yet on the server, in order. What he sees is the edits replayed onto the server's lists (C.replayRoutine), so
+   an edit made offline, or on a device that had not read the other one's edits yet, is added to them and never replaces them. */
+const RLK = "cal-routine-lists", RLQ = "cal-routine-lists-q";
+const rlJson = (k, d) => { try { const v = JSON.parse(store.get(k) || "null"); return v == null ? d : v; } catch { return d; } };
+const rlBase = () => rlJson(RLK, {}), rlQueue = () => { const q = rlJson(RLQ, []); return Array.isArray(q) ? q : []; };
+const rlAll = () => C.replayRoutine(rlBase(), rlQueue());
 function rtStop() { clearInterval(RT.timer); Object.assign(RT, { night: null, list: null, open: false, left: null, timer: null, bed: null, loaded: false, kept: "", saving: false }); }
 function rtHtml(ev) {
   const list = ev && !ev.allDay && !ev.isNew && ev.s ? C.routineOf(ev.title) : null;
@@ -2188,8 +2213,8 @@ function rtHtml(ev) {
   const night = list === "wind" ? C.nightOf(ev.s, S.tz) : C.wall(ev.s, S.tz).day, ticks = C.routineTicks(rtAll(), night, list);
   if (RT.night !== night || RT.list !== list) { rtStop(); RT.night = night; RT.list = list; setTimeout(rtSync, 0); }   // a new block: read the server's ticks
   const h = C.routineHead(ev, S.tz);
-  const rows = C.ROUTINE_LISTS[list].map((r) => `<div class="rt-row${ticks[r.id] ? " done" : ""}" data-rt="${r.id}"><button type="button" class="rt-box" role="checkbox" aria-checked="${!!ticks[r.id]}" aria-label="${esc(r.t)}"></button><button type="button" class="rt-t"${r.bed ? ` data-rtbed aria-expanded="${RT.open}"` : ""}>${esc(r.t)}</button></div>${r.bed && RT.open ? rtBedHtml() : ""}`).join("");
-  return `<div class="rt" data-night="${night}" data-list="${list}"><p class="rt-h">${esc(h.title)}</p>${h.lines.map((l) => `<p class="rt-sun">${esc(l)}</p>`).join("")}${rows}</div>`;
+  const rows = C.routineRows(rlAll(), list).map((r) => `<div class="rt-row${ticks[r.id] ? " done" : ""}" data-rt="${esc(r.id)}"><button type="button" class="rt-box" role="checkbox" aria-checked="${!!ticks[r.id]}" aria-label="${esc(r.t)}"></button><button type="button" class="rt-t"${r.bed ? ` data-rtbed aria-expanded="${RT.open}"` : ""}>${esc(r.t)}</button></div>${r.bed && RT.open ? rtBedHtml() : ""}`).join("");
+  return `<div class="rt" data-night="${night}" data-list="${list}"><p class="rt-h">${esc(h.title)}</p>${h.lines.map((l) => `<p class="rt-sun">${esc(l)}</p>`).join("")}${rows}<button type="button" class="rt-edit" data-page="yoga">Change this list on the Yoga page &#8250;</button></div>`;
 }
 function rtBedHtml() {
   const bed = RT.bed || {}, pick = RT_ANSWERS.find((a) => a[0] === bed.answer);
@@ -2241,12 +2266,21 @@ function rtSync() {
       // read, merge, send; then read again: a save from the other device between our read and our send can take calTicks
       // whole on the server (its merge keeps the newer copy), so a tick it dropped is sent again (at most 3 rounds)
       for (let round = 0; round < 3; round++) {
-        const srv = await api("/quest/state"), p = C.tickPatch(srv, rtAll(), Date.now(), keep);
+        const srv = await api("/quest/state"), now = Date.now(), p = C.tickPatch(srv, rtAll(), now, keep);
+        // the lists (slice 05): the server's, kept here as the base (a base later than the server's, after an old whole-state save from Day
+        // Quest's page took the lists back, stays and is sent again); the edits waiting here replayed onto it
+        const was = canonRows(), base = C.mergeLists(rlBase(), srv && srv.calLists), sent = rlQueue().length;
+        store.set(RLK, JSON.stringify(base));
+        const q = C.listPatch(srv, C.replayRoutine(base, rlQueue().slice(0, sent)), now);
         // ticks made while this ran are kept: merge what came back into what is here now
         store.set(RTK, JSON.stringify(C.mergeTicks(rtAll(), p ? p.ticks : srv && srv.calTicks, keep)));
+        if (canonRows() !== was) { rtPaint(); ylPaint(); }   // the other device's edits changed what is on screen
         rtShowTicks();
-        if (!p) break;
-        await send("/quest/state", "POST", p.body);
+        if (!p && !q) { if (sent) store.set(RLQ, JSON.stringify(rlQueue().slice(sent))); break; }   // the server already has those edits
+        // one save for both: only the parts the server lacks, so the server's merge keeps the rest (ts past the server's)
+        await send("/quest/state", "POST", { ...(p ? p.body : {}), ...(q ? q.body : {}), ts: Math.max(p ? p.body.ts : 0, q ? q.body.ts : 0) });
+        // saved: those edits are now the base; edits made while it was on its way stay waiting (the next round sends them)
+        if (q) { store.set(RLK, JSON.stringify(q.lists)); store.set(RLQ, JSON.stringify(rlQueue().slice(sent))); }
       }
       RT.warned = ""; return true;
     } catch (e) {
@@ -2301,6 +2335,61 @@ function rtClick(e) {
       const b = $("#rtBedSave"); if (b) { b.textContent = RT.kept; b.disabled = false; }
     });
   }
+}
+
+/* ---------- both lists on the Yoga page, add, remove, reorder (calendar routines slice 05) ----------
+   Junyan 2026-12-02, wd1: "I'm decommisioning the day quest so it probably makes more sense to make it part of the Yoga Page"; wd2: "I want
+   to choose the items..". The Yoga page shows the Wind Down and Morning Routine lists; an add, remove or move shows at once, is kept on this
+   device (RLK) and goes up with the ticks (rtSync, calLists in Day Quest's state, the later edit of a whole list winning), so phone and
+   computer agree. The blocks read their rows from here (C.routineRows). The deathbed row has no remove button and keeps its guided minute
+   wherever it moves (C.editRoutine refuses its remove). Up and down buttons, not dragging, so it works on the iPhone. */
+const YL_LISTS = [["wind", "Wind Down"], ["morning", "Morning Routine"]];
+/** The rows of both lists as one string: a sync that changed nothing on screen draws nothing. */
+const canonRows = () => JSON.stringify(YL_LISTS.map(([l]) => C.routineRows(rlAll(), l)));
+function ylRowsHtml(list) {
+  const rows = C.routineRows(rlAll(), list);
+  return rows.map((r, i) => `<li class="yl-row" data-id="${esc(r.id)}"><span class="yl-tx"><span class="yl-t">${esc(r.t)}</span>${r.bed ? '<span class="yl-tag">Opens the guided minute</span>' : ""}</span>`
+    + `<button type="button" data-ylmove="-1" aria-label="${esc("Move up: " + r.t)}"${i === 0 ? " disabled" : ""}>&#8593;</button>`
+    + `<button type="button" data-ylmove="1" aria-label="${esc("Move down: " + r.t)}"${i === rows.length - 1 ? " disabled" : ""}>&#8595;</button>`
+    + (r.bed ? '<span class="yl-keep" aria-hidden="true"></span>' : `<button type="button" data-ylrm aria-label="${esc("Remove: " + r.t)}">&#10005;</button>`) + "</li>").join("")
+    || '<li class="yl-none">No steps. Add one below.</li>';
+}
+function ylHtml() {
+  return `<div class="ylgrid">${YL_LISTS.map(([l, name]) => `<section class="card yl" data-yl="${l}"><p class="yl-h">${esc(name)}</p><ol class="yl-rows">${ylRowsHtml(l)}</ol>
+    <form class="yl-add" autocomplete="off"><input class="yl-in" maxlength="${C.ROUTINE_TEXT_MAX}" placeholder="Add a step" aria-label="${esc("Add a step to " + name)}" enterkeyhint="done"><button type="submit" class="btn yl-addbtn">Add</button></form></section>`).join("")}</div>`;
+}
+/** Draw just the rows again (an edit, or a sync brought the other device's), leaving the add boxes and what is typed in them alone. */
+function ylPaint() {
+  if (S.page !== "yoga") return;
+  for (const [l] of YL_LISTS) { const ol = $(`#page .yl[data-yl="${l}"] .yl-rows`); if (ol) ol.innerHTML = ylRowsHtml(l); }
+}
+function ylEdit(list, op) {
+  const at = Date.now();
+  if (!C.editRoutine(rlAll(), list, op, at)) return false;
+  store.set(RLQ, JSON.stringify([...rlQueue(), { list, op, at }].slice(-200))); ylPaint();
+  if (!authed()) { if (RT.warned !== "signin-l") { RT.warned = "signin-l"; toast("Sign in to keep your lists on all your devices"); } return true; }   // kept here; it goes up once signed in
+  clearTimeout(RT.syncT); RT.syncT = setTimeout(() => { RT.syncT = null; rtSync(); }, 600);
+  return true;
+}
+function ylClick(e) {
+  const b = e.target.closest("[data-ylmove],[data-ylrm]"); if (!b || b.disabled) return;
+  const sec = b.closest(".yl"), row = b.closest(".yl-row"); if (!sec || !row) return;
+  const id = row.dataset.id, list = sec.dataset.yl;
+  if (b.dataset.ylmove) {
+    /* where the row ends up (after which row, null is the top), so a replay of an edit the server already has leaves it there (review 2026-12-03) */
+    const rows = C.routineRows(rlAll(), list), i = rows.findIndex((r) => r.id === id), by = +b.dataset.ylmove;
+    const after = by < 0 ? (i >= 2 ? rows[i - 2].id : null) : (rows[i + 1] ? rows[i + 1].id : undefined);
+    if (i < 0 || after === undefined) return;
+    if (ylEdit(list, { move: id, after })) $(`#page .yl[data-yl="${list}"] .yl-row[data-id="${CSS.escape(id)}"] [data-ylmove="${b.dataset.ylmove}"]`)?.focus({ preventScroll: true });
+  } else ylEdit(list, { remove: id });
+}
+function ylSubmit(e) {
+  const f = e.target.closest(".yl-add"); if (!f) return;
+  e.preventDefault();
+  const inp = f.querySelector(".yl-in"), list = f.closest(".yl").dataset.yl;
+  if (!inp.value.trim()) { inp.focus(); return; }
+  if (ylEdit(list, { add: inp.value, id: "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5) })) inp.value = "";
+  else toast(C.routineRows(rlAll(), list).length >= C.ROUTINE_ROWS_MAX ? "This list is full" : "Not added", { bad: true });
 }
 
 /* ---------- the right panel: Now, event details, Settings, Shortcuts ---------- */
@@ -2629,6 +2718,13 @@ function renderPage() {
   let dots = ""; for (let i = 0; i < 7; i++) { const d = C.addDays(ws, i); dots += `<i class="${on(d) ? (d < t ? "did" : d === t ? "tod" : "plan") : ""}" title="${DOW[C.dowOf(d)]}">${"MTWTFSS"[i]}</i>`; }
   if (k === "deep" && window.DeepList) return dlPaint(up, dots);   // Deep Work's page is the list; another type still shows the placeholder below
   const pg = $("#page"); pg.className = "page k-" + k;
+  if (k === "yoga") {   // the routine lists (slice 05); a redraw keeps what is typed in an add box and where the cursor was
+    const typed = [...pg.querySelectorAll(".yl-in")].map((i) => [i.closest(".yl").dataset.yl, i.value, document.activeElement === i]);
+    pg.innerHTML = `<div class="phead"><button class="btn" data-page="cal">&#8249; Calendar</button><span class="pi">${KICON[k]}</span><div style="min-width:0"><h2>${esc(KNAME[k])}</h2><div class="meta">Your Wind Down and Morning Routine. The blocks show these steps.</div></div><span class="spacer"></span><div class="wkd" aria-label="This week">${dots}</div></div>
+      ${ylHtml()}<div class="pgrid"><div class="card"><p class="lbl">Next ${esc(KNAME[k])} blocks</p>${up.map((e) => rowHTML(e, true)).join("") || '<span class="meta">None planned. Add one on the calendar.</span>'}</div></div>`;
+    for (const [l, v, f] of typed) { const i = pg.querySelector(`.yl[data-yl="${l}"] .yl-in`); if (i) { i.value = v; if (f) i.focus({ preventScroll: true }); } }
+    return;
+  }
   pg.innerHTML = `<div class="phead"><button class="btn" data-page="cal">&#8249; Calendar</button><span class="pi">${KICON[k]}</span><div style="min-width:0"><h2>${esc(KNAME[k])}</h2><div class="meta">Will be filled from ${esc(KFROM[k])}</div></div><span class="spacer"></span><div class="wkd" aria-label="This week">${dots}</div></div>
     <div class="pgrid"><div class="card"><p class="lbl">Next ${esc(KNAME[k])} blocks</p>${up.map((e) => rowHTML(e, true)).join("") || '<span class="meta">None planned. Add one on the calendar.</span>'}</div>
     <div class="card"><p class="lbl">This page</p><div style="color:var(--soft);line-height:1.5">The ${esc(KNAME[k])} page is being built as its own step. For now it shows your next blocks of this type; tap one to see it on the calendar.</div></div></div>`;
@@ -3223,6 +3319,7 @@ function showPage(k) {
   if (k === "cards" && window.Cards) window.Cards.refresh(cardsCtx);
   S.page = k; document.body.classList.toggle("onpage", k !== "cal"); document.body.classList.toggle("onpk", k === "packing"); document.body.classList.toggle("oncards", k === "cards"); document.body.classList.remove("popen", "month");
   if (k === "deep") dlOpen(); else dlLeave();
+  if (k === "yoga") setTimeout(rtSync, 0);   // the other device's list edits (slice 05)
   $("#page").hidden = k === "cal"; render();
   if (k !== "cal") $("#page").scrollTop = 0;
 }
@@ -4554,6 +4651,12 @@ function setup() {
   $("#pbody").addEventListener("input", (e) => { const t = e.target; if (t.dataset.f && t.closest(".sheet")) { sheetInput(t); if (t.tagName === "TEXTAREA") grow(t); } });
   $("#pbody").addEventListener("click", (e) => { const t = e.target; if (!TOUCH && t.matches("input.ov") && t.showPicker) try { t.showPicker(); } catch {} });
   $("#pbody").addEventListener("click", (e) => { if (e.target.closest(".rt")) rtClick(e); });
+  $("#page").addEventListener("click", (e) => { if (S.page === "yoga") ylClick(e); });
+  /* list edits still waiting (made offline) go up when the device is back online or the page shows again (review 2026-12-03) */
+  const ylRetry = () => { if (authed() && rlQueue().length && document.visibilityState !== "hidden") rtSync(); };
+  window.addEventListener("online", ylRetry);
+  document.addEventListener("visibilitychange", ylRetry);
+  $("#page").addEventListener("submit", (e) => { if (S.page === "yoga") ylSubmit(e); });
   $("#pbody").addEventListener("focusin", (e) => { if (e.target.closest(".sheet")) setTimeout(sheetFit, 350); });
   $("#pbody").addEventListener("keydown", (e) => { if (e.target.id === "pTitle" && e.key === "Enter") { if (S.ev.ghost) $("#pAcc").click(); else saveEvent(); } });
   $("#newTask").onkeydown = async (e) => {

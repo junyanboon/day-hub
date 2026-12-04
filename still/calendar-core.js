@@ -899,6 +899,103 @@
     if (canonJ(ticks) === canonJ(have)) return null;
     return { ticks, body: { ts: Math.max(now, (+s.ts || 0) + 1), xp: typeof s.xp === "number" ? s.xp : 0, calTicks: ticks } };
   }
+  /* ---- Both lists on the Yoga page, add, remove, reorder (calendar routines slice 05, Junyan 2026-12-02, wd1: "I'm decommisioning the day
+     quest so it probably makes more sense to make it part of the Yoga Page"; wd2: "I want to choose the items.."). The blocks read their rows
+     here (routineRows). Kept beside the ticks in Day Quest's synced state, at calLists: {list: {rows: [{id, t}], at}}, one whole list per
+     entry, the later edit winning the whole list (mergeLists), so a reorder never half-merges. No entry, or junk, means no edits: the built-in
+     list (WIND_DOWN, MORNING). The deathbed row is never removed, keeps its guided minute (bed) wherever it moves, and is put back in its
+     usual place when a stored copy lacks it. bed is never read from stored data: only Wind Down's "deathbed" row has it. ---- */
+  const ROUTINE_TEXT_MAX = 120, ROUTINE_ROWS_MAX = 30, BED_ID = "deathbed";
+  const cleanText = (t) => (typeof t === "string" ? t.trim().replace(/\s+/g, " ").slice(0, ROUTINE_TEXT_MAX).trim() : "");
+  /** A stored list entry's rows, cleaned, or null when the entry is not a list (then the built-in one stands). */
+  function storedRows(lists, list) {
+    const e = isObj(lists) ? lists[list] : null;
+    if (!isObj(e) || !Array.isArray(e.rows)) return null;
+    const out = [], seen = new Set();
+    for (const r of e.rows) {
+      if (!isObj(r) || typeof r.id !== "string" || !r.id || r.id.length > 40 || seen.has(r.id)) continue;
+      if (r.id === BED_ID && list !== "wind") continue;   // the deathbed row belongs to Wind Down only
+      const t = cleanText(r.t); if (!t) continue;
+      seen.add(r.id); out.push({ id: r.id, t });
+      if (out.length >= ROUTINE_ROWS_MAX) break;
+    }
+    return e.rows.length && !out.length ? null : out;   // rows that are all junk: the built-in list, never an empty one (review 2026-12-03)
+  }
+  /** The rows a list's block shows, {id, t, bed?}, fresh copies: his edited list, else the built-in one. */
+  function routineRows(lists, list) {
+    const base = ROUTINE_LISTS[list];
+    if (!base) return [];
+    let rows = storedRows(lists, list) || base.map(({ id, t }) => ({ id, t }));
+    if (list === "wind" && !rows.some((r) => r.id === BED_ID)) {
+      const d = WIND_DOWN.find((r) => r.id === BED_ID), at = Math.min(WIND_DOWN.indexOf(d), rows.length);
+      rows = [...rows.slice(0, at), { id: d.id, t: d.t }, ...rows.slice(at)];
+    }
+    return rows.map((r) => (list === "wind" && r.id === BED_ID ? { ...r, bed: true } : r));
+  }
+  /** One edit at time `at` (ms): {add: text, id?} at the end, {remove: id}, {move: id, after: id | null} (null is the top), or the older
+      {move: id, by: -1 | 1}. A new copy of the store, the input left as it was; null when refused (empty text, a full list, the deathbed
+      row's remove, an unknown row, a move off either end) or when it is already done: an add whose id is there, a move to where the row
+      already is. So an edit the server saved but whose reply was lost is never applied twice when it is replayed (review 2026-12-03). */
+  function editRoutine(lists, list, op, at) {
+    if (!ROUTINE_LISTS[list] || !isObj(op)) return null;
+    const rows = routineRows(lists, list).map(({ id, t }) => ({ id, t }));
+    if ("add" in op) {
+      const t = cleanText(op.add); if (!t || rows.length >= ROUTINE_ROWS_MAX) return null;
+      if (typeof op.id === "string" && op.id && rows.some((r) => r.id === op.id.slice(0, 32))) return null;
+      let id = typeof op.id === "string" && op.id ? op.id.slice(0, 32) : "r" + (+at || 0).toString(36);
+      for (let n = 2; rows.some((r) => r.id === id) || id === BED_ID; n++) id = id.replace(/~\d+$/, "") + "~" + n;
+      rows.push({ id, t });
+    } else if ("remove" in op) {
+      const i = rows.findIndex((r) => r.id === op.remove);
+      if (i < 0 || op.remove === BED_ID) return null;
+      rows.splice(i, 1);
+    } else if ("move" in op && "after" in op) {
+      const i = rows.findIndex((r) => r.id === op.move);
+      if (i < 0 || op.after === op.move) return null;
+      const before = i > 0 ? rows[i - 1].id : null;
+      if (before === op.after) return null;
+      const [row] = rows.splice(i, 1);
+      const k = op.after === null ? 0 : rows.findIndex((r) => r.id === op.after) + 1;
+      if (k === 0 && op.after !== null) return null;
+      rows.splice(k, 0, row);
+    } else if ("move" in op) {
+      const i = rows.findIndex((r) => r.id === op.move), j = i + (op.by < 0 ? -1 : 1);
+      if (i < 0 || j < 0 || j >= rows.length) return null;
+      [rows[i], rows[j]] = [rows[j], rows[i]];
+    } else return null;
+    const out = mergeLists({}, lists);
+    out[list] = { rows, at: +at || 0 };
+    return out;
+  }
+  /** Two list stores as one: per list, the later edit (at) wins the whole list, b on a tie. Junk entries are dropped. */
+  function mergeLists(a, b) {
+    const out = {};
+    for (const s of [a, b]) for (const list of Object.keys(ROUTINE_LISTS)) {
+      const rows = storedRows(s, list); if (!rows) continue;
+      const at = +s[list].at || 0;
+      if (!out[list] || at >= out[list].at) out[list] = { rows, at };
+    }
+    return out;
+  }
+  /** Edits not yet on the server, replayed in order onto a list store (base, the server's as last read): [{list, op, at}]. An edit that no
+      longer applies (its row was removed on the other device) is skipped. Each replayed list is stamped past the base's own time, so it
+      wins the next merge even when the other device's edit came later by the clock: both devices' edits are kept, never a whole list lost. */
+  function replayRoutine(base, ops) {
+    let out = mergeLists({}, base);
+    for (const o of Array.isArray(ops) ? ops : []) {
+      if (!isObj(o) || !ROUTINE_LISTS[o.list]) continue;
+      const prev = out[o.list] ? out[o.list].at : 0, next = editRoutine(out, o.list, o.op, Math.max(+o.at || 0, prev + 1));
+      if (next) out = next;
+    }
+    return out;
+  }
+  /** One sync of the lists with the server copy just read (srv), as tickPatch: {lists, body} where lists is this device's store merged with
+      the server's and body ({ts, xp, calLists}) is what to POST to /quest/state, or null when the server already has it all. */
+  function listPatch(srv, local, now) {
+    const s = isObj(srv) ? srv : {}, have = mergeLists({}, s.calLists), lists = mergeLists(local, s.calLists);
+    if (canonJ(lists) === canonJ(have)) return null;
+    return { lists, body: { ts: Math.max(now, (+s.ts || 0) + 1), xp: typeof s.xp === "number" ? s.xp : 0, calLists: lists } };
+  }
   const BED_ANSWERS = ["yes", "partly", "no"];
   /** The deathbed answer, saved where Day Quest saved it (quest.html openNight onBed): G.night[night].bed = {answer, line, at} in the synced
       state (POST /quest/state). srv is the server's copy just read; the copy to send back changes only that night's bed (and marks Day Quest's
@@ -911,11 +1008,12 @@
       night: { ...nights, [night]: { ...(isObj(nights[night]) ? nights[night] : {}), bed: { answer: bed.answer, line: String(bed.line || "").trim().slice(0, 500), at } } } };
     if (isObj(s.day) && s.day.date === night && !s.day.deathbed) out.day = { ...s.day, deathbed: at };
     delete out.calTicks;   // the ticks are not sent back with the answer, so a newer tick from the other device is never undone (rt1)
+    delete out.calLists;   // nor the lists (slice 05): a newer edit from the other device is never undone
     return out;
   }
 
   root.CalCore = { wall, instant, offset, addDays, dowOf, weekStart, isoWeek, addMonths, monthKey, monthsFor,
-    WIND_DOWN, MORNING, ROUTINE_LISTS, routineOf, routineHead, dinnerWarning, DINNER_WARN, isSleep, nightOf, routineTicks, tickRoutine, mergeTicks, tickPatch, bedState,
+    WIND_DOWN, MORNING, ROUTINE_LISTS, routineOf, routineHead, dinnerWarning, DINNER_WARN, isSleep, nightOf, routineTicks, tickRoutine, mergeTicks, tickPatch, bedState, routineRows, editRoutine, replayRoutine, mergeLists, listPatch, ROUTINE_TEXT_MAX, ROUTINE_ROWS_MAX,
     KINDS, MODES, modeOf, guessKind, kindOf, layout, pieces, coversDay, manyDays, allDayRows, dayFull, DAY_FROM, DAY_TO, routineBlocks, fitSleep, mealBlocks, veggieSlot, fitNewEvent, placeSuggestions, PLACE_MIN, mealIcon, MEALS, ROUTINE, BEDTIME, bedtimeOf, nightIcon, floats, floatPiece, tailHours, orderBetween, groupOf, dropTask, blockMinutes, hm, dur, SWIPE, swipeLock, swipeCommit, HOUR, pinchHeight, hourMin, pinchMinute, pinchScroll, cardFit, cardTime, startHour, LOOKS, lookId, startLook, LOOK_RESET, placeOf, sunTimes, sunHalf, lookFace, tripCards, tripLinks, homeFit, homeShift,
     sheetForm, sheetWhen, sheetPatch, locationPatch, sheetLength, sheetLen, sheetStart, sheetEnd, sheetDay, sheetEndDay, sheetAllDay, notesRich, notesText, dayText, clock, toMin };
 })(typeof window !== "undefined" ? window : globalThis);
