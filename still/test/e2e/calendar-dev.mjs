@@ -149,12 +149,23 @@ const FOUND = { "schwartz's deli": { lat: 45.5163, lng: -73.5776 }, "jean-talon 
    names. The server makes every id; a bad id, an empty title or name, an unknown goal or project, or a bad day is a 400
    and nothing changes. GET /__dev/list?mode=ok|down|slow|junk|hang sets how it answers (down: 503; slow: 1.5 s late;
    junk: a 200 that is a web page, not the list; hang: a write is taken but never answered),
-   ?reset=1 empties it, and the reply holds the list and every change it was sent (calls). */
-const LGOALS = [{ id: "g1", name: "Goal one", sentence: "First test goal." }, { id: "g2", name: "Goal two", sentence: "Second test goal." }];
-let lst = { projects: [], tasks: [] }, lstMode = "ok", lstN = 0; const lstCalls = [];
+   ?reset=1 empties it, and the reply holds the list and every change it was sent (calls).
+   2026-11-30, the project manager's first piece: a project also holds now, nowAt, serves and pieces, written by
+   project.now { id, now?, pieces? } (the line clips to 300, a piece title to 120, at most 30 pieces, a state that is
+   not todo, doing, built or done is a 400; nowAt is stamped only when the line or the pieces changed).
+   DEV_LIST_SEED=<file> starts the list from a JSON file ({ goals?, projects, tasks }) kept outside the repo, for a
+   look on a phone; ?reset=1 goes back to that file's list. DEV_NOW also pins the time a change is stamped with. */
+let LGOALS = [{ id: "g1", name: "Goal one", sentence: "First test goal." }, { id: "g2", name: "Goal two", sentence: "Second test goal." }];
+const lstSeed = () => {
+  let x = {}; try { if (process.env.DEV_LIST_SEED) x = JSON.parse(fs.readFileSync(process.env.DEV_LIST_SEED, "utf8")); } catch (e) { console.error("list seed not read: " + e.message); }
+  if (Array.isArray(x.goals) && x.goals.length) LGOALS = x.goals;
+  return { projects: Array.isArray(x.projects) ? x.projects : [], tasks: Array.isArray(x.tasks) ? x.tasks : [] };
+};
+let lst = lstSeed(), lstMode = "ok", lstN = 0; const lstCalls = [];
 const lstRead = () => ({ goals: LGOALS, projects: lst.projects, tasks: lst.tasks, at: new Date().toISOString() });
+const PSTATES = ["todo", "doing", "built", "done"];
 function lstOp(b) {
-  const now = new Date().toISOString(), txt = (v, n) => String(v == null ? "" : v).trim().slice(0, n);
+  const now = new Date(process.env.DEV_NOW || Date.now()).toISOString(), txt = (v, n) => String(v == null ? "" : v).trim().slice(0, n);
   const last = (a) => a.reduce((m, x) => Math.max(m, x.order), 0) + 1;
   const dayOk = (d) => d === "" || (/^\d{4}-\d{2}-\d{2}$/.test(d) && !isNaN(Date.parse(d + "T00:00:00Z")));
   const projOk = (id) => id === "" || lst.projects.some((p) => p.id === id), goalOk = (id) => id === "" || LGOALS.some((g) => g.id === id);
@@ -173,7 +184,8 @@ function lstOp(b) {
     return "";
   }
   if (b.op === "project.add") {
-    const p = { id: "p" + (++lstN), name: txt(b.name, 200), what: txt(b.what, 600), why: txt(b.why, 600), goal: b.goal || "", order: last(lst.projects), closed: null, added: now };
+    const p = { id: "p" + (++lstN), name: txt(b.name, 200), what: txt(b.what, 600), why: txt(b.why, 600), goal: b.goal || "", order: last(lst.projects), closed: null, added: now,
+      parked: null, pickup: txt(b.pickup, 300), where: txt(b.where, 300), purpose: txt(b.purpose, 6000), now: "", nowAt: null, serves: txt(b.serves, 300), pieces: [] };
     if (!p.name) return "a project needs a name"; if (!goalOk(p.goal)) return "no such goal";
     lst.projects.push(p); return "";
   }
@@ -183,6 +195,21 @@ function lstOp(b) {
     if (has("name") && !txt(b.name, 200)) return "a project needs a name"; if (has("goal") && !goalOk(b.goal || "")) return "no such goal";
     if (has("name")) p.name = txt(b.name, 200); if (has("what")) p.what = txt(b.what, 600); if (has("why")) p.why = txt(b.why, 600); if (has("goal")) p.goal = b.goal || "";
     if (has("order")) p.order = +b.order || 0; if (has("closed")) p.closed = b.closed ? p.closed || now : null;
+    if (has("parked")) p.parked = b.parked ? p.parked || now : null;   // 2026-11-29: parked, pick up, lives in, purpose
+    if (has("pickup")) p.pickup = txt(b.pickup, 300); if (has("where")) p.where = txt(b.where, 300); if (has("purpose")) p.purpose = txt(b.purpose, 6000);
+    if (has("serves")) p.serves = txt(b.serves, 300);
+    return "";
+  }
+  if (b.op === "project.now") {
+    const p = lst.projects.find((x) => x.id === b.id); if (!p) return "no such project";
+    const line = has("now") ? txt(b.now, 300) : p.now || "";
+    let pieces = p.pieces || [];
+    if (has("pieces")) {
+      if (!Array.isArray(b.pieces) || b.pieces.some((x) => !x || !PSTATES.includes(x.state))) return "a piece is todo, doing, built or done";
+      pieces = b.pieces.map((x) => ({ title: txt(x.title, 120), state: x.state })).filter((x) => x.title).slice(0, 30);
+    }
+    if (line !== (p.now || "") || JSON.stringify(pieces) !== JSON.stringify(p.pieces || [])) p.nowAt = now;
+    p.now = line; p.pieces = pieces;
     return "";
   }
   return "unknown op";
@@ -218,7 +245,7 @@ http.createServer(async (req, res) => {
     return send(res, 200, { ok: true, name: nm, item: { id: b.id, files: [{ name: nm, url: "https://files.example/" + encodeURIComponent(nm) }] } });
   }
   /* photo notes of Commute blocks (slice 1): still-api's /quest/commute/photo and /quest/commute/photos, faked */
-  if (u.pathname === "/__dev/list") { if (u.searchParams.get("mode")) lstMode = u.searchParams.get("mode"); if (u.searchParams.get("reset")) { lst = { projects: [], tasks: [] }; lstCalls.length = 0; lstMode = "ok"; } return send(res, 200, { mode: lstMode, list: lstRead(), calls: lstCalls }); }
+  if (u.pathname === "/__dev/list") { if (u.searchParams.get("mode")) lstMode = u.searchParams.get("mode"); if (u.searchParams.get("reset")) { lst = lstSeed(); lstCalls.length = 0; lstMode = "ok"; } return send(res, 200, { mode: lstMode, list: lstRead(), calls: lstCalls }); }
   if (u.pathname === "/__dev/routes") { routesDown = u.searchParams.get("down") === "1"; return send(res, 200, { routesDown }); }
   if (u.pathname === "/__dev/directions") { if (u.searchParams.get("state")) dirState = u.searchParams.get("state"); if (u.searchParams.get("next")) dirNext = true; if (u.searchParams.get("reset")) { dirNext = false; dirCalls = []; dirState = "ok"; } return send(res, 200, { dirState, dirNext, calls: dirCalls }); }
   if (u.pathname === "/quest/commute/directions") {
