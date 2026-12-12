@@ -545,3 +545,130 @@ test("the page: the computer panel has Starts and Ends time boxes above Length, 
   const save = h.slice(h.indexOf("async function saveEvent()"), h.indexOf("/** A plain list in the panel"));
   assert.match(save, /C\.sheetWhen\(S\.form\.tf/, "Save writes the times from the same form");
 });
+
+/* ---- ct1 to ct3 (Junyan, 2026-12-11: "I need to update my calendar so that the commutes offered actually line up with the travel time";
+   ct1 "Ask Google": the real trip time for each suggestion; ct2 "Full length, overlap": a trip longer than the free gap keeps its length and
+   runs into the plan before) ---- */
+const MIN = 60000, DAYD = "2026-11-26", NOWT = at("2026-11-26T12:00:00Z");
+const HOMEP = { id: "home1", name: "Home", category: "home", address: "100 Queen St W, Toronto", lat: 43.65, lng: -79.38 };
+const sugg = (events, o = {}) => K.commuteSuggestions({ day: DAYD, events, remembered: [], home: HOMEP, tz: TZ, now: NOWT, ...o });
+const toX = (list) => list.find((s) => s.forId === "dm" && s.why !== "Home");   // the "To" suggestion of the DM event only
+const prevAt5 = () => ev("p", "Practice", "2026-11-26T13:00:00Z", "2026-11-26T14:45:00Z", { location: "5 Far Ave, Toronto" });   // ends 15 min before DM
+const dm10 = (x = {}) => ev("dm", "DM Advanced Training", "2026-11-26T15:00:00Z", "2026-11-26T16:00:00Z", { location: "388 Carlaw Ave, Toronto", ...x });
+
+test("ct1: a 12 minute trip draws a 12 minute suggestion that ends when the plan starts", () => {
+  const s = toX(sugg([dm10()], { tripMin: () => 12 }));
+  assert.deepEqual([s.e - s.s, s.e], [12 * MIN, at("2026-11-26T15:00:00Z")]);
+  assert.equal(s.exact, true, "shown at its real length: the page must not shrink or hide it");
+});
+test("ct2: a 45 minute trip after a plan that ends 15 minutes before keeps 45 minutes and overlaps that plan", () => {
+  const p = prevAt5(), s = toX(sugg([p, dm10()], { tripMin: () => 45 }));
+  assert.deepEqual([s.e - s.s, s.s, s.e], [45 * MIN, at("2026-11-26T14:15:00Z"), at("2026-11-26T15:00:00Z")]);
+  assert.ok(s.s < p.e, "it starts before the plan before has ended: he sees he must leave early");
+});
+test("ct1: with no answer yet (or none usable) the block is today's: 30 minutes, squeezed to 15 by a plan right before", () => {
+  for (const tripMin of [undefined, () => null, () => NaN, () => 0, () => -5]) {
+    const alone = toX(sugg([dm10()], { tripMin }));
+    assert.equal(alone.e - alone.s, 30 * MIN); assert.notEqual(alone.exact, true);
+    const squeezed = toX(sugg([prevAt5(), dm10()], { tripMin }));
+    assert.deepEqual([squeezed.e - squeezed.s], [15 * MIN]);
+  }
+});
+test("ct1: each suggestion carries the trip it is for, and the lookup is given that same trip", () => {
+  const seen = [], s = toX(sugg([prevAt5(), dm10()], { tripMin: (leg) => { seen.push(leg); return null; } }));
+  assert.equal(seen.length, 3, "one lookup for each To X (Practice, DM) and one for the trip home");
+  const leg = s.leg;
+  assert.equal(leg.kind, "to"); assert.equal(leg.at, at("2026-11-26T15:00:00Z"));
+  assert.equal(leg.from.address, "5 Far Ave, Toronto"); assert.equal(leg.to.address, "388 Carlaw Ave, Toronto");
+  assert.equal(leg.mode, "commute", "walk when no coordinates tell a better way (cal5)");
+  assert.deepEqual(seen.find((l) => l.kind === "to" && l.to.address === "388 Carlaw Ave, Toronto"), leg);
+  const home = sugg([dm10()]).find((x) => x.why === "Home").leg;   // alone: only the trip home and DM's own To
+  assert.deepEqual([home.kind, home.from.address, home.to.address], ["home", "388 Carlaw Ave, Toronto", "100 Queen St W, Toronto"]);
+});
+test("ct1: the way (cal5) follows the places: a far trip is asked for by transit or drive, not a walk", () => {
+  const rem = [{ id: "l1", category: "commute-for", list: "loc:far st", address: "9 Far St, Toronto", name: "x", lat: 43.78, lng: -79.25 }];
+  const s = toX(sugg([dm10({ location: "Far St" })], { remembered: rem, tripMin: () => null }));
+  assert.ok(["transit", "drive"].includes(s.leg.mode), s.leg.mode); assert.equal(s.mode, s.leg.mode);
+});
+test("ct1: the trip home takes the real time too, from when the plan ends, and may run past the next plan (ct2)", () => {
+  const a = dm10({ location: "388 Carlaw Ave, Toronto" }), next = ev("n", "Call", "2026-11-26T16:10:00Z", "2026-11-26T17:00:00Z");
+  const h = sugg([a, next], { tripMin: (l) => (l.kind === "home" ? 12 : null) }).find((x) => x.why === "Home");
+  assert.deepEqual([h.s, h.e - h.s], [a.e, 12 * MIN]);
+  const long = sugg([a, next], { tripMin: (l) => (l.kind === "home" ? 45 : null) }).find((x) => x.why === "Home");
+  assert.deepEqual([long.s, long.e - long.s], [a.e, 45 * MIN]);
+  assert.ok(long.e > next.s, "longer than the free gap: it runs into the plan after");
+  assert.equal(long.exact, true);
+});
+test("ct2: the skips stay: already there, a Commute already there, a web link", () => {
+  const t = { tripMin: () => 12 };
+  assert.equal(toX(sugg([ev("p", "Practice", "2026-11-26T13:00:00Z", "2026-11-26T14:45:00Z", { location: "388 Carlaw Ave, Toronto" }), dm10()], t)), undefined, "already there");
+  const c = ev("c", "Commute", "2026-11-26T14:40:00Z", "2026-11-26T15:00:00Z", { kind: "commute" });
+  assert.equal(toX(sugg([c, dm10()], t)), undefined, "a Commute already sits there");
+  assert.equal(toX(sugg([dm10({ location: "https://zoom.us/j/1" })], t)), undefined, "a web link");
+});
+test("ct1: the same trip has one key, a different departure hour or way another; a block asks once per hour", () => {
+  const leg = { kind: "to", from: { address: "A" }, to: { address: "B" }, mode: "drive", at: at("2026-11-26T15:00:00Z") };
+  const k = K.legKey(leg, TZ);
+  assert.equal(K.legKey({ ...leg, at: at("2026-11-26T15:20:00Z") }, TZ), k, "same hour");
+  assert.notEqual(K.legKey({ ...leg, at: at("2026-11-26T16:00:00Z") }, TZ), k);
+  assert.notEqual(K.legKey({ ...leg, mode: "transit" }, TZ), k);
+  assert.notEqual(K.legKey({ ...leg, to: { address: "C" } }, TZ), k);
+  assert.match(k, /2026-11-26T10/, "the hour is Toronto's, not UTC's");
+});
+test("ct1: only a usable answer gives minutes (the way asked for, not too far, a number)", () => {
+  const ok = (w, mode = "drive") => ({ state: "ok", ways: { [mode]: w } });
+  assert.equal(K.tripMinutes(ok({ minutes: 11.6 }), "drive"), 12);
+  assert.equal(K.tripMinutes(ok({ minutes: 20 }, "walk"), "commute"), 20, "the Commute chip is the walk");
+  assert.equal(K.tripMinutes(ok({ tooFar: true, km: 9 }, "walk"), "commute"), null);
+  assert.equal(K.tripMinutes(ok({ minutes: 20 }, "walk"), "drive"), null, "another way's answer is not this one's");
+  assert.equal(K.tripMinutes({ state: "no-key" }, "drive"), null);
+  assert.equal(K.tripMinutes(null, "drive"), null);
+  assert.equal(K.tripMinutes(ok({ minutes: 0 }), "drive"), null);
+});
+test("ct1: what to ask Google: only trips with no saved answer, not asked now, not failed lately, a handful at a time, only within the days it covers", () => {
+  const mk = (n, at0 = at("2026-11-26T15:00:00Z")) => ({ kind: "to", from: { address: "A" + n }, to: { address: "B" }, mode: "drive", at: at0 });
+  const legs = [mk(1), mk(2), mk(3), mk(4), mk(5), mk(6), mk(7), mk(8)];
+  const pick = (o = {}) => K.legsToAsk({ legs, now: NOWT, tz: TZ, saved: {}, busy: new Set(), failed: {}, max: 5, ...o });
+  assert.equal(pick().length, 5, "a handful, never a flood");
+  const keys = legs.map((l) => K.legKey(l, TZ));
+  assert.deepEqual(pick({ saved: { [keys[0]]: { min: 9 } } }).map((l) => l.from.address), ["A2", "A3", "A4", "A5", "A6"]);
+  assert.equal(pick({ busy: new Set(keys.slice(0, 6)) }).length, 2);
+  assert.equal(pick({ failed: { [keys[0]]: NOWT - 60000 } }).some((l) => l.from.address === "A1"), false, "a failed trip waits");
+  assert.equal(pick({ failed: { [keys[0]]: NOWT - 11 * 60000 } }).some((l) => l.from.address === "A1"), true, "and is tried again after 10 minutes");
+  assert.equal(K.legsToAsk({ legs: [mk(1), mk(1)], now: NOWT, tz: TZ, saved: {}, busy: new Set(), failed: {}, max: 5 }).length, 1, "the same trip twice asks once");
+  assert.equal(pick({ legs: [mk(1, NOWT - 2 * 3600000)] }).length, 0, "a trip already over is never asked (the server refuses it)");
+  assert.equal(pick({ legs: [mk(1, NOWT - 60000)] }).length, 0, "nor one whose arrive-by time has passed (the server refuses it)");
+  assert.equal(pick({ legs: [mk(1, NOWT + 20 * 86400000)] }).length, 0, "nor one weeks away");
+  assert.equal(pick({ legs: [{ ...mk(1), from: { address: "" } }] }).length, 0, "no From address: nothing to ask");
+});
+test("ct1: a saved answer is kept for 3 days, at most 200 of them, newest first", () => {
+  const t = NOWT, saved = {};
+  for (let i = 0; i < 205; i++) saved["k" + i] = { at: t - i * 1000, min: 10 };
+  saved.old = { at: t - 4 * 86400000, min: 10 };
+  const kept = K.tripCachePrune(saved, t);
+  assert.equal(Object.keys(kept).length, 200); assert.equal(kept.old, undefined); assert.ok(kept.k0 && !kept.k204);
+});
+test("ct1 ct2: a suggestion at its real length is never shrunk or hidden by the fitting round the day's other blocks, even under 15 minutes", () => {
+  const C = globalThis.CalCore, M = MIN, s0 = at("2026-11-26T14:48:00Z"), e0 = at("2026-11-26T15:00:00Z");
+  const busy = [{ s: at("2026-11-26T14:00:00Z"), e: at("2026-11-26T14:45:00Z") }, { s: at("2026-11-26T14:50:00Z"), e: at("2026-11-26T15:30:00Z") }];
+  const [exact] = C.placeSuggestions(busy, [{ id: "a", kind: "commute", s: s0, e: e0, exact: true }]);
+  assert.deepEqual([exact.s, exact.e, !!exact.hidden], [s0, e0, false], "12 minutes, on top of a plan");
+  const [plain] = C.placeSuggestions(busy, [{ id: "a", kind: "commute", s: s0, e: e0 }]);
+  assert.equal(plain.hidden, true, "the old fitting is unchanged for everything else");
+  const out = C.placeSuggestions([], [{ id: "m", kind: "cook", s: at("2026-11-26T14:30:00Z"), e: at("2026-11-26T15:00:00Z") }, { id: "a", kind: "commute", s: s0, e: e0, exact: true }]);
+  const meal = out.find((x) => x.id === "m");
+  assert.ok(meal.hidden || meal.e <= s0 || meal.s >= e0, "another suggestion still steps round it");
+});
+test("ct1 the page: suggestions are sized from the saved answers, asked for after the draw, and a redraw follows each answer", () => {
+  const h = html2();
+  assert.match(h, /tripMin:\s*cmTripMin/, "autoGhosts hands the rule the saved trip times");
+  assert.match(h, /CalCommute\.legsToAsk\(/); assert.match(h, /"\/quest\/commute\/directions"[^\n]*modes:/, "one way per call");
+  assert.match(h, /CalCommute\.tripMinutes\(/); assert.match(h, /CalCommute\.tripCachePrune\(/);
+  assert.match(h, /exact/, "the Accept path writes g.start and g.end as shown");
+});
+
+test("ct4 (reverses e6): a Commute suggestion is never hidden once its shown start has passed", () => {
+  const h = html2(), fn = h.slice(h.indexOf("function autoGhosts("), h.indexOf("/** Studio shifts"));
+  assert.doesNotMatch(fn, /g\.kind === "commute" && g\.s < now/, "no clock filter after placeSuggestions");
+  assert.doesNotMatch(fn, /e6 reverses d68/, "the e6 comment is gone");
+});

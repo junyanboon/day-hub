@@ -158,8 +158,14 @@
   }
 
   /* ---------- d48 (Junyan, 2026-11-25: "48 yes suggest commute blocks", "49yes"): suggested Commute blocks ----------
-     A dashed Suggested Commute before each of his timed events that has a place away from Home: 30 minutes, ending when the event starts.
-     Pure rules; the page (calendar.html autoGhosts) draws them with Skip and Accept and asks Google for nothing until a block is accepted. */
+     A dashed Suggested Commute before each of his timed events that has a place away from Home, ending when the event starts.
+     Pure rules; the page (calendar.html autoGhosts) draws them with Skip and Accept.
+     ct1 to ct3 (Junyan, 2026-12-11: "I need to update my calendar so that the commutes offered actually line up with the travel time"; ct1 "Ask Google":
+     the real travel time for each suggestion, checked when the day is drawn and saved so it is not asked again; ct2 "Full length, overlap": a trip longer
+     than the free gap keeps its real length and runs into the plan before). A suggestion has a `leg` (the trip it is for). The page asks Google for it
+     (legsToAsk, one way per call), saves the minutes (tripMinutes, tripCachePrune) and hands them back as `tripMin`: the block is then that long
+     (exact: true, so the fitting round the day never shrinks or hides it). Until the answer comes, or when there is none, it is the old 30 minute block
+     (squeezed to the free gap, never under 15): no made-up number. */
   const SUGG_MIN = 30, SUGG_FLOOR = 15;
   /** A web link or a video call link (Zoom, Meet, Teams, Webex...): not a place you can walk to. */
   const isWebLink = (t) => /^\s*(https?:\/\/|www\.)|\b(zoom\.us|meet\.google\.com|teams\.microsoft\.com|teams\.live\.com|webex\.com|whereby\.com|gotomeet\.me|skype\.com)\b/i.test(String(t == null ? "" : t));
@@ -225,14 +231,65 @@
       || (place && (remembered || []).find((r) => r && samePlace(r, place)));
     return hasPoint(row) ? row : null;
   };
+  /* ---------- ct1: the real trip time for a suggestion ---------- */
+  const ASK_AHEAD_MS = 14 * 86400000, FAILED_WAIT_MS = 10 * 60000, TRIP_KEEP_MS = 3 * 86400000, TRIP_KEEP_MAX = 200;
+  const endOf = (place, xy) => {
+    const address = clean(place && (place.address || place.text)); if (!address) return null;
+    const p = hasPoint(xy) ? xy : hasPoint(place) ? place : null;
+    return { address, lat: p ? p.lat : null, lng: p ? p.lng : null };
+  };
+  /** The trip a suggestion is for: kind "to" (arrive at `at`) or "home" (leave at `at`), the way (walk when no rule picks one), both ends. null with no address at an end. */
+  function legOf({ kind, from, fromXY, to, toXY, mode, at }) {
+    const a = endOf(from, fromXY), b = endOf(to, toXY); if (!a || !b) return null;
+    return { kind, from: a, to: b, mode: mode || "commute", at };
+  }
+  const TRIP_MAX_MIN = 180;
+  /** The saved minutes for a leg, or null: only a number above zero and up to 180 counts (3 hours; more is an odd answer), so a missing or odd answer keeps the old 30 minute block. */
+  function tripMinOf(tripMin, leg) {
+    if (typeof tripMin !== "function" || !leg) return null;
+    const n = Number(tripMin(leg));
+    return Number.isFinite(n) && n > 0 && n <= TRIP_MAX_MIN ? Math.max(1, Math.round(n)) : null;
+  }
+  /** One saved answer is for one trip: From, To, the way and the hour (Toronto's) it is made for. */
+  function legKey(leg, tz) {
+    const w = root.CalCore.wall(leg.at, tz);
+    return [clean(leg.from && leg.from.address).toLowerCase(), clean(leg.to && leg.to.address).toLowerCase(), leg.mode, w.day + "T" + String(Math.floor(w.min / 60)).padStart(2, "0")].join("|");
+  }
+  /** The minutes of one way in the server's directions answer, whole minutes, or null (no answer, not ok, too far, or no minutes). */
+  function tripMinutes(res, mode) {
+    const w = res && res.state === "ok" && res.ways && res.ways[WAY[mode] || "walk"];
+    return usable(w) && w.minutes > 0 ? Math.max(1, Math.round(w.minutes)) : null;
+  }
+  /** Which legs to ask Google for now: not saved, not being asked, not failed in the last 10 minutes, with a From and a To address, arriving from now
+      (the server refuses an arrive-by time that has passed) to 14 days ahead, never a trip whose day has passed, each trip once, `max` at most. saved: {key: {min, at}}; busy: Set of keys; failed: {key: when}. */
+  function legsToAsk({ legs, now, tz, saved, busy, failed, max = 5 }) {
+    const out = [], seen = new Set();
+    for (const leg of legs || []) {
+      if (out.length >= max) break;
+      if (!leg || !clean(leg.from && leg.from.address) || !clean(leg.to && leg.to.address) || !Number.isFinite(leg.at)) continue;
+      const when = leg.kind === "home" ? leg.at + SUGG_MIN * 60000 : leg.at;   // the server wants an arrive-by time: a trip home is judged to end about 30 minutes after it starts
+      if (when < now || when > now + ASK_AHEAD_MS || root.CalCore.wall(leg.at, tz).day < root.CalCore.wall(now, tz).day) continue;   // a trip already over, or on a day that has passed (the suggestion stays until the day ends, ct4, but there is nothing to ask)
+      const k = legKey(leg, tz);
+      if (seen.has(k) || (saved && saved[k]) || (busy && busy.has(k)) || (failed && failed[k] && now - failed[k] < FAILED_WAIT_MS)) continue;
+      seen.add(k); out.push(leg);
+    }
+    return out;
+  }
+  /** What the server is asked for a leg: its arrive-by time (a trip home: its start plus 30 minutes). */
+  const legArriveBy = (leg) => (leg.kind === "home" ? leg.at + SUGG_MIN * 60000 : leg.at);
+  /** The saved answers kept 3 days, 200 at most (newest first). */
+  function tripCachePrune(saved, now) {
+    const rows = Object.entries(saved || {}).filter(([, v]) => v && Number.isFinite(v.at) && now - v.at <= TRIP_KEEP_MS).sort((a, b) => b[1].at - a[1].at).slice(0, TRIP_KEEP_MAX);
+    return Object.fromEntries(rows);
+  }
   /** The Commute suggestions for one day. events: his own timed events (the page already left out other people's calendars), each with
       title, location, s, e (ms), allDay, ghost, k. remembered: the places rows. home: his Home place or null. now: ms (a day before
-      today's date in tz has none; today keeps every suggestion until the day ends, d68). Returns
+      yesterday's date in tz has none; a day keeps every suggestion until the day after it ends, d68, ct4 reversing e6, ct5). Returns
       [{key, kind: "commute", title: "Commute", s, e, why, forId}], earliest first: "To X" before a plan away from Home, and
       "Home" after one (d67, tripHome below). */
-  function commuteSuggestions({ day, events, remembered = [], home = null, tz, now = 0 }) {
+  function commuteSuggestions({ day, events, remembered = [], home = null, tz, now = 0, tripMin = null }) {
     const M = 60000, timed = (events || []).filter((x) => x && !x.allDay && !x.ghost && Number.isFinite(x.s) && Number.isFinite(x.e));
-    if (now && day < C().wall(now, tz).day) return [];   // a past day shows none; today's earlier suggestions stay until the day ends (d68)
+    if (now && day < C().addDays(C().wall(now, tz).day, -1)) return [];   // yesterday's stay through today (ct5), older days show none; today's earlier ones stay until the day ends (d68, ct4)
     const onDay = timed.filter((x) => C().wall(x.s, tz).day === day).sort((a, b) => a.s - b.s || a.e - b.e);
     const out = [];
     for (const ev of onDay) {
@@ -248,10 +305,12 @@
       const ends = before.map((x) => x.e).filter((e) => e > winStart && e <= ev.s);
       const s = Math.min(ends.length ? Math.max(...ends) : winStart, ev.s - SUGG_FLOOR * M);
       if (before.some((x) => x.e > ev.s)) continue;   // an earlier plan still runs when this one starts (overlap): no trip to suggest
-      const mode = defaultMode(prevPlace ? xyOf(prevPlace, last, remembered, home) : home, xyOf(place, ev, remembered, home));
-      out.push({ key: suggestionKey(ev), kind: "commute", title: titleForMode(mode), ...(mode ? { mode } : {}), s, e: ev.s, why: "To " + clean(ev.title), forId: ev.id });
+      const fromXY = prevPlace ? xyOf(prevPlace, last, remembered, home) : home, toXY = xyOf(place, ev, remembered, home), mode = defaultMode(fromXY, toXY);
+      const leg = legOf({ kind: "to", from: prevPlace || (home && clean(home.address) ? { address: clean(home.address), text: "" } : null), fromXY, to: place, toXY, mode, at: ev.s });
+      const min = tripMinOf(tripMin, leg), real = min != null;
+      out.push({ key: suggestionKey(ev), kind: "commute", title: titleForMode(mode), ...(mode ? { mode } : {}), s: real ? ev.s - min * M : s, e: ev.s, ...(real ? { exact: true } : {}), ...(leg ? { leg } : {}), why: "To " + clean(ev.title), forId: ev.id });
     }
-    return out.concat(tripHome({ day, onDay, remembered, home, tz, to: out })).sort((a, b) => a.s - b.s || a.e - b.e);
+    return out.concat(tripHome({ day, onDay, remembered, home, tz, to: out, tripMin })).sort((a, b) => a.s - b.s || a.e - b.e);
   }
   /** d67 (Junyan, 2026-11-25: "67 yes"): the trip home. After a plan at a place away from Home, when the next plan that day is at Home or has
       no place (or nothing else is planned), a Commute for the way home: it starts at the first free moment at or after that plan ends
@@ -259,7 +318,7 @@
       None when the next plan is at another away place (its "To X" covers that) or at the same one, when a Commute block already sits
       between the two, when what sits right after has a place of its own (a Home plan: he is there already; another place: that plan's
       own trip is the one), or when it would overlap a suggestion already made. `to` holds the "To X" suggestions. */
-  function tripHome({ day, onDay, remembered, home, tz, to }) {
+  function tripHome({ day, onDay, remembered, home, tz, to, tripMin = null }) {
     const M = 60000, dayEnd = C().instant(C().addDays(day, 1), 0, tz), plans = onDay.filter((x) => x.k !== "commute"), out = [];
     for (const a of plans) {
       const place = eventPlace(a, remembered);
@@ -278,10 +337,12 @@
       }
       if (atPlace) continue;
       const later = onDay.filter((x) => x.s > s).map((x) => x.s);
-      const e = Math.min(s + SUGG_MIN * M, later.length ? Math.min(...later) : Infinity, dayEnd);
-      if (e - s < SUGG_FLOOR * M || to.concat(out).some((t) => t.s < e && t.e > s)) continue;   // under 15 minutes, or on top of a suggestion already made
-      const mode = defaultMode(xyOf(place, a, remembered, home), home);
-      out.push({ key: suggestionKey(a, "cm_h"), kind: "commute", title: titleForMode(mode), ...(mode ? { mode } : {}), s, e, why: "Home", forId: a.id });
+      const fromXY = xyOf(place, a, remembered, home), mode = defaultMode(fromXY, home);
+      const leg = legOf({ kind: "home", from: place, fromXY, to: home && clean(home.address) ? { address: clean(home.address), text: "" } : null, toXY: home, mode, at: s });
+      const min = tripMinOf(tripMin, leg), real = min != null;
+      const e = real ? Math.min(s + min * M, dayEnd) : Math.min(s + SUGG_MIN * M, later.length ? Math.min(...later) : Infinity, dayEnd);   // a real trip keeps its length even past the next plan (ct2)
+      if ((!real && e - s < SUGG_FLOOR * M) || e <= s || to.concat(out).some((t) => t.s < e && t.e > s)) continue;   // an old 30 minute block is left out under 15 minutes; any block that sits on a suggestion already made
+      out.push({ key: suggestionKey(a, "cm_h"), kind: "commute", title: titleForMode(mode), ...(mode ? { mode } : {}), s, e, ...(real ? { exact: true } : {}), ...(leg ? { leg } : {}), why: "Home", forId: a.id });
     }
     return out;
   }
@@ -585,5 +646,5 @@
   /** The words for an answer that is not ok (the server's own message when it sent one). */
   const notOkText = (res) => (res && res.state === "no-key" ? "Directions need the Google key" : (res && res.message) || "Directions are not available.");
 
-  root.CalCommute = { keptAnswer, endedView, replacesHeld, restoredAfterFail, notOkText, checkedLine, onRoute, alertLine, noRouteText, blockEnded, missingHour, RAIN_CODES: RAIN, SNOW_CODES: SNOW, arriveTarget, leaveBy, tripView, EARLY_CHOICES, earlyMin, bestWay, quickerThan, alertsFor, groupAlerts, leaveShift, autoCheckDue, decodePolyline, WAY, CHIP, mapsLink, organicMapsLink, placesAskable, readSuggestions, readPlace, locationText, keepPlace, alreadyKept, savedChips, removableChip, anyRemovable, rowText, weatherUrl, weatherPlace, weatherKey, weatherWords, pickHour, weatherWindow, outsideMinutes, weatherTip, weatherCard, wxFresh, WX_TEXT, titleKey, rememberPlace, isGym, rememberName, titleMemory, placeNameOf, isWebLink, eventPlace, commuteSuggestions, defaultMode, inToronto, pickMode, titleForMode, locationKey, canRememberLocation, rememberLocation, locationMemory, forgetLine, rememberToast, nextEvent, target, needsAsk, samePlace, previousPlace, fromFor, stepDur, placeKey, fitSize, TRAVELMODE };
+  root.CalCommute = { legKey, legsToAsk, legArriveBy, tripMinutes, tripCachePrune, keptAnswer, endedView, replacesHeld, restoredAfterFail, notOkText, checkedLine, onRoute, alertLine, noRouteText, blockEnded, missingHour, RAIN_CODES: RAIN, SNOW_CODES: SNOW, arriveTarget, leaveBy, tripView, EARLY_CHOICES, earlyMin, bestWay, quickerThan, alertsFor, groupAlerts, leaveShift, autoCheckDue, decodePolyline, WAY, CHIP, mapsLink, organicMapsLink, placesAskable, readSuggestions, readPlace, locationText, keepPlace, alreadyKept, savedChips, removableChip, anyRemovable, rowText, weatherUrl, weatherPlace, weatherKey, weatherWords, pickHour, weatherWindow, outsideMinutes, weatherTip, weatherCard, wxFresh, WX_TEXT, titleKey, rememberPlace, isGym, rememberName, titleMemory, placeNameOf, isWebLink, eventPlace, commuteSuggestions, defaultMode, inToronto, pickMode, titleForMode, locationKey, canRememberLocation, rememberLocation, locationMemory, forgetLine, rememberToast, nextEvent, target, needsAsk, samePlace, previousPlace, fromFor, stepDur, placeKey, fitSize, TRAVELMODE };
 })(typeof window !== "undefined" ? window : globalThis);

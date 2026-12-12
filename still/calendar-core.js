@@ -387,6 +387,9 @@
     const rank = (o) => PLACE_RANK[o.kind] || 9;
     const order = out.slice().sort((a, b) => rank(a) - rank(b) || a.wantS - b.wantS || String(a.id).localeCompare(String(b.id)));
     for (const o of order) {
+      /* exact (ct2, 2026-12-11): a Commute at its real trip time keeps it whole, even under PLACE_MIN and even on top of a block, so he sees he must leave early;
+         the others still step round it */
+      if (o.exact && o.wantE > o.wantS) { o.s = o.wantS; o.e = o.wantE; busy.push([o.s, o.e]); continue; }
       let pieces = o.wantE > o.wantS ? [[o.wantS, o.wantE]] : [];
       for (const [bs, be] of busy) {
         if (!pieces.length) break;

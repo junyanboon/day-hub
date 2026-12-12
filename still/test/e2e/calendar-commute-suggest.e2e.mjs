@@ -2,7 +2,7 @@
 // his plans that has a place away from Home (a Location, or a place taught for the event's name), 30 minutes ending when the plan starts.
 // Covered, on a computer and a phone width: they show before a Location plan and a remembered-name plan; none before a plan at Home, after a
 // Commute block, after a plan at the same place, or for staff and read-only calendars; no directions, places-search or weather request is
-// sent while they are on screen (and exactly one GET /quest/places is); a failed places load is quiet; Accept writes a real Commute (same
+// sent while they are on screen, except the one-way trip-time asks of ct1 (POST /quest/commute/directions, one way each, none for a trip already over); exactly one GET /quest/places is; a failed places load is quiet; Accept writes a real Commute (same
 // times, Joint Plans) and the suggestion is gone; Skip hides it for that day (after a reload too); the new Settings switch turns them off and on
 // and leaves the four routine suggestions alone; gym sessions share one place taught once ("Remember for every gym session"), the accepted
 // block is Walk and its To shows the place's name over its address. The clock is fixed (page.clock) and every event is a fixed instant.
@@ -47,7 +47,7 @@ const SEED = [
   EV("cg2c", "Commute", "2026-11-28T13:30:00Z", "2026-11-28T14:00:00Z"), EV("cg2", "Gym · Matthew I. Smith", "2026-11-28T14:00:00Z", "2026-11-28T15:00:00Z"),
   EV("cg3c", "Commute", "2026-11-29T13:30:00Z", "2026-11-29T14:00:00Z"), EV("cg3", "Gym · Zed Quick", "2026-11-29T14:00:00Z", "2026-11-29T15:00:00Z"),
 ];
-const CALL = /\/quest\/commute\/(directions|places|place)\b|open-meteo|nominatim|googleapis|google\.com\/maps/i;
+const CALL = /\/quest\/commute\/(places|place)\b|open-meteo|nominatim|googleapis|google\.com\/maps/i;
 
 const browser = await launchTestBrowser(chromium);
 const put = (place) => fetch(BASE + "/quest/places", { method: "POST", headers: KEY, body: JSON.stringify({ op: "put", place }) });
@@ -123,8 +123,10 @@ try {
       check(`${label}: it is drawn like the other suggestions: dashed, plain "Commute" (no "Suggested:"), with the Walk icon`, !!look && look.dashed === "dashed" && /Commute/.test(look.text) && !/Suggested/.test(look.text) && look.icon === "\u{1F6B6}", JSON.stringify(look));
       check(`${label}: the four routine suggestions still draw on a free day`, await page.evaluate(() => ["wind", "sleep", "morning", "domestic"].every((k) => S.autoG.some((g) => g.id === `auto:${k}:2026-11-27`))));
       await sleep(1500);
+      const dirs = reqs.filter((u) => /POST .*\/quest\/commute\/directions/.test(u));
+      check(`${label}: ct1: trip times are asked one trip per call, never for today's passed Commute, and the blocks stay drawn (d68, ct4)`, dirs.length <= 5 && (await sugg("2026-11-25")).length === 1, dirs.join(" | "));
       const calls = reqs.filter((u) => CALL.test(u));
-      check(`${label}: no directions, places-search, weather or Google request while suggestions are on screen`, calls.length === 0, calls.join(" | "));
+      check(`${label}: no places-search, weather or Google request while suggestions are on screen (ct1: directions are asked for trip times, one way per call)`, calls.length === 0, calls.join(" | "));
       check(`${label}: the page's own GET /quest/places was asked exactly once`, reqs.filter((u) => u === "GET " + BASE + "/quest/places").length === 1, reqs.filter((u) => /quest\/places/.test(u)).join(" | "));
 
       // 1b. d68 and d70: today's earlier suggestions stay until the day ends

@@ -131,13 +131,15 @@ test("when the block before ends inside the 30 minutes the suggestion starts whe
   assert.equal(d.e - d.s, 30 * MIN, "ended well before: the full 30");
 });
 
-test("d68: on today's date the suggestion stays after its event has started or ended; a day before today has none", () => {
+test("d68 (back in force, ct4 reverses e6): today's earlier suggestions stay until the day ends, and yesterday's through today (ct5); two days back none", () => {
   const e = dm({ location: "388 Carlaw Ave" });
   for (const now of ["2026-11-26T15:00:00Z", "2026-11-26T15:30:00Z", "2026-11-26T22:45:00Z", "2026-11-27T04:59:00Z"]) {
     assert.equal(one([e], { now: at(now) }).length, 1, "still shown at " + now + " (until the day ends in Toronto)");
   }
   assert.equal(one([e], { now: at("2026-11-26T14:59:00Z") }).length, 1, "one minute before it starts");
-  assert.equal(one([e], { now: at("2026-11-27T05:00:00Z") }).length, 0, "the day is over (midnight in Toronto): a past day shows none");
+  assert.equal(one([e], { now: at("2026-11-27T05:00:00Z") }).length, 1, "ct5: the day is over, but yesterday's stay through the next day");
+  assert.equal(one([e], { now: at("2026-11-28T04:59:00Z") }).length, 1, "ct5: still there at 23:59 the next day");
+  assert.equal(one([e], { now: at("2026-11-28T05:00:00Z") }).length, 0, "the midnight that ends the next day: gone");
   assert.equal(one([e], { day: "2026-11-27" }).length, 0, "another day has no such event");
   assert.equal(run([ev("t", "Later", "2026-11-27T15:00:00Z", "2026-11-27T16:00:00Z", { location: "5 Far Ave" })], { day: "2026-11-27" }).filter((s) => s.why !== "Home").length, 1, "a future day is unchanged");
 });
@@ -236,7 +238,7 @@ test("the To line shows the place's name over its address when one was picked, f
 test("page: the second switch, the load of places, the suggestion draw, the gym wording and the stamps", () => {
   const html = fs.readFileSync(fileURLToPath(new URL("../calendar.html", import.meta.url)), "utf8");
   assert.match(html, /const BUILD = "2026-12-03d rename rows";/);
-  assert.match(html, /calendar-commute\.js\?v=12/);
+  assert.match(html, /calendar-commute\.js\?v=14/);
   assert.match(html, /calendar-core\.js\?v=\d+"/, "the core moved on (d70 Domestic)");
   assert.match(html, /id="cmSuggSw"/);
   assert.match(html, /stSwitch\("Commute blocks", `<input type="checkbox" role="switch" id="cmSuggSw"/, "the switch reads Commute blocks since the Settings cards (Junyan, 2026-11-28, li7)");
@@ -369,11 +371,11 @@ test("d67: the page draws it from the same switch, Skip and calendar as the To s
   const html = fs.readFileSync(fileURLToPath(new URL("../calendar.html", import.meta.url)), "utf8");
   const draw = html.slice(html.indexOf("function autoGhosts"), html.indexOf("/** Studio shifts"));
   assert.match(draw, /CalCommute\.commuteSuggestions\(/, "one call draws both kinds, behind S.cmSuggest, skip[id] and homeCal()");
-  // slice 02: the clock drop comes after the fitting (C.placeSuggestions), read from each block's "ends" flag
-  assert.match(draw, /add\(b, d, cal, b\.key !== "domestic"\)/, "an ended Domestic stays; the night blocks still go");
-  assert.match(draw, /!\(g\.ends && g\.e <= now\)/);
+  // ct4 (2026-12-11): no block is dropped by the clock, Domestic, meals and the night blocks included
+  assert.match(draw, /add\(b, d, cal\);/, "every routine block stays until the day ends");
+  assert.doesNotMatch(draw, /g\.ends|g\.e <= now/, "no clock drop");
   const commuteLoop = draw.slice(draw.indexOf("commuteSuggestions"));
-  assert.match(commuteLoop, /if \(!skip\[`auto:\$\{b\.key\}:\$\{d\}`\]\) add\(b, d, cmCal, false\);/, "an earlier Commute suggestion is not hidden by the clock; a skipped one is");
+  assert.match(commuteLoop, /if \(!skip\[`auto:\$\{b\.key\}:\$\{d\}`\]\) add\(b, d, cmCal\);/, "an earlier Commute suggestion is not hidden by the clock; a skipped one is");
   assert.match(draw, /C\.routineBlocks\(d, mine\.filter\(\(e\) => e\.e > ma && e\.s < z\), S\.tz, \{ bedtime: S\.bedtime, skipVeggie: !!skip\[`auto:veggie:\$\{d\}`\] \}\)/, "the routine search no longer takes the clock");
 });
 

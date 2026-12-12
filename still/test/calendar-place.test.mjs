@@ -109,7 +109,7 @@ test("the page: BUILD names this copy, the core file's cache tag moved on, and a
   const { readFileSync } = await import("node:fs");
   const html = readFileSync(new URL("../calendar.html", import.meta.url), "utf8");
   assert.match(html, /const BUILD = "2026-12-03d rename rows";/);
-  assert.match(html, /<script src="calendar-core\.js\?v=52"><\/script>/);
+  assert.match(html, /<script src="calendar-core\.js\?v=53"><\/script>/);
   assert.doesNotMatch(html, /so nothing overlaps/);
   assert.doesNotMatch(html, /function shortLine/);
   assert.doesNotMatch(html, /Suggested by/, "no suggestion, the server's included, shows a Suggested by line (cs13)");
