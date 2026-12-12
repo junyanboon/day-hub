@@ -63,7 +63,7 @@ test("the page: an ended block draws from the rule, sends no request, and the ol
   assert.doesNotMatch(html, /This block is over|OVER_TEXT|id="cmOver"/, "the line is gone everywhere it was drawn");
   assert.match(ended, /if \(v\.show === "none"\) return out;/, "no kept answer: the Leave by area shows nothing");
   assert.doesNotMatch(ended, /send\(|cmDirections\(/, "no request from an ended block");
-  assert.match(box, /function cmDirInput\(ev\) \{[^}]*CalCommute\.blockEnded\(ev\.e, Date\.now\(\)\)\) return null;/, "the page's own check and every request still stop at the end");
+  assert.match(box, /function cmDirInput\(ev\) \{[^}]*\(!ev\.ghost && CalCommute\.blockEnded\(ev\.e, Date\.now\(\)\)\)\) return null;/, "a real block's own check and every request still stop at the end; a suggestion is not a block and keeps its trip (ct6)");
   assert.match(box, /if \(!d\.res \|\| d\.sig !== inp\.sig\) \{ if \(d\.error\)/, "a changed From or To never shows the old trip's answer");
   assert.match(box, /Try again<\/button><\/div>`; out\.leave = chips\(\); return out;/, "a failed ask after a new pick keeps the chips so he can tap back");
   assert.match(box, /CalCommute\.replacesHeld\(\{ held: d\.res, heldSig: d\.sig, sig: inp\.sig, res \}\)/);
@@ -95,5 +95,5 @@ test("the page: a failed first check (not ok or no answer) restores from this br
 });
 test("the build stamp and the script number name this copy", () => {
   assert.match(html, /const BUILD = "2026-12-03d rename rows";/);
-  assert.match(html, /calendar-commute\.js\?v=14/);
+  assert.match(html, /calendar-commute\.js\?v=15/);
 });

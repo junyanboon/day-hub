@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Calendar</title>
 <script src="calendar-core.js?v=53"></script>
-<script src="calendar-commute.js?v=14"></script>
+<script src="calendar-commute.js?v=15"></script>
 <script src="cards-vault.js?v=2"></script><script src="cards.js?v=7"></script>
 <script src="deep-list.js?v=1"></script>
 <script src="quest-trips.js?v=20261121a" data-helpers></script>
@@ -1538,7 +1538,7 @@ function autoGhosts(days, evs) {
     }
     /* A Commute block before each plan away from Home (Junyan, 2026-11-25, d48): worked out here from the Location text and the places he
        taught, so drawing one asks Google for nothing; Accept writes it to the calendar new events go to, and only opening it asks for directions. */
-    for (const b of cmCal ? CalCommute.commuteSuggestions({ day: d, events: mine, remembered: CM.places || [], home: cmHome(), tz: S.tz, now, tripMin: cmTripMin }) : []) {
+    for (const b of cmCal ? CalCommute.commuteSuggestions({ day: d, events: mine, remembered: CM.places || [], home: cmHome(), tz: S.tz, now, tripMin: cmTripMin, pick: cmPickOf }) : []) {
       if (!skip[`auto:${b.key}:${d}`]) add(b, d, cmCal);   // an earlier Commute suggestion stays until the day ends (d68, ct4)
     }
   }
@@ -2548,7 +2548,7 @@ function pSheet(ev) {
      suggestions (sg_) have no why either (cs13, Junyan, 2026-11-29: "drop all of those suggseted by lines"). None of the greyed rows is drawn, so both buttons are on screen. */
   if (ev.ghost) return `<div class="sheet">
     <input class="tinput" id="pTitle" value="${esc(f.title)}" placeholder="Title" aria-label="Title" autocomplete="off">
-    <div class="rows">${calRow}</div>
+    ${commuteBox(ev)}<div class="rows">${calRow}</div>
     <div class="r"><button class="btn" id="pSkip">Skip</button><span class="spacer"></span><button class="btn pri" id="pAcc">Accept</button></div>${rtHtml(ev)}
   </div>`;
   const rich = C.notesRich(ev.description || ""), cm = commuteBox(ev);   // a Commute block draws its Commute part first (d6)
@@ -3916,7 +3916,7 @@ const CMS = makePlaceList({ id: "cmSug", rowAttr: 'data-cm="sug"', ready: () => 
   nearOf: (side) => { const ev = S.ev, other = ev && (side === "from" ? cmTarget(ev) : cmFrom(ev)); return other && (other.lat != null && other.lng != null ? other : cmSpot(other)); } });
 /** The Location row of the phone sheet: a point is known only from Home's saved coordinates (nobody is asked just for the bias). */
 const LOC = makePlaceList({ id: "locSug", rowAttr: 'data-loc="sug"', nearOf: () => { const h = cmHome(); return h && h.lat != null && h.lng != null ? h : null; } });
-const CM = { tripLegs: [], tripBusy: new Set(), tripFailed: {}, tripSaved: null, noPin: {}, dir: {}, places: null, placesTried: false, loading: false, notes: null, edit: "", editFrom: false, rm: false, key: "", run: 0, routes: {}, loaded: {}, up: false };
+const CM = { pick: {}, tripLegs: [], tripBusy: new Set(), tripFailed: {}, tripSaved: null, noPin: {}, dir: {}, places: null, placesTried: false, loading: false, notes: null, edit: "", editFrom: false, rm: false, key: "", run: 0, routes: {}, loaded: {}, up: false };
 const cmGet = (k) => { try { const v = JSON.parse(store.get(k) || "{}"); return v && typeof v === "object" ? v : {}; } catch { return {}; } };
 const cmSet = (k, key, val) => { const o = cmGet(k); if (val) o[key] = val; else delete o[key]; store.set(k, JSON.stringify(o)); };
 /* ---------- ct1 (Junyan, 2026-12-11): the suggested Commute is as long as the real trip ----------
@@ -3926,6 +3926,13 @@ const cmSet = (k, key, val) => { const o = cmGet(k); if (val) o[key] = val; else
    is none, the suggestion stays today's 30 minutes. Each answer redraws the day, which sizes the block (CalCommute.commuteSuggestions, tripMin). */
 const CMTRIP = "cal-commute-trip";
 const cmTripSaved = () => CM.tripSaved || (CM.tripSaved = CalCommute.tripCachePrune(cmGet(CMTRIP), Date.now()));
+/** Save the minutes of one trip under its own leg and way (the same key the suggestion is sized from). */
+function cmTripSave(leg, min) {
+  CM.tripSaved = CalCommute.tripCachePrune({ ...cmTripSaved(), [CalCommute.legKey(leg, S.tz)]: { min, at: Date.now() } }, Date.now());
+  store.set(CMTRIP, JSON.stringify(CM.tripSaved));
+}
+/** ct6: the way he picked for a suggestion before Accept, by its key (the page's own memory, gone with the page). */
+const cmPickOf = (key) => CM.pick[key] || null;
 /** The saved minutes for a leg, or null. */
 const cmTripMin = (leg) => { const v = cmTripSaved()[CalCommute.legKey(leg, S.tz)]; return v && Number.isFinite(v.min) ? v.min : null; };
 function cmTripAsk() {
@@ -3935,12 +3942,17 @@ function cmTripAsk() {
   for (const leg of todo) {
     const key = CalCommute.legKey(leg, S.tz);
     CM.tripBusy.add(key);
-    send("/quest/commute/directions", "POST", { from: cmEnd(leg.from), to: cmEnd(leg.to), arriveBy: new Date(CalCommute.legArriveBy(leg)).toISOString(), modes: [CalCommute.WAY[leg.mode]] })
+    send("/quest/commute/directions", "POST", { from: cmEnd(leg.from), to: cmEnd(leg.to), arriveBy: new Date(CalCommute.legArriveBy(leg, Date.now(), S.tz)).toISOString(), modes: leg.auto ? ["walk", "transit", "drive"] : [CalCommute.WAY[leg.mode]] })   // no way picked (ct8): every way, so the quicker sensible one can be used
       .then((res) => {
+        if (leg.auto) {   // each way is saved under its own trip; a walk the server skipped (too far) is saved as an odd 999 so this trip is not asked again
+          const got = C.MODES.map(([m]) => [m, CalCommute.tripMinutes(res, m)]);
+          if (!got.some(([, v]) => v)) { CM.tripFailed[key] = Date.now(); return false; }
+          for (const [m, v] of got) cmTripSave({ ...leg, mode: m }, v || 999);
+          return true;
+        }
         const min = CalCommute.tripMinutes(res, leg.mode);
         if (!min) { CM.tripFailed[key] = Date.now(); return false; }   // no answer for this trip: the block keeps its 30 minutes, tried again in 10 minutes
-        CM.tripSaved = CalCommute.tripCachePrune({ ...cmTripSaved(), [key]: { min, at: Date.now() } }, Date.now());
-        store.set(CMTRIP, JSON.stringify(CM.tripSaved));
+        cmTripSave(leg, min);
         return true;
       })
       .catch(() => { CM.tripFailed[key] = Date.now(); return false; })
@@ -3998,7 +4010,9 @@ async function cmLoadRoute(ev) {
   } catch (e) { /* offline: the copy kept here is used */ }
   CM.loaded[key] = true;
 }
-const cmCanEdit = (ev) => !!calOf(ev.calId).writable;
+const cmCanEdit = (ev) => !ev.ghost && !!calOf(ev.calId).writable;   // a suggestion's From and To are read only: nothing is saved for it until Accept
+/** The way of going can be picked on a suggestion too (ct6). */
+const cmCanPick = (ev) => ev.ghost || cmCanEdit(ev);
 /* ---------- slice 2: directions (Junyan, 2026-11-24, d1 to d9) ----------
    Everything comes from still-api /quest/commute/directions (Google's key lives on the server, never here). CM.dir keeps one
    answer per block: res (the server's answer), got (when this page received it), prev (the answer before it, for "New since"),
@@ -4020,9 +4034,9 @@ const cmSig = (from, t, arrive) => [from.address, t.address, Math.floor(arrive.a
 /** The inputs a directions answer needs, or null: no To, no From address, a block that has ended, or a day too far off. */
 function cmDirInput(ev) {
   const t = cmTarget(ev), from = cmFrom(ev);
-  if (CalCommute.needsAsk(t) || !t.address || !from || !from.address || !Number.isFinite(ev.e) || CalCommute.blockEnded(ev.e, Date.now())) return null;
+  if (CalCommute.needsAsk(t) || !t.address || !from || !from.address || !Number.isFinite(ev.e) || (!ev.ghost && CalCommute.blockEnded(ev.e, Date.now()))) return null;   // a suggestion stays until the day ends (ct4) and still shows its trip (ct6)
   const arrive = CalCommute.arriveTarget(ev, eventsFor(cmDay(ev), cmDay(ev)), S.tz, S.cmEarly);
-  if (!(arrive.at > Date.now() - 3600000) || arrive.at > Date.now() + 14 * 86400000) return null;
+  if ((!ev.ghost && !(arrive.at > Date.now() - 3600000)) || arrive.at > Date.now() + 14 * 86400000) return null;
   return { t, from, arrive, sig: cmSig(from, t, arrive) };
 }
 /** (d45) The trip of a block that is over, for finding the answer kept for it: the same sig as cmDirInput made while it ran, with no clock window
@@ -4053,7 +4067,7 @@ async function cmDirections(ev, { fresh = false, auto = false } = {}) {
   const stored = cmLast()[key], before = d.res && d.sig === inp.sig ? d.res : stored && stored.sig === inp.sig ? stored.res : null;   // only an answer for this same trip is compared
   if (S.ev && keyOf(S.ev) === key) cmPaint();
   try {
-    const res = await send("/quest/commute/directions", "POST", { from: cmEnd(inp.from), to: cmEnd(inp.t), arriveBy: new Date(inp.arrive.at).toISOString(), fresh });
+    const res = await send("/quest/commute/directions", "POST", { from: cmEnd(inp.from), to: cmEnd(inp.t), arriveBy: new Date(CalCommute.aheadOf(inp.arrive.at, Date.now(), S.tz)).toISOString(), fresh });   // a suggestion past its time asks the same clock time a week on (ct6)
     if (d.seq !== seq) return;   // a newer request replaced this one
     const restored = res && res.state !== "ok" ? cmRestored(d, stored, inp) : null;
     if (restored || !CalCommute.replacesHeld({ held: d.res, heldSig: d.sig, sig: inp.sig, res })) { d.note = CalCommute.notOkText(res); d.checked = wasChecked; }   // d45: a not-ok re-check never throws away the good directions he has
@@ -4066,11 +4080,19 @@ async function cmDirections(ev, { fresh = false, auto = false } = {}) {
         const w = res.ways && res.ways[CalCommute.WAY[C.modeOf(ev)]], lv = cmUsable(w) ? CalCommute.leaveBy(w, inp.arrive.at) : null;
         if (Number.isFinite(lv) && d.got >= lv - 3600000) d.autoDone = true;   // a check he pressed inside that hour counts as the one
       }
-      if (res.state === "ok") cmRemember(key, res, inp.sig);
+      if (res.state === "ok") { cmRemember(key, res, inp.sig); if (ev.ghost) cmGhostTrips(ev, res); }
     }
   } catch (e) { if (d.seq !== seq) return; d.error = "Directions could not be loaded. Check your connection and try again."; if (fresh) d.checked = wasChecked; cmRestored(d, stored, inp); }
   d.loading = false;
   if (S.ev && keyOf(S.ev) === key) cmPaint();
+}
+/** ct6: a suggestion's panel got its answer: the minutes of every way go into the same saved trips the block is sized from, so the block is as long as the trip the panel
+    shows, and a way picked before Accept is sized at once. The day is drawn again only when the way it is on changed length. */
+function cmGhostTrips(ev, res) {
+  const leg = ev.leg; if (!leg) return;
+  const now = cmTripMin(leg);
+  for (const [m] of C.MODES) { const min = CalCommute.tripMinutes(res, m); if (min) cmTripSave({ ...leg, mode: m }, min); }
+  if (cmTripMin(leg) !== now && S.page === "cal") render();
 }
 /** The way for the chip the block is set to, from the server's answer. */
 const cmWay = (d, mode) => (d && d.res && d.res.state === "ok" && d.res.ways && d.res.ways[CalCommute.WAY[mode]]) || null;
@@ -4193,7 +4215,7 @@ function cmOkParts(ev, mode, inp, d, over, out) {
     out.way = cmFold("cmWay", `The way there · ${way.minutes} min${mode === "drive" && way.km ? " · " + way.km + " km" : ""}`, CM_FOLD.way, cmSteps(way, mode));
     out.heads = cmHeadsUp(d, mode, way);
     const q = d.checked && !over ? K.quickerThan(ways, mode) : null;
-    if (q) out.quick = `<div class="cmquick"><span><b>${WAYNAME[q.chip]} is quicker right now</b><small>${q.by} min quicker than ${WAYNAME[mode].toLowerCase()}</small></span><button class="btn" data-cm="switch" data-v="${q.chip}" ${cmCanEdit(ev) ? "" : "disabled"}>Switch to ${WAYNAME[q.chip]}</button></div>`;
+    if (q) out.quick = `<div class="cmquick"><span><b>${WAYNAME[q.chip]} is quicker right now</b><small>${q.by} min quicker than ${WAYNAME[mode].toLowerCase()}</small></span><button class="btn" data-cm="switch" data-v="${q.chip}" ${cmCanPick(ev) ? "" : "disabled"}>Switch to ${WAYNAME[q.chip]}</button></div>`;
     out.leaveAt = leave;
   } else {
     out.leave = `<div class="cmleave">${over ? cmOver(over) : cmChecked(d, checkedAt, "")}</div>`;
@@ -4210,7 +4232,7 @@ async function cmPin(o) {
   const g = await geocode(a); if (g) { all[a] = g; store.set(CMK.spots, JSON.stringify(all)); }
   return g || null;
 }
-function commuteBox(ev) { return ev.k === "commute" && !ev.isNew && !ev.ghost && ev.s ? '<div class="cmbox" id="cmBox"></div>' : ""; }
+function commuteBox(ev) { return ev.k === "commute" && !ev.isNew && (!ev.ghost || ev.leg) && ev.s ? '<div class="cmbox" id="cmBox"></div>' : ""; }   // a suggested Commute shows the same box before Accept (ct6)
 /** The panel just drew: load his saved places and this place's notes once, then fill the box. */
 async function cmAfter(ev) {
   const key = keyOf(ev), run = ++CM.run;
@@ -4224,6 +4246,7 @@ async function cmAfter(ev) {
     try { CM.places = (await api("/quest/places")).places || CM.places; } catch (e) { /* keep the places held */ }
     if (!same()) return; cmPaint();
   }
+  if (ev.ghost) { CM.loaded[key] = true; cmPaint(); return void (await cmDirections(ev)); }   // a suggestion has no saved route or notes: only the trip
   await cmLoadRoute(ev); if (!same()) return; cmPaint();
   const dirs = cmDirections(ev);   // paints itself when the answer arrives
   await cmLoadNotes(ev); if (same()) cmPaint();
@@ -4304,13 +4327,13 @@ function cmPaint() {
   const box = $("#cmBox"), ev = S.ev; if (!box || !ev) return;
   const fo = document.activeElement;
   if (fo && (fo.id === "cmTo" || fo.id === "cmFromIn") && box.contains(fo)) { CM.dirty = true; return; }   // never rebuild a box while he types in it: on an iPhone that closes the keyboard (any tap or Enter lets go of the box first)
-  const mode = C.modeOf(ev), t = cmTarget(ev), from = cmFrom(ev), can = cmCanEdit(ev), ask = !CM.editFrom && (CalCommute.needsAsk(t) || CM.edit === keyOf(ev));
+  const mode = C.modeOf(ev), t = cmTarget(ev), from = cmFrom(ev), can = cmCanEdit(ev), ask = !ev.ghost && !CM.editFrom && (CalCommute.needsAsk(t) || CM.edit === keyOf(ev));
   if (!ask && !CM.editFrom) CM.rm = false;   // no box open: no remove mode
   const asking = ask, home = cmHome(), inPlace = ask && !CalCommute.needsAsk(t);   // an ask for a To that is set replaces the To row; the first ask sits under the rows
   const keep = cmKeepTyped(box), onFold = fo && fo.closest && fo.closest("#cmBox") && fo.dataset && (fo.dataset.cm === "fold" || fo.dataset.cm === "alert") ? { cm: fo.dataset.cm, v: fo.dataset.v || "", id: fo.dataset.id || "" } : null;   // a repaint keeps focus on a fold he is on
   const dis = can ? "" : "disabled";
   const inp = !asking ? cmDirInput(ev) : null, dp = cmDirParts(ev, mode, inp), best = dp.ways && Object.values(dp.ways).filter(cmUsable).length > 1 ? CalCommute.bestWay(dp.ways) : "";
-  const chip = ([m, ic, n]) => { const w = dp.ways && dp.ways[CalCommute.WAY[m]]; return `<button class="chip k-commute" data-cm="mode" data-v="${m}" aria-pressed="${m === mode}" ${dis}>${ic} ${n}${cmUsable(w) ? ` <span class="cmm">${w.minutes} min</span>` : ""}${best === m ? ' <small class="cmbest">best way</small>' : ""}</button>`; };
+  const chip = ([m, ic, n]) => { const w = dp.ways && dp.ways[CalCommute.WAY[m]]; return `<button class="chip k-commute" data-cm="mode" data-v="${m}" aria-pressed="${m === mode}" ${cmCanPick(ev) ? "" : "disabled"}>${ic} ${n}${cmUsable(w) ? ` <span class="cmm">${w.minutes} min</span>` : ""}${best === m ? ' <small class="cmbest">best way</small>' : ""}</button>`; };
   let h = `<div class="field"><p class="lbl" style="margin:0">Going by</p><div class="chips">${C.MODES.map(chip).join("")}</div></div>`;
   if (CM.places === null || !CM.loaded[keyOf(ev)]) return void (box.innerHTML = h + `<div class="meta">Looking up your places…</div>`);
   h += dp.leave;
@@ -4318,7 +4341,7 @@ function cmPaint() {
     `${inPlace ? cmEditBox(ev, "to", t) : cmRow("to", asking || !t.address ? null : t, can)}</div>`;
   if (!asking) h += (t.address ? cmWxBox(ev) : "") + dp.heads + dp.quick + dp.way + (t.address ? `<div class="r" id="cmLinks">${cmLinksHtml(ev)}</div>` : "");   // the tidy order (d40): weather, Heads up, the way there, the map buttons
   else if (!inPlace) h += cmEditBox(ev, "to", t);
-  if (!asking && t.address) {
+  if (!asking && t.address && !ev.ghost) {   // notes and photos belong to a real block
     const mine = (CM.notes && CM.notes.block) || [], past = ((CM.notes && CM.notes.place) || []).filter((n) => n.block !== keyOf(ev));
     h += `<div class="field"><p class="lbl" style="margin:0">Photos and notes</p><div class="r">${can ? '<label class="btn cmfile">Add a photo<input type="file" id="cmFile" accept="image/*" capture="environment" hidden></label>' : ""}<button class="btn" data-cm="note" ${dis}>Add a note</button></div>
       ${mine.map(cmNoteRow).join("")}</div>
@@ -4573,6 +4596,10 @@ async function cmAct(t) {
   else if (d.cm === "shotsave") cmSave(t.closest(".cmmodal"));
   if (!ev || ev.k !== "commute") return;
   /* picking Drive, Transit or Walk also renames a plain Commute / Drive / Transit block to match (cal5, 2026-11-30); a title he wrote stays */
+  if ((d.cm === "mode" || d.cm === "switch") && ev.ghost) {   // before Accept the pick is kept for the suggestion, which is drawn again at that way's trip time (ct6)
+    const m = /^auto:(\w+):/.exec(ev.id); if (!m || !["commute", "transit", "drive"].includes(d.v)) return;
+    CM.pick[m[1]] = d.v; render(); const e2 = findByKey(key); if (e2) panel("event", e2); return;
+  }
   if (d.cm === "mode") { const r = await patchEvent(ev, CalCommute.pickMode(ev.title, d.v), "Change the way of going for"); if (r) { const e2 = findByKey(key); if (e2) panel("event", e2); } }
   else if (d.cm === "rowto") { CM.rm = false; CM.editFrom = false; CM.edit = key; cmSugOpen("to"); cmPaint(); const i = $("#cmTo"); if (i) i.focus(); }
   else if (d.cm === "cancel") { CM.rm = false; CM.edit = ""; cmSugClose(); cmPaint(); }
@@ -4612,7 +4639,7 @@ function cmToggle(t) {
 }
 /** The page's own check: only while this panel is open, once per block, in the hour before leaving. Nothing runs on the server or the phone. */
 function cmAutoTick() {
-  const ev = S.ev; if (!ev || ev.k !== "commute" || !document.querySelector("#cmBox")) return;
+  const ev = S.ev; if (!ev || ev.k !== "commute" || ev.ghost || !document.querySelector("#cmBox")) return;
   const d = cmDirOf(ev); if (!d || !d.res || d.res.state !== "ok" || d.loading) return;
   const inp = cmDirInput(ev), way = inp && cmWay(d, C.modeOf(ev)); if (!cmUsable(way)) return;
   const leaveAt = CalCommute.leaveBy(way, inp.arrive.at);
