@@ -558,12 +558,12 @@ const dm10 = (x = {}) => ev("dm", "DM Advanced Training", "2026-11-26T15:00:00Z"
 
 test("ct1: a 12 minute trip draws a 12 minute suggestion that ends when the plan starts", () => {
   const s = toX(sugg([dm10()], { tripMin: () => 12 }));
-  assert.deepEqual([s.e - s.s, s.e], [12 * MIN, at("2026-11-26T15:00:00Z")]);
+  assert.deepEqual([s.e - s.s, s.e], [15 * MIN, at("2026-11-26T15:00:00Z")]);
   assert.equal(s.exact, true, "shown at its real length: the page must not shrink or hide it");
 });
 test("ct2: a 45 minute trip after a plan that ends 15 minutes before keeps 45 minutes and overlaps that plan", () => {
   const p = prevAt5(), s = toX(sugg([p, dm10()], { tripMin: () => 45 }));
-  assert.deepEqual([s.e - s.s, s.s, s.e], [45 * MIN, at("2026-11-26T14:15:00Z"), at("2026-11-26T15:00:00Z")]);
+  assert.deepEqual([s.e - s.s, s.s, s.e], [60 * MIN, at("2026-11-26T14:00:00Z"), at("2026-11-26T15:00:00Z")]);
   assert.ok(s.s < p.e, "it starts before the plan before has ended: he sees he must leave early");
 });
 test("ct1: with no answer yet (or none usable) the block is today's: 30 minutes, squeezed to 15 by a plan right before", () => {
@@ -593,9 +593,9 @@ test("ct1: the way (cal5) follows the places: a far trip is asked for by transit
 test("ct1: the trip home takes the real time too, from when the plan ends, and may run past the next plan (ct2)", () => {
   const a = dm10({ location: "388 Carlaw Ave, Toronto" }), next = ev("n", "Call", "2026-11-26T16:10:00Z", "2026-11-26T17:00:00Z");
   const h = sugg([a, next], { tripMin: (l) => (l.kind === "home" ? 12 : null) }).find((x) => x.why === "Home");
-  assert.deepEqual([h.s, h.e - h.s], [a.e, 12 * MIN]);
+  assert.deepEqual([h.s, h.e - h.s], [a.e, 15 * MIN]);
   const long = sugg([a, next], { tripMin: (l) => (l.kind === "home" ? 45 : null) }).find((x) => x.why === "Home");
-  assert.deepEqual([long.s, long.e - long.s], [a.e, 45 * MIN]);
+  assert.deepEqual([long.s, long.e - long.s], [a.e, 60 * MIN]);
   assert.ok(long.e > next.s, "longer than the free gap: it runs into the plan after");
   assert.equal(long.exact, true);
 });

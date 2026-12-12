@@ -517,6 +517,7 @@ div.month>.mbar.out{opacity:.4}
 .sgtrip .lbl{margin:0;font-weight:400}.sgtrip .big,.sgtrip .ar{font-size:26px;line-height:1.05;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
 .sgtrip .big{font-weight:700}.sgtrip .ar{font-weight:500;color:var(--soft)}.sgtrip small{font-size:13px;font-weight:500;letter-spacing:0;margin-left:3px;color:var(--soft)}
 .sgmid{flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding-bottom:7px;color:var(--soft);font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.sgmid small.sgraw{display:block;margin-top:2px;color:var(--soft);font-size:11px;font-weight:400;text-align:center}
 .sgmid i{position:relative;flex:1;min-width:10px;height:0;border-top:1.5px dashed color-mix(in srgb,var(--k-commute) 60%,var(--bar))}
 .sgmid i:first-child::before,.sgmid i:last-child::after{content:"";position:absolute;top:-4.5px;width:7px;height:7px;border-radius:50%;background:var(--k-commute)}
 .sgmid i:first-child::before{left:0}.sgmid i:last-child::after{right:0;box-sizing:border-box;background:var(--bar);border:1.5px solid var(--k-commute)}
@@ -4143,7 +4144,7 @@ async function cmDirections(ev, { fresh = false, auto = false } = {}) {
         const w = res.ways && res.ways[CalCommute.WAY[C.modeOf(ev)]], lv = cmUsable(w) ? CalCommute.leaveBy(w, inp.arrive.at) : null;
         if (Number.isFinite(lv) && d.got >= lv - 3600000) d.autoDone = true;   // a check he pressed inside that hour counts as the one
       }
-      if (res.state === "ok") { cmRemember(key, res, inp.sig); if (ev.ghost) cmGhostTrips(ev, res); }
+      if (res.state === "ok") { cmRemember(key, res, inp.sig); if (ev.ghost) cmGhostTrips(ev, res, inp); }
     }
   } catch (e) { if (d.seq !== seq) return; d.error = "Directions could not be loaded. Check your connection and try again."; if (fresh) d.checked = wasChecked; cmRestored(d, stored, inp); }
   d.loading = false;
@@ -4151,11 +4152,20 @@ async function cmDirections(ev, { fresh = false, auto = false } = {}) {
 }
 /** ct6: a suggestion's panel got its answer: the minutes of every way go into the same saved trips the block is sized from, so the block is as long as the trip the panel
     shows, and a way picked before Accept is sized at once. The day is drawn again only when the way it is on changed length. */
-function cmGhostTrips(ev, res) {
+function cmGhostTrips(ev, res, inp = null) {
   const leg = ev.leg; if (!leg) return;
-  const now = cmTripMin(leg);
-  for (const [m] of C.MODES) { const min = CalCommute.tripMinutes(res, m); if (min) cmTripSave({ ...leg, mode: m }, min); }
-  if (cmTripMin(leg) !== now && S.page === "cal") render();
+  /* ct19: only an answer for the block's own trip sizes it. The panel can ask from another From or To (a plan without a place in between, or a block that
+     now runs over the plan before it, ct2): that answer is shown, never saved under this trip. */
+  const same = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
+  if (inp && !(same(inp.from && inp.from.address, leg.from && leg.from.address) && same(inp.t && inp.t.address, leg.to && leg.to.address))) return;
+  /* ct19 (Junyan, 2026-12-12: "the drive is 24 min ... but it's only showing a 15 minute window"): redraw when ANY way's minutes changed, not only the
+     way the block is on. With no way picked (leg.auto: the block is the walk, which a far trip never gets) the old check never redrew, so the block stayed
+     the old 30 minutes squeezed into the gap while the panel showed the drive. */
+  let changed = false;
+  for (const [m] of C.MODES) { const min = CalCommute.tripMinutes(res, m); if (min && cmTripMin({ ...leg, mode: m }) !== min) { cmTripSave({ ...leg, mode: m }, min); changed = true; } }
+  if (!changed || S.page !== "cal") return;
+  render();
+  if (S.ev && keyOf(S.ev) === keyOf(ev)) { const e2 = findByKey(keyOf(ev)); if (e2) panel("event", e2); }   // the open panel takes the redrawn block (its way and length), as a pick does
 }
 /** The way for the chip the block is set to, from the server's answer. */
 const cmWay = (d, mode) => (d && d.res && d.res.state === "ok" && d.res.ways && d.res.ways[CalCommute.WAY[mode]]) || null;
@@ -4436,14 +4446,18 @@ function sgRow(side, o) {
 const sgBar = (v) => `<div class="cmtb" role="img" aria-label="${esc(v.minutes + " min of travel" + (v.spare != null && v.spare >= 0 ? ", " + v.spare + " min to spare" : ""))}"><i class="tr" style="flex:${v.minutes} 1 0"></i>${v.spare != null && v.spare >= 0 ? `<i class="sp" style="flex:${v.spare} 1 0">${v.spare} min</i>` : ""}</div>`;
 function cmSuggPaint(box, ev, { mode, t, from, home, dp, best, keep, onMore }) {
   const K = CalCommute, more = $("#cmMore"), ready = CM.places !== null && !!CM.loaded[keyOf(ev)], wait = !ready || !!dp.loading, tr = ready ? dp.trip : null;
-  const tile = ([m, ic, n]) => { const w = dp.ways && dp.ways[K.WAY[m]]; return `<button type="button" class="sgway" data-cm="mode" data-v="${m}" aria-pressed="${m === mode}"><span class="n"><i aria-hidden="true">${ic}</i>${n}</span><span class="m">${cmUsable(w) ? w.minutes + " min" : wait ? "…" : "–"}</span></button>`; };
+  /* ct20, ct21: the minutes a suggestion shows are the block's, Google's x 1.25 rounded up to 5 (CalCommute.padTrip); Google's own sit small beside the trip */
+  const padded = (w) => K.padTrip(Math.max(1, Math.round(w.minutes)));
+  const tile = ([m, ic, n]) => { const w = dp.ways && dp.ways[K.WAY[m]]; return `<button type="button" class="sgway" data-cm="mode" data-v="${m}" aria-pressed="${m === mode}"><span class="n"><i aria-hidden="true">${ic}</i>${n}</span><span class="m">${cmUsable(w) ? padded(w) + " min" : wait ? "…" : "–"}</span></button>`; };
   let h = `<p class="lbl">Going by</p><div class="sgways">${C.MODES.map(tile).join("")}</div>`, m = "";
   if (!ready) h += `<div class="meta">Looking up your places…</div>`;
   else {
     if (tr) {
       const ic = (C.MODES.find((x) => x[0] === mode) || [])[1] || "";
-      h += `<div class="sgtrip"><div class="t"><span class="lbl">Leave by</span><div class="big">${sgTime(cmFmt(tr.leave))}</div></div>` +
-        `<div class="sgmid"><i></i><span>${ic} ${tr.v.minutes} min</span><i></i></div><div class="t r"><span class="lbl">Arrive</span><div class="ar">${sgTime(tr.v.arrive)}</div></div></div>` +
+      /* ct19: the trip drawn is the block itself (CalCommute.suggTrip): Leave by its start, Arrive its end, its padded minutes; Google's minutes small */
+      const st = K.suggTrip({ leg: ev.leg, mode, tripMin: cmTripMin }) || ((raw, min) => ({ minutes: min, raw, leave: tr.leave - (min - raw) * 60000, arrive: null }))(Math.max(1, Math.round(tr.v.minutes)), padded(tr.v));   // no saved trip yet: the answer on screen, padded, Arrive unchanged
+      h += `<div class="sgtrip"><div class="t"><span class="lbl">Leave by</span><div class="big">${sgTime(cmFmt(st.leave))}</div></div>` +
+        `<div class="sgmid"><i></i><span>${ic} ${st.minutes} min<small class="sgraw">Google: ${st.raw} min</small></span><i></i></div><div class="t r"><span class="lbl">Arrive</span><div class="ar">${sgTime(st.arrive != null ? cmFmt(st.arrive) : tr.v.arrive)}</div></div></div>` +
         (tr.shift ? `<div class="meta cmshift">${esc(tr.shift)}</div>` : "") + (tr.v.late ? `<div class="meta cmlate">${esc(tr.v.lead)}</div>` : "");
     } else h += dp.way;   // still looking, a failed lookup with its Try again, or why this way has no route: on screen, never behind More
     const gm = t.address ? K.mapsLink({ from: from && from.address, to: t.address, mode }) : "";

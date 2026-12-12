@@ -27,7 +27,7 @@ function paint(ev, { dir = null } = {}) {
     cmTarget: () => ({ address: "250 Davisville Ave, Toronto", name: "GoodLife Fitness Toronto Mount Pleasant and Davisville" }),
     cmFrom: () => ({ address: "100 Queen St W, Toronto", name: "Home" }),
     cmHome: () => ({ address: "100 Queen St W, Toronto" }), cmKeepTyped: () => null, cmRestoreTyped: () => {}, cmDirInput: () => ({ arrive: { at: ev.e } }),
-    cmDirParts: () => dp, cmUsable: (w) => !!w && Number.isFinite(w.minutes), cmWxBox: () => "", cmWxRun: () => {}, cmLinksHtml: () => '<a href="#">Open in Google Maps</a>',
+    cmDirParts: () => dp, cmTripMin: () => null, cmUsable: (w) => !!w && Number.isFinite(w.minutes), cmWxBox: () => "", cmWxRun: () => {}, cmLinksHtml: () => '<a href="#">Open in Google Maps</a>',
     cmEditBox: () => "EDIT", cmNoteRow: () => "NOTE", patchEvent: (...a) => calls.push(a), CSS: { escape: (x) => x },
   };
   const names = Object.keys(env);
@@ -68,7 +68,7 @@ test("ct6: a picked way sizes the suggestion from that way's trip time; Accept k
   const places = [{ id: "l", category: "commute-for", list: "loc:250 davisville ave, toronto", address: "250 Davisville Ave, Toronto", name: "x", lat: 43.6985, lng: -79.3873 }];
   const mins = { commute: 110, transit: 31, drive: 8 };
   const run = (pick) => K.commuteSuggestions({ day: "2026-12-11", events: [ev], remembered: places, home, tz: TZ, now: C.instant("2026-12-11", 16 * 60, TZ), tripMin: (leg) => mins[leg.mode], pick }).find((x) => x.why === "To Street Dance");
-  const d = run(null); assert.equal(d.mode, "drive"); assert.equal(d.e - d.s, 8 * 60000);
-  const t = run((key) => "transit"); assert.equal(t.mode, "transit"); assert.equal(t.e - t.s, 31 * 60000); assert.equal(t.e, ev.s);
-  const w = run(() => "commute"); assert.equal(w.e - w.s, 110 * 60000);
+  const d = run(null); assert.equal(d.mode, "drive"); assert.equal(d.e - d.s, 10 * 60000);
+  const t = run((key) => "transit"); assert.equal(t.mode, "transit"); assert.equal(t.e - t.s, 40 * 60000); assert.equal(t.e, ev.s);
+  const w = run(() => "commute"); assert.equal(w.e - w.s, 140 * 60000);
 });
