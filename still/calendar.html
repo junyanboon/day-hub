@@ -4341,7 +4341,7 @@ function cmEditBox(ev, side, t) {
 }
 /** A repaint (directions arriving, a place list) must not wipe what he is typing: keep the text, the cursor and the Remember switch. */
 function cmKeepTyped(box) {
-  const i = box.querySelector("#cmTo, #cmFromIn"); if (!i) return null;
+  const i = box.querySelector("#cmTo, #cmFromIn, #cmHomeIn"); if (!i) return null;
   const r = box.querySelector("#cmRem"), k = box.querySelector("#cmKeep"), rl = box.querySelector("#cmRemLoc");
   return { id: i.id, v: i.value, focus: document.activeElement === i, at: i.selectionStart, rem: r ? r.checked : null, keep: k ? k.checked : null, remLoc: rl ? rl.checked : null };
 }

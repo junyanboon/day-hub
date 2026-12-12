@@ -172,3 +172,11 @@ test("a repaint of a suggestion keeps what he is typing into the Home box, and k
   assert.deepEqual(b.calls.filter((c) => c[0] === "focus"), [["focus", '[data-cm="fold"][data-v="more"]']], "the More row has the focus again");
   assert.deepEqual(paint(drive, { ...NONE, way: "" }).calls, [], "nothing is focused when he was not on it");
 });
+
+test("the real keeper of typed text also keeps the Home box (the one a suggestion with no home shows)", () => {
+  const src = html.slice(html.indexOf("function cmKeepTyped("), html.indexOf("function cmRestoreTyped("));
+  const inp = { id: "cmHomeIn", value: "100 Que", selectionStart: 7 };
+  const box = { querySelector: (q) => (q.split(",").map((x) => x.trim()).includes("#cmHomeIn") ? inp : null) };
+  const keep = new Function("document", src + "\nreturn cmKeepTyped;")({ activeElement: inp })(box);
+  assert.deepEqual({ id: keep.id, v: keep.v, focus: keep.focus, at: keep.at }, { id: "cmHomeIn", v: "100 Que", focus: true, at: 7 });
+});
