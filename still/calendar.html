@@ -1505,7 +1505,7 @@ function ghosts() {
     .concat(S.autoG);
 }
 /* The day's own blocks (C.routineBlocks): Domestic, and Wind Down, Sleep and Morning Routine back to back, suggested on
-   today and later days from his free time (every suggestion stays after its time has passed, until the day ends, so he can Accept it late: d68, d70, and ct4 2026-12-11 for the rest, reversing e6). They are worked out here, not stored: Accept writes the event to his own
+   yesterday, today and later days from his free time (every suggestion stays after its time has passed, until the day ends, so he can Accept it late: d68, d70, and ct4 2026-12-11 for the rest, reversing e6). They are worked out here, not stored: Accept writes the event to his own
    calendar, Skip is kept in this browser for that day (Junyan, 2026-11-21; 2026-11-28, "9 yes"). Settings can turn them off. */
 const RSKIP = "cal-routine-skip";
 /* Ids of suggestions whose Accept is saving (Junyan, 2026-12-02, "2 yes"): they are not drawn and a second Accept is ignored until the save ends. */
@@ -1521,12 +1521,11 @@ function autoGhosts(days, evs) {
      "12 suggestions can go on top of Caney's blocks"), so her blocks never shorten, move or hide one of his suggestions */
   const mine = evs.filter((e) => !e.allDay && !e.ghost && calOf(e.calId).writable && !/staff/i.test(calOf(e.calId).name) && !C.isCaneyCal(calOf(e.calId)));
   /* ct4 (Junyan, 2026-12-11: "yeah i don't want the suggestions to disappear when the time passes actually"; "All, until day ends"): no suggestion is dropped
-     by the clock. Commute, meals, Domestic and the night blocks all stay after their time has passed, until their day is over (a past day makes none: `d < t`
-     below), so he can Accept one late. */
+     by the clock. Commute, meals, Domestic and the night blocks all stay after their time has passed, until their day is over (a day makes none once the next day is over: `d < yesterday` below, ct5), so he can Accept one late. */
   const add = (b, d, c) => want.push({ id: `auto:${b.key}:${d}`, auto: true, ghost: true, status: "open", allDay: false, calId: c.id, title: b.title, kind: b.kind, k: b.kind,
     s: b.s, e: b.e, by: "the calendar", why: b.why, ...(b.mode ? { mode: b.mode } : {}), ...(b.exact ? { exact: true } : {}), ...(b.leg ? { leg: b.leg } : {}) });
   for (const d of days) {
-    if (d < t) continue;
+    if (d < C.addDays(t, -1)) continue;   // ct5: yesterday's stay too (a Sleep in progress, the coming Morning Routine); they go at the midnight that ends today
     const a = C.instant(d, 0, S.tz), z = C.instant(C.addDays(d, 2), 0, S.tz);   // that day and the next morning only
     const ma = C.instant(C.addDays(d, -1), 0, S.tz);   // the day before too: Domestic follows Super Veggie, which follows last night's Morning Routine (2026-12-01)
     for (const b of cal ? C.routineBlocks(d, mine.filter((e) => e.e > ma && e.s < z), S.tz, { bedtime: S.bedtime, skipVeggie: !!skip[`auto:veggie:${d}`] }) : []) {

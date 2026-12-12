@@ -1,27 +1,27 @@
 // node --test still/test/suggestions-stay.test.mjs
 // ct4 (Junyan, 2026-12-11: "yeah i don't want the suggestions to disappear when the time passes actually"; pop-up "All, until day ends"; reverses e6):
 // every suggestion (Commute to and home, meals, Domestic, Wind Down, Sleep, Morning Routine) stays drawn after its start and after its end, until the
-// day is over. A past day shows none. Runs the page's own autoGhosts (read out of calendar.html) with a fixed clock; no test reads the real clock.
+// day is over; ct5 widens that to the end of the following day, so yesterday's still show. Runs the page's own autoGhosts (read out of calendar.html) with a fixed clock; no test reads the real clock.
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import "../calendar-core.js";
 import "../calendar-commute.js";
 const C = globalThis.CalCore, K = globalThis.CalCommute;
-const TZ = "America/Toronto", DAY = "2026-11-26", NEXT = "2026-11-27";
+const TZ = "America/Toronto", DAY = "2026-11-26", NEXT = "2026-11-27", AFTER = "2026-11-28", BEFORE = "2026-11-24";
 const html = fs.readFileSync(new URL("../calendar.html", import.meta.url), "utf8");
 const src = html.slice(html.indexOf("function autoGhosts("), html.indexOf("/** Studio shifts"));
 const HOME = { id: "home1", name: "Home", category: "home", address: "100 Queen St W, Toronto", lat: 43.65, lng: -79.38 };
 const at = (day, h, m = 0) => C.instant(day, h * 60 + m, TZ);
 const plan = { id: "p1", calId: "own", title: "DM Advanced Training", s: at(DAY, 10), e: at(DAY, 11), allDay: false, k: "other", location: "388 Carlaw Ave, Toronto" };
-const draw = (now, { tripMin = () => null, day = DAY, events = [plan] } = {}) => {
+const draw = (now, { tripMin = () => null, days = [DAY, NEXT], events = [plan] } = {}) => {
   const S = { routine: true, cmSuggest: true, tz: TZ, sugg: [], bedtime: null, cals: [] };
   const CM = { places: [], placesTried: true };
   const calOf = () => ({ writable: true, name: "Junyan" }), cal = { id: "own", writable: true, name: "Junyan" };
   const make = new Function("authed", "CM", "S", "homeCal", "ownCal", "calOf", "C", "today", "routineSkips", "SGCUT", "ACCEPTING", "cmHome", "cmTripMin", "CalCommute", "Date_now",
     "const Date = class extends globalThis.Date { static now() { return Date_now; } };\nreturn " + src);
   const fn = make(() => true, CM, S, () => cal, () => cal, calOf, C, () => C.wall(now, TZ).day, () => ({}), new Set(), new Set(), () => HOME, tripMin, K, now);
-  return fn([day, C.addDays(day, 1)].filter((d) => d >= C.wall(now, TZ).day), events);
+  return fn(days, events);   // the days the view shows, as the page passes them (a past day included)
 };
 const shape = (list) => list.map((g) => [g.id, g.kind, g.s, g.e]);
 
@@ -37,9 +37,35 @@ test("ct4: every kind of suggestion is still drawn after its start and after its
   }
 });
 
-test("ct4: a past day shows none, the next day shows its own", () => {
-  assert.equal(draw(at(NEXT, 0, 5), { day: DAY }).filter((g) => g.id.endsWith(":" + DAY)).length, 0, "once the day is over, its suggestions are gone");
+// ct5 (Junyan, 2026-12-11: "How about we keep the day before as well so it vanishes midnight of th day after"): a day's suggestions stay drawn through
+// the following day (a Sleep in progress and the coming 7 am Morning Routine belong to the day they start) and vanish at the midnight that ends that day.
+test("ct5: yesterday's suggestions (night blocks and every other kind) are still drawn at 00:05 and 23:55 on the next day", () => {
+  const base = draw(at(DAY, 12)).filter((g) => g.id.endsWith(":" + DAY));
+  const kinds = new Set(base.map((g) => g.kind));
+  for (const k of ["commute", "cook"]) assert.ok(kinds.has(k), "the day has a " + k + " suggestion to watch");
+  assert.ok(base.some((g) => g.title === "Sleep" || /sleep/i.test(g.title)), "and a Sleep");
+  assert.ok(base.length >= 6);
+  for (const now of [at(NEXT, 0, 5), at(NEXT, 7), at(NEXT, 23, 55)]) {
+    const next = draw(now, { days: [DAY, NEXT] });
+    assert.deepEqual(shape(next.filter((g) => g.id.endsWith(":" + DAY))), shape(base), "yesterday's suggestions are all still there, same times, at " + new Date(now).toISOString());
+  }
+});
+
+test("ct5: they are gone at 00:05 on the day after that; the day before yesterday never draws", () => {
+  assert.equal(draw(at(AFTER, 0, 5), { days: [DAY, NEXT, AFTER] }).filter((g) => g.id.endsWith(":" + DAY)).length, 0, "the midnight that ends the next day clears them");
+  assert.ok(draw(at(AFTER, 0, 5), { days: [DAY, NEXT, AFTER] }).some((g) => g.id.endsWith(":" + NEXT)), "yesterday's own are drawn");
+  assert.ok(draw(at(AFTER, 0, 5), { days: [DAY, NEXT, AFTER] }).some((g) => g.id.endsWith(":" + AFTER)), "today's are drawn");
+  assert.equal(draw(at(NEXT, 12), { days: [BEFORE, DAY, NEXT] }).filter((g) => g.id.endsWith(":" + BEFORE)).length, 0, "two days back never draws");
   assert.ok(draw(at(DAY, 23, 55)).some((g) => g.id.endsWith(":" + NEXT)), "tomorrow's are drawn");
+});
+
+test("ct5: yesterday's Commute shows from the plan, asks Google for nothing", () => {
+  const trip = (leg) => (leg.kind === "to" ? 45 : 20);
+  const next = draw(at(NEXT, 0, 5), { tripMin: trip }).filter((g) => g.kind === "commute" && g.id.includes(DAY));
+  assert.equal(next.length, 2, "Commute to and home on yesterday's column");
+  const bare = K.commuteSuggestions({ day: DAY, events: [plan], remembered: [], home: HOME, tz: TZ, now: at(NEXT, 0, 5), tripMin: trip });
+  assert.equal(bare.length, 2);
+  assert.equal(K.commuteSuggestions({ day: DAY, events: [plan], remembered: [], home: HOME, tz: TZ, now: at(AFTER, 0, 5), tripMin: trip }).length, 0, "two days on: none");
 });
 
 test("ct4: a Commute at its real length stays after its start too", () => {

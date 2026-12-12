@@ -131,13 +131,15 @@ test("when the block before ends inside the 30 minutes the suggestion starts whe
   assert.equal(d.e - d.s, 30 * MIN, "ended well before: the full 30");
 });
 
-test("d68 (back in force, ct4 reverses e6): today's earlier suggestions stay until the day ends; a day before today has none", () => {
+test("d68 (back in force, ct4 reverses e6): today's earlier suggestions stay until the day ends, and yesterday's through today (ct5); two days back none", () => {
   const e = dm({ location: "388 Carlaw Ave" });
   for (const now of ["2026-11-26T15:00:00Z", "2026-11-26T15:30:00Z", "2026-11-26T22:45:00Z", "2026-11-27T04:59:00Z"]) {
     assert.equal(one([e], { now: at(now) }).length, 1, "still shown at " + now + " (until the day ends in Toronto)");
   }
   assert.equal(one([e], { now: at("2026-11-26T14:59:00Z") }).length, 1, "one minute before it starts");
-  assert.equal(one([e], { now: at("2026-11-27T05:00:00Z") }).length, 0, "the day is over (midnight in Toronto): a past day shows none");
+  assert.equal(one([e], { now: at("2026-11-27T05:00:00Z") }).length, 1, "ct5: the day is over, but yesterday's stay through the next day");
+  assert.equal(one([e], { now: at("2026-11-28T04:59:00Z") }).length, 1, "ct5: still there at 23:59 the next day");
+  assert.equal(one([e], { now: at("2026-11-28T05:00:00Z") }).length, 0, "the midnight that ends the next day: gone");
   assert.equal(one([e], { day: "2026-11-27" }).length, 0, "another day has no such event");
   assert.equal(run([ev("t", "Later", "2026-11-27T15:00:00Z", "2026-11-27T16:00:00Z", { location: "5 Far Ave" })], { day: "2026-11-27" }).filter((s) => s.why !== "Home").length, 1, "a future day is unchanged");
 });
