@@ -120,10 +120,12 @@
   /* A check-in is a travel thing only when a hotel or a flight shown on the calendar backs it (Junyan, 2026-12-12, ct14: "check in is not a travel
      thing. We might need something that is more specific to indicate the type of check in"; ct15: "You can actually see the flight or hotel already shown
      on the calendar so it should be based on that"; ct17: "Yes, Stay at X counts"). Backed by a stay: only on the stay's first day (a check-out: its last
-     day or the morning after). Backed by a flight: one on the same day. A stay wins over a flight. The backer is another event he sees: not a suggestion,
-     not another check-in. The flight code rule is Day Quest's (quest-basics.js CODE). */
+     day or the morning after). Backed by a flight: one on the same day, a check-in only (a check-out needs its hotel shown). A stay wins over a flight.
+     The backer is another event he sees: not a suggestion, not another check-in. The flight code rule is Day Quest's (quest-basics.js CODE). A title
+     another type already claims ("Team check-in" is Studio) is not touched. */
+  const isCheckIn = (t) => CHECK_RX.test(String(t == null ? "" : t));
   const CHECK_RX = /\bcheck[\s-]?(in|out)\b/i, CHECK_PERSON_RX = /\bcheck[\s-]?in\s+(with|call)\b/i;
-  const STAY_RX = /\b(stay(ing)? (at|in)|hotel|hostel|motel|airbnb|resort|inn|lodge)\b|🏨/i, FLIGHT_RX = /\bflights?\b|✈/i, FLIGHT_CODE = /\b[A-Z]{2}\d{2,4}\b/;
+  const STAY_RX = /\b(stay(ing)? at|hotel|hostel|motel|airbnb|resort)\b|🏨/i, FLIGHT_RX = /\bflights?\b|✈/i, FLIGHT_CODE = /\b[A-Z]{2}\d{2,4}\b/;
   /** The first and last day an event is on, in tz. An all-day event's end is the day after its last day. */
   function spanOf(x, tz) {
     if (x.allDay) { const a = String(x.start || "").slice(0, 10), b = String(x.end || "").slice(0, 10); return a ? { from: a, to: b > a ? addDays(b, -1) : a } : null; }
@@ -131,15 +133,17 @@
     if (!Number.isFinite(s)) return null;
     return { from: wall(s, tz).day, to: Number.isFinite(e) && e > s ? wall(e - 1, tz).day : wall(s, tz).day };
   }
-  const stayName = (t) => String(t).replace(/^[^\p{L}\p{N}]*(stay(ing)? (at|in)\b\s*)?/iu, "").trim() || String(t).trim();
+  const stayName = (t) => String(t).replace(/^[^\p{L}\p{N}]*(stay(ing)? at\b\s*)?/iu, "").trim() || String(t).trim();
   const flightName = (t) => { const c = FLIGHT_CODE.exec(t); return c ? c[0] : String(t).replace(/^[^\p{L}\p{N}]*(flights?\b\s*)?(to\b\s*)?[:\-]?\s*/iu, "").trim() || String(t).trim(); };
   /** What a check-in or check-out really is. ev: {id, calId, title, kind, allDay, s, e | start, end}; events: what the calendar shows around it.
-      null: not a check-in title, a type set by hand, or a title that names its own travel kind ("Hotel check-in"): nothing changes.
+      null: not a check-in title, a type set by hand, a title another type claims ("Team check-in"), or one that names its own travel kind
+      ("Hotel check-in"): nothing changes.
       Else {k, label}: backed by a stay or a flight, k "travel" and label "Hotel check-in: NAME" or "Flight check-in: FLIGHT"; not backed, the type the
       rest of the title gives (never Travel because of the check-in words) and no label. */
   function checkInOf(ev, events, tz, calName) {
     const title = String((ev && ev.title) || ""), m = CHECK_RX.exec(title);
     if (!m || (ev.kind && (KINDS.some(([k]) => k === ev.kind) || OLD_KIND[ev.kind] || ev.kind === "ex"))) return null;
+    if (guessKind(title, "") !== "travel" && guessKind(title, "") !== "other") return null;   // Studio, Dance and the rest keep their own rule
     const rest = title.replace(new RegExp(CHECK_RX.source, "gi"), " "), restKind = guessKind(rest, calName);
     if (restKind === "travel") return null;
     const plain = { k: restKind, label: "" }, span = spanOf(ev, tz), out = m[1].toLowerCase() === "out";
@@ -148,8 +152,8 @@
     const seen = (events || []).filter((x) => x && !x.ghost && !same(x) && !CHECK_RX.test(String(x.title || ""))).map((x) => ({ t: String(x.title || ""), sp: spanOf(x, tz) })).filter((x) => x.sp);
     const stay = seen.find((x) => STAY_RX.test(x.t) && (out ? day === x.sp.to || day === addDays(x.sp.to, 1) : day === x.sp.from));
     if (stay) return { k: "travel", label: "Hotel check-" + (out ? "out" : "in") + ": " + stayName(stay.t) };
-    const flight = seen.find((x) => (FLIGHT_RX.test(x.t) || FLIGHT_CODE.test(x.t)) && x.sp.from <= day && day <= x.sp.to);
-    if (flight) return { k: "travel", label: out ? "" : "Flight check-in: " + flightName(flight.t) };
+    const flight = !out && seen.find((x) => (FLIGHT_RX.test(x.t) || FLIGHT_CODE.test(x.t)) && x.sp.from <= day && day <= x.sp.to);
+    if (flight) return { k: "travel", label: "Flight check-in: " + flightName(flight.t) };
     return plain;
   }
 
@@ -1060,7 +1064,7 @@
 
   root.CalCore = { routineText: cleanText, wall, instant, offset, addDays, dowOf, weekStart, isoWeek, addMonths, monthKey, monthsFor,
     WIND_DOWN, MORNING, ROUTINE_LISTS, routineOf, routineHead, dinnerWarning, DINNER_WARN, isSleep, nightOf, routineTicks, tickRoutine, mergeTicks, tickPatch, bedState, routineRows, editRoutine, replayRoutine, mergeLists, listPatch, ROUTINE_TEXT_MAX, ROUTINE_ROWS_MAX,
-    KINDS, MODES, modeOf, guessKind, kindOf, checkInOf, layout, pieces, coversDay, manyDays, allDayRows, dayFull, DAY_FROM, DAY_TO, routineBlocks, fitSleep, mealBlocks, veggieSlot, fitNewEvent, placeSuggestions, PLACE_MIN, mealIcon, MEALS, ROUTINE, BEDTIME, bedtimeOf, nightIcon, floats, floatPiece, tailHours, orderBetween, groupOf, dropTask, blockMinutes, hm, dur, SWIPE, swipeLock, swipeCommit, HOUR, pinchHeight, hourMin, pinchMinute, pinchScroll, cardFit, cardTime, startHour, LOOKS, lookId, startLook, LOOK_RESET, placeOf, sunTimes, sunHalf, lookFace, tripCards, tripLinks, homeFit, homeShift,
+    KINDS, MODES, modeOf, guessKind, kindOf, checkInOf, isCheckIn, layout, pieces, coversDay, manyDays, allDayRows, dayFull, DAY_FROM, DAY_TO, routineBlocks, fitSleep, mealBlocks, veggieSlot, fitNewEvent, placeSuggestions, PLACE_MIN, mealIcon, MEALS, ROUTINE, BEDTIME, bedtimeOf, nightIcon, floats, floatPiece, tailHours, orderBetween, groupOf, dropTask, blockMinutes, hm, dur, SWIPE, swipeLock, swipeCommit, HOUR, pinchHeight, hourMin, pinchMinute, pinchScroll, cardFit, cardTime, startHour, LOOKS, lookId, startLook, LOOK_RESET, placeOf, sunTimes, sunHalf, lookFace, tripCards, tripLinks, homeFit, homeShift,
     sheetForm, sheetWhen, sheetPatch, locationPatch, sheetLength, sheetLen, sheetStart, sheetEnd, sheetDay, sheetEndDay, sheetAllDay, notesRich, notesText, dayText, clock, toMin };
 })(typeof window !== "undefined" ? window : globalThis);
 

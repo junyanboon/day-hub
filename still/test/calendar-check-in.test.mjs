@@ -59,10 +59,29 @@ test("what is left alone: a type set by hand, a title that names its own kind, o
   assert.deepEqual(C.checkInOf(ci, [ci, E("c2", "2026-12-15", 9, 10, "Hotel check-in")], TO), { k: "other", label: "" }, "another check-in is not a hotel or a flight");
 });
 
+test("review fixes: a title another type already claims, a flight day check-out, loose stay words", () => {
+  const stay = A("s", "2026-12-15", "2026-12-18", "Stay at FICTION");
+  assert.equal(C.checkInOf(E("t", "2026-12-15", 10, 11, "Team check-in"), [stay], TO), null, "Team check-in is Studio by its own rule, stay or no stay");
+  assert.equal(C.checkInOf(E("z", "2026-12-15", 10, 11, "Zouk festival check-in"), [], TO), null, "Dance by its own rule");
+  const out = E("o", "2026-12-20", 8, 9, "Check-out");
+  assert.deepEqual(C.checkInOf(out, [out, E("f", "2026-12-20", 12, 15, "Flight to Madrid")], TO), { k: "other", label: "" }, "no hotel shown: a flight does not back a check-out");
+  const ci = E("c", "2026-12-20", 17, 18, "Check-in");
+  for (const t of ["Stay in touch with Sam", "Dinner at the inn", "Lodge meeting"]) assert.deepEqual(C.checkInOf(ci, [ci, E("x", "2026-12-20", 9, 10, t)], TO), { k: "other", label: "" }, t);
+  assert.equal(C.isCheckIn("Check in"), true); assert.equal(C.isCheckIn("Hotel check-out"), true); assert.equal(C.isCheckIn("Checking the mail"), false);
+});
+
+test("the page shows the label wherever it shows the block's name, and suggestions and new events follow the rule too", () => {
+  const html = fs.readFileSync(new URL("../calendar.html", import.meta.url), "utf8");
+  const bare = html.split("\n").filter((l) => /esc\((e|b\.ev)\.title\)|"in " \+ cur\.title|"free until " \+ next\.title/.test(l) && !/const kicon/.test(l));
+  assert.deepEqual(bare.map((l) => l.trim().slice(0, 80)), [], "no draw of a block's name skips the label");
+  assert.match(html, /k: kindGuess\(\{ \.\.\.g, ghost: true/, "a suggestion's type follows the rule");
+  assert.doesNotMatch(html, /ev\.isNew \|\| ev\.ghost \? null : C\.checkInOf/, "a new event's type follows the rule");
+});
+
 test("the day grid uses the rule: the type comes from checkInOf and the block shows its label", () => {
   const html = fs.readFileSync(new URL("../calendar.html", import.meta.url), "utf8");
   assert.match(html, /C\.checkInOf\(/, "the page asks the rule");
-  assert.match(html, /esc\(e\.shown \|\| e\.title\)/, "the block shows the label when there is one");
+  assert.match(html, /<span class="t">\$\{esc\(shownOf\(e\)\)\}<\/span>/, "the block shows the label when there is one");
 });
 
 test("the sample has a check-in with no stay shown, beside the one on the first day of Stay at FICTION", () => {

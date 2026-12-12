@@ -1412,7 +1412,7 @@ const KICON = { deep: "🎯", studio: "🔑", yoga: "🪔", gym: "🏋️", danc
 /** A Commute block shows its mode: 🚶, 🚇 or 🚗 (calendar-core.js modeOf: the pick in the panel, else the title). */
 const kicon = (e) => (e.k === "commute" ? (C.MODES.find((m) => m[0] === C.modeOf(e)) || C.MODES[0])[1] : C.nightIcon(e.title) || (e.ghost && C.mealIcon(e.title)) || KICON[e.k]);
 /** A night block's name with its icon (candle, bed, sun) on the panel's cards and rows (Junyan, 2026-11-27); any other title as it is. */
-const nameIcon = (e) => { const i = C.nightIcon(e.title) || (e.ghost && C.mealIcon(e.title)); return (i ? i + " " : "") + esc(e.title); };
+const nameIcon = (e) => { const i = C.nightIcon(e.title) || (e.ghost && C.mealIcon(e.title)); return (i ? i + " " : "") + esc(shownOf(e)); };
 const KNAME = Object.fromEntries(C.KINDS), TYPES = C.KINDS.map((x) => x[0]).filter((k) => k !== "other" && k !== "pack" && k !== "home" && k !== "commute");   // Domestic has no page of its own (d62); Commute has none either: its panel is in the event
 /* Packing (slice 02, d23) has no tab of its own: the rail's Packing button after Travel is its page (d17). */
 const KFROM = { deep: "your Tasks Inbox and your Claude sessions", studio: "the maintenance tab in FBS", yoga: "the new Yoga tab", gym: "your Gym tab",
@@ -1515,12 +1515,14 @@ function eventsFor(fromDay, toDay) {
   for (const x of out) { const ci = C.checkInOf(x, out, S.tz, calOf(x.calId).name); if (ci) { x.k = ci.k; if (ci.label) x.shown = ci.label; } }   // a check-in is Travel only with a hotel or flight shown, and says which (ct15, ct17)
   return out;
 }
-/** The type a title gives an event when none is set by hand: the check-in rule first (ct15), else the plain guess. */
-function kindGuess(ev) {
-  const cal = calOf(ev.calId), ci = ev.isNew || ev.ghost ? null : C.checkInOf({ ...ev, kind: "" }, eventsFor(cmDayOf(ev), cmDayOf(ev)), S.tz, cal.name);
-  return ci ? ci.k : C.kindOf({ title: ev.title, calName: cal.name });
+/** The type a title gives an event: the check-in rule first (ct15), else the plain guess. A new event and a suggestion follow it too.
+    withKind: a type already set on it (a suggestion's own kind) wins; without, the guess ignores it, as the sheet's "guessed" line always did. */
+function kindGuess(ev, withKind = false) {
+  const cal = calOf(ev.calId), kind = withKind ? ev.kind : "", day = ev.allDay ? String(ev.start || "").slice(0, 10) : Number.isFinite(ev.s) ? C.wall(ev.s, S.tz).day : "";
+  const ci = day && C.isCheckIn(ev.title) ? C.checkInOf({ ...ev, kind }, eventsFor(day, day), S.tz, cal.name) : null;
+  return ci ? ci.k : C.kindOf({ title: ev.title, kind, calName: cal.name });
 }
-const cmDayOf = (ev) => (ev.allDay ? String(ev.start).slice(0, 10) : C.wall(ev.s, S.tz).day);
+const shownOf = (e) => e.shown || e.title;   // "Hotel check-in: NAME" for a backed check-in, else its own title; never saved
 /** Display-only events (Community Birthdays) on one day, unless their calendar is unticked in the rail. They are kept
     out of eventsFor, so no pill, block, plan, count or suggestion ever sees them; only the day header's cake chip and
     the month's cake mark read this (Junyan, 2026-11-24: "put it somewhere that it doesn't get in the way"). */
@@ -1541,7 +1543,7 @@ const bdayChip = (k) => { const n = birthdaysOn(k).length; return n ? `<button c
 function cardEvents(fromDay, toDay) { return window.Cards ? window.Cards.calEvents(store, fromDay, toDay, today()) : []; }
 function ghosts() {
   return S.sugg.filter((g) => g.status === "open" && !SGCUT.has(g.id) && !ACCEPTING.has(g.id)).map((g) => ({ ...g, ghost: true,
-    s: g.allDay ? null : Date.parse(g.start), e: g.allDay ? null : Date.parse(g.end), k: C.kindOf({ title: g.title, kind: g.kind, calName: calOf(g.calId).name }) }))
+    s: g.allDay ? null : Date.parse(g.start), e: g.allDay ? null : Date.parse(g.end), k: kindGuess({ ...g, ghost: true, s: g.allDay ? null : Date.parse(g.start) }, true) }))
     .concat(S.autoG);
 }
 /* The day's own blocks (C.routineBlocks): Domestic, and Wind Down, Sleep and Morning Routine back to back, suggested on
@@ -1785,8 +1787,8 @@ function strip(v) {
   const lines = days.map((k, c) => Array.from({ length: lay.rows[c] }, (_, r) => (lay.more[c] && r === AD_ROWS - 1 ? `<button class="pill more" data-allday="${k}">${lay.more[c]} more</button>` : `<span class="adsp" data-r="${r}" aria-hidden="true">&nbsp;</span>`)));
   let bars = "";
   for (const b of lay.bars) {
-    if (!C.manyDays(b.ev)) { lines[b.col][b.row] = `<button class="pill ${cls(b.ev)}" data-key="${esc(keyOf(b.ev))}">${esc(b.ev.title)}</button>`; continue; }
-    bars += `<button class="pill adbar ${cls(b.ev)}${b.cutL ? " cl" : ""}${b.cutR ? " cr" : ""}" data-key="${esc(keyOf(b.ev))}" data-day="${days[b.col]}" data-r="${b.row}" aria-label="${esc(`${b.ev.title}, ${dayLabel(b.ev.start)} to ${dayLabel(C.addDays(b.ev.end, -1))}`)}" style="--bc:${b.col};--bn:${b.span};--br:${b.row}"><span class="bt">${esc(b.ev.title)}</span></button>`;
+    if (!C.manyDays(b.ev)) { lines[b.col][b.row] = `<button class="pill ${cls(b.ev)}" data-key="${esc(keyOf(b.ev))}">${esc(shownOf(b.ev))}</button>`; continue; }
+    bars += `<button class="pill adbar ${cls(b.ev)}${b.cutL ? " cl" : ""}${b.cutR ? " cr" : ""}" data-key="${esc(keyOf(b.ev))}" data-day="${days[b.col]}" data-r="${b.row}" aria-label="${esc(`${shownOf(b.ev)}, ${dayLabel(b.ev.start)} to ${dayLabel(C.addDays(b.ev.end, -1))}`)}" style="--bc:${b.col};--bn:${b.span};--br:${b.row}"><span class="bt">${esc(shownOf(b.ev))}</span></button>`;
   }
   h = `<div class="adlayer">${bars}</div>` + h;
   days.forEach((k, c) => {
@@ -1806,8 +1808,8 @@ function strip(v) {
     for (const p of C.layout(ps)) {
       const e = p.ev, cal = calOf(e.calId), ro = !e.ghost && !cal.writable, her = C.isHers(e, cal), m = p.bot - p.top, dw = dwOf(e);
       h += `<div class="ev k-${e.k} ${C.cardFit(m, S.h)} ${e.ghost ? "ghost" : ""} ${ro ? "ro" : ""} ${her ? "her" : ""} ${k === t && p.bot <= nowW.min ? "done" : ""} ${S.ev && keyOf(S.ev) === keyOf(e) ? "on" : ""}" role="button" tabindex="0" data-key="${esc(keyOf(e))}" data-m="${m}"
-        style="top:${atMin(p.top)};height:${e.auto ? `max(calc(${m / 60} * var(--H) - 2px), 2px)` : `calc(max(${m / 60} * var(--H), 19px) - 2px)`};left:calc((100% - ${rr}px) * ${p.col / p.cols} + 2px);width:calc((100% - ${rr}px) * ${1 / p.cols} - 3px)" title="${esc(e.title)} · ${esc(cal.name)}${dw ? " · " + esc(dw) : ""}">
-        <b>${kicon(e) && !e.title.includes(kicon(e)) ? `<span class="ei" aria-hidden="true">${kicon(e)}</span>` : ""}<span class="t">${esc(e.shown || e.title)}</span></b><small><span class="t1">${C.hm(C.wall(e.s, S.tz).min)}${two() ? " · " + C.hm(C.wall(e.s, S.tz2).min) : ""}</span><span class="t2">${cardTimeOf(e, S.tz)}${two() ? `<span class="z2">${cardTimeOf(e, S.tz2)}</span>` : ""}</span></small>${dw ? `<em class="dw">${esc(dw)}</em>` : ""}${ro || e.ghost ? "" : '<span class="h"></span>'}</div>`;
+        style="top:${atMin(p.top)};height:${e.auto ? `max(calc(${m / 60} * var(--H) - 2px), 2px)` : `calc(max(${m / 60} * var(--H), 19px) - 2px)`};left:calc((100% - ${rr}px) * ${p.col / p.cols} + 2px);width:calc((100% - ${rr}px) * ${1 / p.cols} - 3px)" title="${esc(shownOf(e))} · ${esc(cal.name)}${dw ? " · " + esc(dw) : ""}">
+        <b>${kicon(e) && !e.title.includes(kicon(e)) ? `<span class="ei" aria-hidden="true">${kicon(e)}</span>` : ""}<span class="t">${esc(shownOf(e))}</span></b><small><span class="t1">${C.hm(C.wall(e.s, S.tz).min)}${two() ? " · " + C.hm(C.wall(e.s, S.tz2).min) : ""}</span><span class="t2">${cardTimeOf(e, S.tz)}${two() ? `<span class="z2">${cardTimeOf(e, S.tz2)}</span>` : ""}</span></small>${dw ? `<em class="dw">${esc(dw)}</em>` : ""}${ro || e.ghost ? "" : '<span class="h"></span>'}</div>`;
     }
     for (const p of staff) h += `<button class="pip" data-key="${esc(p.id)}" title="${esc(p.ev.title)} · ${C.hm(p.top)}" style="top:${atMin(p.top)};height:max(16px, calc(${(p.bot - p.top) / 60} * var(--H) - 2px))">${staffIcon(p.ev.title)}</button>`;
     if (k === t) h += `<div class="nowline" id="nowline" style="top:${nowY}"></div>`;
@@ -2182,9 +2184,9 @@ function monthView(v) {
     const wk = Array.from({ length: 7 }, (_, i) => C.addDays(s, w * 7 + i)), lay = C.allDayRows(wk, allDay);
     const rows = wk.map(() => []);
     for (const b of lay.bars) {
-      if (!C.manyDays(b.ev)) { rows[b.col][b.row] = `<div class="p ad ${cls(b.ev)}">${esc(b.ev.title)}</div>`; continue; }
+      if (!C.manyDays(b.ev)) { rows[b.col][b.row] = `<div class="p ad ${cls(b.ev)}">${esc(shownOf(b.ev))}</div>`; continue; }
       for (let c = b.col; c < b.col + b.span; c++) rows[c][b.row] = `<div class="msp" data-r="${b.row}" aria-hidden="true">&nbsp;</div>`;
-      if (b.row < 4) h += `<div class="p ad mbar ${cls(b.ev)}${b.cutL ? " cl" : ""}${b.cutR ? " cr" : ""}${wk.slice(b.col, b.col + b.span).every((k) => k.slice(5, 7) !== mo) ? " out" : ""}" data-k="${wk[b.col]}" data-r="${b.row}" style="grid-row:${w + 2};grid-column:${b.col + 1} / span ${b.span}">${esc(b.ev.title)}</div>`;
+      if (b.row < 4) h += `<div class="p ad mbar ${cls(b.ev)}${b.cutL ? " cl" : ""}${b.cutR ? " cr" : ""}${wk.slice(b.col, b.col + b.span).every((k) => k.slice(5, 7) !== mo) ? " out" : ""}" data-k="${wk[b.col]}" data-r="${b.row}" style="grid-row:${w + 2};grid-column:${b.col + 1} / span ${b.span}">${esc(shownOf(b.ev))}</div>`;
     }
     wk.forEach((k, i) => {
       /* each all-day thing on its own row of the week (a row another day's chip uses stays an empty line here, one line high, so a chip across
@@ -2511,7 +2513,7 @@ function paintPanel(anim) {
 const untilText = (min) => min < 60 ? `${Math.max(1, Math.round(min))} min` : min < 1440 ? C.dur(Math.round(min)) : `${Math.round(min / 1440)} days`;
 const rowHTML = (e, withDay) => `<button class="row k-${e.k}${C.isHers(e, calOf(e.calId)) ? " her" : ""}" data-key="${esc(keyOf(e))}" ${withDay ? 'style="grid-template-columns:104px 8px minmax(0,1fr)"' : ""}><small>${e.allDay ? "All day" : (withDay ? DOW[C.wall(e.s, S.tz).dow] + " " : "") + C.hm(C.wall(e.s, S.tz).min)}</small><i></i><span>${e.ghost ? "Suggested: " : ""}${nameIcon(e)}</span></button>`;
 /** A display-only row (a birthday): plain text, no button, no key, so a tap opens nothing and it can never be edited. */
-const plainRow = (e) => `<div class="row plain"><small>${e.allDay ? "All day" : C.hm(C.wall(e.s, S.tz).min)}</small><i></i><span>${esc(e.shown || e.title)}</span></div>`;
+const plainRow = (e) => `<div class="row plain"><small>${e.allDay ? "All day" : C.hm(C.wall(e.s, S.tz).min)}</small><i></i><span>${esc(shownOf(e))}</span></div>`;
 /* The Now tab: the phone's Deep Work button and one card, nothing below it (Junyan, 2026-11-29, li10: "I don't want any
    suggestions and rest of day on there", then "Actually drop Then"). Suggestions are still the dashed blocks on the grid,
    with Accept and Skip in the event sheet. */
@@ -2520,8 +2522,8 @@ function pNow() {
   const mine = eventsFor(t, C.addDays(t, 7)).filter((e) => !e.allDay && !isStaff(e)).sort((a, b) => a.s - b.s);
   const { cur, next } = C.pickNow(mine, now, calOf);   // his own events only: a Caney event is not "Right now" or "Up next" for him (wf2)
   let frac = 0, big = "Free", sub = "Nothing else on the calendar", ico = "🌙", lbl = "Up next";
-  if (cur) { frac = (now - cur.s) / (cur.e - cur.s); big = untilText((cur.e - now) / 60000) + " left"; sub = "in " + cur.title; ico = kicon(cur) || "●"; lbl = "Right now"; }
-  else if (next) { const mins = (next.s - now) / 60000; frac = Math.max(0, 1 - mins / 180); big = untilText(mins); sub = "free until " + next.title; ico = kicon(next) || "●"; }
+  if (cur) { frac = (now - cur.s) / (cur.e - cur.s); big = untilText((cur.e - now) / 60000) + " left"; sub = "in " + shownOf(cur); ico = kicon(cur) || "●"; lbl = "Right now"; }
+  else if (next) { const mins = (next.s - now) / 60000; frac = Math.max(0, 1 - mins / 180); big = untilText(mins); sub = "free until " + shownOf(next); ico = kicon(next) || "●"; }
   const R = 2 * Math.PI * 26;
   return `<button class="btn x-phone" data-page="deep">🎯 Deep Work</button><div class="nowcard${cur ? " nw-live" : ""}"><div class="nw-ring" aria-hidden="true"><svg width="60" height="60" viewBox="0 0 60 60"><circle cx="30" cy="30" r="26"/><circle class="nw-arc" cx="30" cy="30" r="26" stroke-dasharray="${R}" stroke-dashoffset="${R * (1 - frac)}"/></svg><span>${ico}</span></div><div class="nw-tx"><p class="nw-lbl">${lbl}</p><p class="nw-big">${esc(big)}</p><p class="nw-sub">${esc(sub)}</p></div></div>`;
 }
