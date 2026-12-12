@@ -4258,7 +4258,7 @@ function cmOkParts(ev, mode, inp, d, over, out) {
     const auto = !d.autoDone && Number.isFinite(leave) && leave > Date.now();
     const v = K.tripView(way, inp.arrive, cmFmt), lead = cmLead(v);
     out.leave = `<div class="cmleave">${cmTrip(mode, v, leave, shift, over ? cmOver(over, lead) : cmChecked(d, checkedAt, auto ? CM_AUTO_NOTE : "", lead))}${over ? "" : cmEarlyChips(inp)}</div>`;
-    if (cmSugg(ev)) { out.trip = { v, leave, shift }; out.quiet = cmChecked(d, checkedAt, auto ? CM_AUTO_NOTE : "", lead); out.early = cmEarlyChips(inp); }   // ct10: a suggestion's panel draws these in its own look (cmSuggPaint)
+    if (cmSugg(ev)) { out.trip = { v, leave, shift }; out.quiet = over ? cmOver(over, lead) : cmChecked(d, checkedAt, auto ? CM_AUTO_NOTE : "", lead); out.early = over ? "" : cmEarlyChips(inp); }   // ct10: a suggestion's panel draws these in its own look (cmSuggPaint)
     out.way = cmFold("cmWay", `The way there · ${way.minutes} min${mode === "drive" && way.km ? " · " + way.km + " km" : ""}`, CM_FOLD.way, cmSteps(way, mode));
     out.heads = cmHeadsUp(d, mode, way);
     const q = d.checked && !over ? K.quickerThan(ways, mode) : null;

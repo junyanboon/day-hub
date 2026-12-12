@@ -157,3 +157,9 @@ test("ct10 More opens and closes like the other folds, and a new block starts wi
   assert.match(html, /const CM_FOLD = \{ key: "", way: false, heads: true, more: false, alerts: \{\} \}/);
   assert.match(grab("function cmFoldReset", "const CM_AUTO_NOTE"), /more: false/);
 });
+
+test("a suggestion whose time has passed keeps the 'over' words and no early chips, as a real block does", () => {
+  const ok = html.slice(html.indexOf("function cmOkParts("), html.indexOf("out.way = cmFold(\"cmWay\""));
+  assert.match(ok, /if \(cmSugg\(ev\)\) \{[^\n]*out\.quiet = over \? cmOver\(over, lead\) : cmChecked\(/, "the quiet line is the over line once the block is over");
+  assert.match(ok, /if \(cmSugg\(ev\)\) \{[^\n]*out\.early = over \? "" : cmEarlyChips\(inp\)/, "no Be there early by on a block that is over");
+});
