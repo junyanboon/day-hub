@@ -119,13 +119,13 @@
 
   /* A check-in is a travel thing only when a hotel or a flight shown on the calendar backs it (Junyan, 2026-12-12, ct14: "check in is not a travel
      thing. We might need something that is more specific to indicate the type of check in"; ct15: "You can actually see the flight or hotel already shown
-     on the calendar so it should be based on that"; ct17: "Yes, Stay at X counts"). Backed by a stay: only on the stay's first day (a check-out: its last
+     on the calendar so it should be based on that"; ct17: "Yes, Stay at X counts"). Backed by a stay: only on the stay's first day, and the stay is an all-day bar, not a timed plan that names a hotel (a check-out: its last
      day or the morning after). Backed by a flight: one on the same day, a check-in only (a check-out needs its hotel shown). A stay wins over a flight.
      The backer is another event he sees: not a suggestion, not another check-in. The flight code rule is Day Quest's (quest-basics.js CODE). A title
      another type already claims ("Team check-in" is Studio) is not touched. */
   const isCheckIn = (t) => CHECK_RX.test(String(t == null ? "" : t));
   const CHECK_RX = /\bcheck[\s-]?(in|out)\b/i, CHECK_PERSON_RX = /\bcheck[\s-]?in\s+(with|call)\b/i;
-  const STAY_RX = /\b(stay(ing)? at|hotel|hostel|motel|airbnb|resort)\b|🏨/i, FLIGHT_RX = /\bflights?\b|✈/i, FLIGHT_CODE = /\b[A-Z]{2}\d{2,4}\b/;
+  const STAY_RX = /\b(stay(ing)? at|hotel|hostel|motel|airbnb|resort)\b|🏨/i, STAY_HOME_RX = /\bstay(ing)? at home\b/i, FLIGHT_RX = /\bflights?\b|✈/i, FLIGHT_CODE = /\b[A-Z]{2}\d{2,4}\b/;
   /** The first and last day an event is on, in tz. An all-day event's end is the day after its last day. */
   function spanOf(x, tz) {
     if (x.allDay) { const a = String(x.start || "").slice(0, 10), b = String(x.end || "").slice(0, 10); return a ? { from: a, to: b > a ? addDays(b, -1) : a } : null; }
@@ -149,8 +149,8 @@
     const plain = { k: restKind, label: "" }, span = spanOf(ev, tz), out = m[1].toLowerCase() === "out";
     if (CHECK_PERSON_RX.test(title) || !span) return plain;
     const day = span.from, same = (x) => x === ev || (x.id === ev.id && x.calId === ev.calId);
-    const seen = (events || []).filter((x) => x && !x.ghost && !same(x) && !CHECK_RX.test(String(x.title || ""))).map((x) => ({ t: String(x.title || ""), sp: spanOf(x, tz) })).filter((x) => x.sp);
-    const stay = seen.find((x) => STAY_RX.test(x.t) && (out ? day === x.sp.to || day === addDays(x.sp.to, 1) : day === x.sp.from));
+    const seen = (events || []).filter((x) => x && !x.ghost && !same(x) && !CHECK_RX.test(String(x.title || ""))).map((x) => ({ t: String(x.title || ""), sp: spanOf(x, tz), bar: !!x.allDay })).filter((x) => x.sp);
+    const stay = seen.find((x) => x.bar && STAY_RX.test(x.t) && !STAY_HOME_RX.test(x.t) && (out ? day === x.sp.to || day === addDays(x.sp.to, 1) : day === x.sp.from));
     if (stay) return { k: "travel", label: "Hotel check-" + (out ? "out" : "in") + ": " + stayName(stay.t) };
     const flight = !out && seen.find((x) => (FLIGHT_RX.test(x.t) || FLIGHT_CODE.test(x.t)) && x.sp.from <= day && day <= x.sp.to);
     if (flight) return { k: "travel", label: "Flight check-in: " + flightName(flight.t) };

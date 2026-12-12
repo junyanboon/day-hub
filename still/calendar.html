@@ -1515,12 +1515,20 @@ function eventsFor(fromDay, toDay) {
   for (const x of out) { const ci = C.checkInOf(x, out, S.tz, calOf(x.calId).name); if (ci) { x.k = ci.k; if (ci.label) x.shown = ci.label; } }   // a check-in is Travel only with a hotel or flight shown, and says which (ct15, ct17)
   return out;
 }
-/** The type a title gives an event: the check-in rule first (ct15), else the plain guess. A new event and a suggestion follow it too.
-    withKind: a type already set on it (a suggestion's own kind) wins; without, the guess ignores it, as the sheet's "guessed" line always did. */
-function kindGuess(ev, withKind = false) {
-  const cal = calOf(ev.calId), kind = withKind ? ev.kind : "", day = ev.allDay ? String(ev.start || "").slice(0, 10) : Number.isFinite(ev.s) ? C.wall(ev.s, S.tz).day : "";
+/** The type a title gives an event: the check-in rule first (ct15), else the plain guess. A new event follows it too. A type set by hand is not read here,
+    as the sheet's "guessed" line never did. */
+function kindGuess(ev) {
+  const cal = calOf(ev.calId), kind = "", day = ev.allDay ? String(ev.start || "").slice(0, 10) : Number.isFinite(ev.s) ? C.wall(ev.s, S.tz).day : "";
   const ci = day && C.isCheckIn(ev.title) ? C.checkInOf({ ...ev, kind }, eventsFor(day, day), S.tz, cal.name) : null;
   return ci ? ci.k : C.kindOf({ title: ev.title, kind, calName: cal.name });
+}
+/** One event outside eventsFor (the one a tap opens, a suggestion): the same check-in rule, type and label, against what its day shows. */
+function checkInMark(x) {
+  if (!x || !C.isCheckIn(x.title)) return x;
+  const day = x.allDay ? String(x.start || "").slice(0, 10) : Number.isFinite(x.s) ? C.wall(x.s, S.tz).day : ""; if (!day) return x;
+  const ci = C.checkInOf(x, eventsFor(day, day), S.tz, calOf(x.calId).name);
+  if (ci) { x.k = ci.k; if (ci.label) x.shown = ci.label; }
+  return x;
 }
 const shownOf = (e) => e.shown || e.title;   // "Hotel check-in: NAME" for a backed check-in, else its own title; never saved
 /** Display-only events (Community Birthdays) on one day, unless their calendar is unticked in the rail. They are kept
@@ -1543,7 +1551,7 @@ const bdayChip = (k) => { const n = birthdaysOn(k).length; return n ? `<button c
 function cardEvents(fromDay, toDay) { return window.Cards ? window.Cards.calEvents(store, fromDay, toDay, today()) : []; }
 function ghosts() {
   return S.sugg.filter((g) => g.status === "open" && !SGCUT.has(g.id) && !ACCEPTING.has(g.id)).map((g) => ({ ...g, ghost: true,
-    s: g.allDay ? null : Date.parse(g.start), e: g.allDay ? null : Date.parse(g.end), k: kindGuess({ ...g, ghost: true, s: g.allDay ? null : Date.parse(g.start) }, true) }))
+    s: g.allDay ? null : Date.parse(g.start), e: g.allDay ? null : Date.parse(g.end), k: C.kindOf({ title: g.title, kind: g.kind, calName: calOf(g.calId).name }) })).map(checkInMark)
     .concat(S.autoG);
 }
 /* The day's own blocks (C.routineBlocks): Domestic, and Wind Down, Sleep and Morning Routine back to back, suggested on
@@ -1880,7 +1888,7 @@ function findByKey(key) {
   const [g, ...rest] = key.split("|"); const id = rest.pop(), calId = rest.join("|");
   if (g === "g") return ghosts().find((x) => x.id === id);
   if (calId === "cards") { const day = id.split(":")[2] || today(); const e = cardEvents(C.addDays(day, -400), C.addDays(day, 400)).find((x) => x.id === id); return e ? norm(e) : null; }
-  for (const m of Object.values(S.months)) { const e = (m.events || []).find((x) => x.id === id && x.calId === calId); if (e) return C.isDisplayOnly(e, calOf(e.calId)) ? null : norm(e); }
+  for (const m of Object.values(S.months)) { const e = (m.events || []).find((x) => x.id === id && x.calId === calId); if (e) return C.isDisplayOnly(e, calOf(e.calId)) ? null : checkInMark(norm(e)); }
   return null;
 }
 const yToMin = (col, clientY) => Math.max(0, Math.min(1440 - SNAP, Math.floor((clientY - col.getBoundingClientRect().top) / S.h * 60 / SNAP) * SNAP));

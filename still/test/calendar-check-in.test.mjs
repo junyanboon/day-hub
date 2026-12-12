@@ -66,6 +66,8 @@ test("review fixes: a title another type already claims, a flight day check-out,
   const out = E("o", "2026-12-20", 8, 9, "Check-out");
   assert.deepEqual(C.checkInOf(out, [out, E("f", "2026-12-20", 12, 15, "Flight to Madrid")], TO), { k: "other", label: "" }, "no hotel shown: a flight does not back a check-out");
   const ci = E("c", "2026-12-20", 17, 18, "Check-in");
+  assert.deepEqual(C.checkInOf(ci, [ci, A("h", "2026-12-20", "2026-12-21", "Stay at home")], TO), { k: "other", label: "" }, "a day at home is not a hotel");
+  assert.deepEqual(C.checkInOf(ci, [ci, E("d", "2026-12-20", 19, 20, "Dinner at hotel restaurant")], TO), { k: "other", label: "" }, "a hotel is the all-day bar, not a timed plan that names one");
   for (const t of ["Stay in touch with Sam", "Dinner at the inn", "Lodge meeting"]) assert.deepEqual(C.checkInOf(ci, [ci, E("x", "2026-12-20", 9, 10, t)], TO), { k: "other", label: "" }, t);
   assert.equal(C.isCheckIn("Check in"), true); assert.equal(C.isCheckIn("Hotel check-out"), true); assert.equal(C.isCheckIn("Checking the mail"), false);
 });
@@ -74,8 +76,8 @@ test("the page shows the label wherever it shows the block's name, and suggestio
   const html = fs.readFileSync(new URL("../calendar.html", import.meta.url), "utf8");
   const bare = html.split("\n").filter((l) => /esc\((e|b\.ev)\.title\)|"in " \+ cur\.title|"free until " \+ next\.title/.test(l) && !/const kicon/.test(l));
   assert.deepEqual(bare.map((l) => l.trim().slice(0, 80)), [], "no draw of a block's name skips the label");
-  assert.match(html, /k: kindGuess\(\{ \.\.\.g, ghost: true/, "a suggestion's type follows the rule");
-  assert.doesNotMatch(html, /ev\.isNew \|\| ev\.ghost \? null : C\.checkInOf/, "a new event's type follows the rule");
+  assert.match(html, /\.map\(checkInMark\)\s*\.concat\(S\.autoG\)/, "a suggestion follows the rule, type and label");
+  assert.match(html, /isDisplayOnly\(e, calOf\(e\.calId\)\) \? null : checkInMark\(norm\(e\)\)/, "the event a tap opens follows the rule too, so its sheet agrees with the grid");
 });
 
 test("the day grid uses the rule: the type comes from checkInOf and the block shows its label", () => {
