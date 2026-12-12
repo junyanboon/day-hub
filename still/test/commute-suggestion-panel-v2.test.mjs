@@ -32,14 +32,14 @@ const known = (ev, min) => ({
 });
 const NONE = { leave: "", way: "", heads: "", quick: "", ways: null, loading: false };
 
-function paint(ev, dp, { home = { address: "100 Queen St W, Toronto" }, loaded = true, foldMore = false } = {}) {
-  const box = { innerHTML: "", contains: () => false, querySelector: () => null }, more = { innerHTML: "" }, calls = [];
+function paint(ev, dp, { home = { address: "100 Queen St W, Toronto" }, loaded = true, foldMore = false, typed = null, onMore = false } = {}) {
+  const box = { innerHTML: "", contains: () => false, querySelector: () => null }, calls = [], more = { innerHTML: "", querySelector: (q) => ({ focus: () => calls.push(["focus", q]) }) };
   const CM = { places: [], loaded: loaded ? { [`g|${ev.calId}|${ev.id}`]: true } : {}, rm: false, editFrom: false, edit: null, pick: {} };
   const env = {
-    $: (s) => (s === "#cmMore" ? more : s === "#cmBox" ? box : null), S: { ev, tz: TZ }, document: { activeElement: null }, CM, C, CalCommute: K, esc, cmFmt, keyOf: (e) => `g|${e.calId}|${e.id}`,
+    $: (s) => (s === "#cmMore" ? more : s === "#cmBox" ? box : null), S: { ev, tz: TZ }, document: { activeElement: onMore ? { id: "", dataset: { cm: "fold", v: "more" }, closest: (q) => (q === "#cmMore" ? more : null) } : null }, CM, C, CalCommute: K, esc, cmFmt, keyOf: (e) => `g|${e.calId}|${e.id}`,
     CM_FOLD: { key: "", way: false, heads: true, more: foldMore, alerts: {} }, WAYNAME: { commute: "Walk", transit: "Transit", drive: "Drive" },
     cmTarget: () => ({ address: "1585 Dundas St W, Toronto", name: "Lula Lounge" }), cmFrom: () => ({ address: "100 Queen St W, Toronto", name: "Home" }),
-    cmHome: () => home, cmKeepTyped: () => null, cmRestoreTyped: () => {}, cmDirInput: () => ({ arrive: { at: ev.e } }),
+    cmHome: () => home, cmKeepTyped: () => typed, cmRestoreTyped: (b, k) => { if (k) calls.push(["typed", k]); }, cmDirInput: () => ({ arrive: { at: ev.e } }),
     cmDirParts: () => dp, cmUsable: (w) => !!w && !w.tooFar && Number.isFinite(w.minutes), cmWxBox: () => '<div class="cmwx" id="cmWx">WEATHER</div>', cmWxRun: () => {},
     cmLinksHtml: () => '<a class="btn" href="https://maps.example/g">Open in Google Maps</a><a class="btn" href="om://x">Open in Organic Maps</a>',
     cmEditBox: () => "EDIT", cmNoteRow: () => "NOTE", patchEvent: (...a) => calls.push(a), CSS: { escape: (x) => x },
@@ -162,4 +162,13 @@ test("a suggestion whose time has passed keeps the 'over' words and no early chi
   const ok = html.slice(html.indexOf("function cmOkParts("), html.indexOf("out.way = cmFold(\"cmWay\""));
   assert.match(ok, /if \(cmSugg\(ev\)\) \{[^\n]*out\.quiet = over \? cmOver\(over, lead\) : cmChecked\(/, "the quiet line is the over line once the block is over");
   assert.match(ok, /if \(cmSugg\(ev\)\) \{[^\n]*out\.early = over \? "" : cmEarlyChips\(inp\)/, "no Be there early by on a block that is over");
+});
+
+test("a repaint of a suggestion keeps what he is typing into the Home box, and keeps him on More if he is on it", () => {
+  const typed = { id: "cmHomeIn", v: "100 Que", focus: true, at: 7 };
+  const a = paint(drive, { ...NONE, way: "" }, { home: null, typed });
+  assert.deepEqual(a.calls.filter((c) => c[0] === "typed"), [["typed", typed]], "the typed home address is put back after the redraw");
+  const b = paint(drive, { ...NONE, way: "" }, { onMore: true });
+  assert.deepEqual(b.calls.filter((c) => c[0] === "focus"), [["focus", '[data-cm="fold"][data-v="more"]']], "the More row has the focus again");
+  assert.deepEqual(paint(drive, { ...NONE, way: "" }).calls, [], "nothing is focused when he was not on it");
 });

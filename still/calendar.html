@@ -4381,7 +4381,7 @@ function cmPaint() {
   const dis = can ? "" : "disabled";
   const inp = !asking ? cmDirInput(ev) : null, dp = cmDirParts(ev, mode, inp), best = dp.ways && Object.values(dp.ways).filter(cmUsable).length > 1 ? CalCommute.bestWay(dp.ways) : "";
   const chip = ([m, ic, n]) => { const w = dp.ways && dp.ways[CalCommute.WAY[m]]; return `<button class="chip k-commute" data-cm="mode" data-v="${m}" aria-pressed="${m === mode}" ${cmCanPick(ev) ? "" : "disabled"}>${ic} ${n}${cmUsable(w) ? ` <span class="cmm">${w.minutes} min</span>` : ""}${best === m ? ' <small class="cmbest">best way</small>' : ""}</button>`; };
-  if (cmSugg(ev)) return void cmSuggPaint(box, ev, { mode, t, from, home, dp, best });   // ct10: a suggested Commute has its own look; a real block keeps this one
+  if (cmSugg(ev)) return void cmSuggPaint(box, ev, { mode, t, from, home, dp, best, keep, onMore: !!(fo && fo.closest && fo.closest("#cmMore") && fo.dataset && fo.dataset.cm === "fold" && fo.dataset.v === "more") });   // ct10: a suggested Commute has its own look; a real block keeps this one
   let h = `<div class="field"><p class="lbl" style="margin:0">Going by</p><div class="chips">${C.MODES.map(chip).join("")}</div></div>`;
   if (CM.places === null || !CM.loaded[keyOf(ev)]) return void (box.innerHTML = h + `<div class="meta">Looking up your places…</div>`);
   h += dp.leave;
@@ -4417,7 +4417,7 @@ function sgRow(side, o) {
 }
 /** The travel bar (the same picture cmTrip draws for a real block): the travel minutes, then the spare minutes in green. */
 const sgBar = (v) => `<div class="cmtb" role="img" aria-label="${esc(v.minutes + " min of travel" + (v.spare != null && v.spare >= 0 ? ", " + v.spare + " min to spare" : ""))}"><i class="tr" style="flex:${v.minutes} 1 0"></i>${v.spare != null && v.spare >= 0 ? `<i class="sp" style="flex:${v.spare} 1 0">${v.spare} min</i>` : ""}</div>`;
-function cmSuggPaint(box, ev, { mode, t, from, home, dp, best }) {
+function cmSuggPaint(box, ev, { mode, t, from, home, dp, best, keep, onMore }) {
   const K = CalCommute, more = $("#cmMore"), ready = CM.places !== null && !!CM.loaded[keyOf(ev)], wait = !ready || !!dp.loading, tr = ready ? dp.trip : null;
   const tile = ([m, ic, n]) => { const w = dp.ways && dp.ways[K.WAY[m]]; return `<button type="button" class="sgway" data-cm="mode" data-v="${m}" aria-pressed="${m === mode}"><span class="n"><i aria-hidden="true">${ic}</i>${n}</span><span class="m">${cmUsable(w) ? w.minutes + " min" : wait ? "…" : "–"}</span></button>`; };
   let h = `<p class="lbl">Going by</p><div class="sgways">${C.MODES.map(tile).join("")}</div>`, m = "";
@@ -4437,6 +4437,8 @@ function cmSuggPaint(box, ev, { mode, t, from, home, dp, best }) {
   }
   box.innerHTML = h;
   if (more) more.innerHTML = !m ? "" : `<button type="button" class="sgrow sgmore" data-cm="fold" data-v="more" aria-expanded="${!!CM_FOLD.more}" aria-controls="sgMoreBody"><span class="v">More</span><span class="cmchev" aria-hidden="true"></span></button><div id="sgMoreBody" class="sgmorebody"${CM_FOLD.more ? "" : " hidden"}>${m}</div>`;
+  cmRestoreTyped(box, keep);   // a redraw (the weather or the trip arriving) keeps the home address he is typing
+  if (onMore && more) { const b = more.querySelector('[data-cm="fold"][data-v="more"]'); if (b) b.focus(); }   // and keeps him on More
   if (ready && t.address) cmWxRun(ev);
 }
 /* ---------- d31 B (Junyan, 2026-11-25: "31 B"): the weather box, where the small map was ----------
