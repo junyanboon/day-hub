@@ -46,7 +46,7 @@ test("ct6: after 5 pm the Street Dance Commute (Drive) is still asked, with an a
   assert.equal(r.calls.length, 2, "the passed trip and the trip home after it are each asked once");
   assert.ok(r.calls.every((c) => Date.parse(c.arriveBy) >= now), "no arrive-by sent is in the past");
   const g = r.redraw().find((x) => x.why === "To Street Dance");
-  assert.equal(g.e - g.s, 8 * 60000, "the block is the real 8 minutes, not 30");
+  assert.equal(g.e - g.s, 10 * 60000, "the block is the real 8 minutes padded to 10 (ct21), not 30");
   assert.equal(g.e, plan.s, "and still ends when the plan starts");
   r.page.cmTripAsk(); await settle();
   assert.equal(r.calls.length, 2, "saved: never asked again");
@@ -77,13 +77,13 @@ test("ct8: no way picked and a 134 minute walk: the quicker drive is used, 25 mi
   assert.equal(sized(ways(null, null, null)).leg.auto, true, "before any answer the trip is marked as one with no way picked");
   assert.equal(g.leg.mode, "drive");
   assert.equal(g.mode, "drive"); assert.equal(g.title, "Drive");
-  assert.equal(g.e - g.s, 25 * 60000); assert.equal(g.e, SHOW.s);
+  assert.equal(g.e - g.s, 35 * 60000); assert.equal(g.e, SHOW.s);
   assert.equal(sized(ways(134, 50, 40)).mode, "transit", "transit when it is the quicker");
 });
 test("ct8: a walk of 20 minutes or less stays a walk; nothing known keeps the 30 minute block", () => {
-  const g = sized(ways(15, 8, 12)); assert.equal(g.mode, undefined); assert.equal(g.e - g.s, 15 * 60000);
+  const g = sized(ways(15, 8, 12)); assert.equal(g.mode, undefined); assert.equal(g.e - g.s, 20 * 60000);
   const none = sized(ways(null, null, null)); assert.equal(none.e - none.s, 30 * 60000);
-  assert.equal(sized(ways(134, null, null)).e - sized(ways(134, null, null)).s, 134 * 60000, "only a walk is known: it is all there is");
+  assert.equal(sized(ways(134, null, null)).e - sized(ways(134, null, null)).s, 170 * 60000, "only a walk is known: it is all there is");
 });
 test("ct8: the page asks all three ways for such a trip and the day draws the quicker one", async () => {
   const now = at("2026-12-11", 23, 11), r = run(now, { events: [SHOW], day: "2026-12-15", places: [] });
@@ -92,6 +92,6 @@ test("ct8: the page asks all three ways for such a trip and the day draws the qu
   const to = r.calls.find((c) => c.to.address.includes("Lula"));
   assert.deepEqual([...to.modes].sort(), ["drive", "transit", "walk"]);
   const g = r.redraw().find((x) => x.why === "To DM RedHot Holiday Showcase");
-  assert.equal(g.mode, "drive"); assert.equal(g.e - g.s, 8 * 60000);
+  assert.equal(g.mode, "drive"); assert.equal(g.e - g.s, 10 * 60000);
   const n = r.calls.length; r.page.cmTripAsk(); await settle(); assert.equal(r.calls.length, n, "saved: not asked again");
 });

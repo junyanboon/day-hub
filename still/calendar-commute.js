@@ -250,7 +250,7 @@
       minutes; null when none is known. */
   function sensibleWay(tripMin, leg) {
     if (!leg || !leg.auto || typeof tripMin !== "function") return null;
-    const m = (mode) => tripMinOf(tripMin, { ...leg, mode });
+    const m = (mode) => rawTripMinOf(tripMin, { ...leg, mode });   // Google's own minutes: the 20 minute walk rule is about the real walk, not the padded block (ct21)
     const walk = m("commute"), drive = m("drive"), transit = m("transit");
     if (walk != null && walk <= WALK_MAX_MIN) return null;
     if (drive == null && transit == null) return null;
@@ -258,10 +258,26 @@
     return transit < drive ? "transit" : "drive";
   }
   /** The saved minutes for a leg, or null: only a number above zero and up to 180 counts (3 hours; more is an odd answer), so a missing or odd answer keeps the old 30 minute block. */
-  function tripMinOf(tripMin, leg) {
+  function rawTripMinOf(tripMin, leg) {
     if (typeof tripMin !== "function" || !leg) return null;
     const n = Number(tripMin(leg));
     return Number.isFinite(n) && n > 0 && n <= TRIP_MAX_MIN ? Math.max(1, Math.round(n)) : null;
+  }
+  /** ct20, ct21 (Junyan, 2026-12-12: "always err on the side of more time as it often takes longer than what google says"; "+25%, round up to 5
+      (Recommended)"): a suggested Commute is Google's minutes x 1.25, rounded up to the next 5 minutes (24 -> 30, 40 -> 50, 8 -> 10), at most 180. */
+  const padTrip = (raw) => Math.min(TRIP_MAX_MIN, Math.ceil(raw * 1.25 / 5 - 1e-9) * 5);
+  /** The block's minutes for a leg: the saved Google minutes, padded (padTrip); null when none is saved. The saved answers stay Google's own. */
+  function tripMinOf(tripMin, leg) {
+    const raw = rawTripMinOf(tripMin, leg);
+    return raw == null ? null : padTrip(raw);
+  }
+  /** ct19: the trip a suggestion's panel shows, the same as its block: {minutes (padded), raw (Google's), leave, arrive}. A trip "to" arrives when the
+      plan starts (leg.at); a trip home leaves when the plan is over (leg.at). null when no minutes are saved for that way. */
+  function suggTrip({ leg, mode, tripMin }) {
+    if (!leg || !Number.isFinite(leg.at)) return null;
+    const l = { ...leg, mode: mode || leg.mode }, raw = rawTripMinOf(tripMin, l); if (raw == null) return null;
+    const minutes = padTrip(raw), M = 60000;
+    return leg.kind === "home" ? { minutes, raw, leave: leg.at, arrive: leg.at + minutes * M } : { minutes, raw, leave: leg.at - minutes * M, arrive: leg.at };
   }
   /** One saved answer is for one trip: From, To, the way and the hour (Toronto's) it is made for. */
   function legKey(leg, tz) {
@@ -673,5 +689,5 @@
   /** The words for an answer that is not ok (the server's own message when it sent one). */
   const notOkText = (res) => (res && res.state === "no-key" ? "Directions need the Google key" : (res && res.message) || "Directions are not available.");
 
-  root.CalCommute = { legKey, legsToAsk, legArriveBy, aheadOf, tripMinutes, tripCachePrune, keptAnswer, endedView, replacesHeld, restoredAfterFail, notOkText, checkedLine, onRoute, alertLine, noRouteText, blockEnded, missingHour, RAIN_CODES: RAIN, SNOW_CODES: SNOW, arriveTarget, leaveBy, tripView, EARLY_CHOICES, earlyMin, bestWay, quickerThan, alertsFor, groupAlerts, leaveShift, autoCheckDue, decodePolyline, WAY, CHIP, mapsLink, organicMapsLink, placesAskable, readSuggestions, readPlace, locationText, keepPlace, alreadyKept, savedChips, removableChip, anyRemovable, rowText, weatherUrl, weatherPlace, weatherKey, weatherWords, pickHour, weatherWindow, outsideMinutes, weatherTip, weatherCard, wxFresh, WX_TEXT, titleKey, rememberPlace, isGym, rememberName, titleMemory, placeNameOf, isWebLink, eventPlace, commuteSuggestions, defaultMode, inToronto, pickMode, titleForMode, locationKey, canRememberLocation, rememberLocation, locationMemory, forgetLine, rememberToast, nextEvent, target, needsAsk, samePlace, previousPlace, fromFor, stepDur, placeKey, fitSize, TRAVELMODE };
+  root.CalCommute = { padTrip, suggTrip, legKey, legsToAsk, legArriveBy, aheadOf, tripMinutes, tripCachePrune, keptAnswer, endedView, replacesHeld, restoredAfterFail, notOkText, checkedLine, onRoute, alertLine, noRouteText, blockEnded, missingHour, RAIN_CODES: RAIN, SNOW_CODES: SNOW, arriveTarget, leaveBy, tripView, EARLY_CHOICES, earlyMin, bestWay, quickerThan, alertsFor, groupAlerts, leaveShift, autoCheckDue, decodePolyline, WAY, CHIP, mapsLink, organicMapsLink, placesAskable, readSuggestions, readPlace, locationText, keepPlace, alreadyKept, savedChips, removableChip, anyRemovable, rowText, weatherUrl, weatherPlace, weatherKey, weatherWords, pickHour, weatherWindow, outsideMinutes, weatherTip, weatherCard, wxFresh, WX_TEXT, titleKey, rememberPlace, isGym, rememberName, titleMemory, placeNameOf, isWebLink, eventPlace, commuteSuggestions, defaultMode, inToronto, pickMode, titleForMode, locationKey, canRememberLocation, rememberLocation, locationMemory, forgetLine, rememberToast, nextEvent, target, needsAsk, samePlace, previousPlace, fromFor, stepDur, placeKey, fitSize, TRAVELMODE };
 })(typeof window !== "undefined" ? window : globalThis);

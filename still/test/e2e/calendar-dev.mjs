@@ -109,6 +109,12 @@ vm.runInNewContext(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.m
 const QM = qmCtx.QuestMerge;
 let qstate = {}, qposts = 0, qfail = false;
 let places = [];
+/* DEV_LULA=1 (ct19, 2026-12-12): Home saved and an evening at Lula Lounge with Dinner 15 minutes after it on day 1, so a suggested Drive of 27 minutes
+   (the fake drive) meets a 15 minute gap both ways: the block must be the full trip, not the 15 minute gap. */
+if (process.env.DEV_LULA) {
+  places = [{ id: "home1", name: "Home", category: "home", address: "100 Queen St W, Toronto", lat: 43.6535, lng: -79.3839, notes: "", savedBy: "Junyan" }];
+  events.push(E(1, 18, 0, 19, 0, "Meet @ Lula Lounge", "junyan", { location: "1585 Dundas St W, Toronto" }), E(1, 19, 15, 20, 0, "Dinner", "junyan"), E(1, 17, 30, 17, 45, "Stretch", "junyan"));
+}
 const commuteNotes = [], commuteFiles = {}, commuteRoutes = [];   // still-api /quest/commute/*, in memory
 /* Slice 2: /quest/commute/directions, faked in still-api's answer shape (test/fake-routes.mjs there holds the same sample trip). The
    times come from the arrive-by the page sends, so nothing here reads a clock. GET /__dev/directions?state=ok|no-key|stopped and

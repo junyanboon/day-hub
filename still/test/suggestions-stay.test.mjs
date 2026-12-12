@@ -71,7 +71,7 @@ test("ct5: yesterday's Commute shows from the plan, asks Google for nothing", ()
 test("ct4: a Commute at its real length stays after its start too", () => {
   const trip = (leg) => (leg.kind === "to" ? 45 : 20);
   const early = draw(at(DAY, 0, 5), { tripMin: trip }).filter((g) => g.kind === "commute" && g.id.includes(DAY));
-  assert.deepEqual(early.map((g) => g.e - g.s).sort(), [20 * 60000, 45 * 60000].sort());
+  assert.deepEqual(early.map((g) => g.e - g.s).sort(), [25 * 60000, 60 * 60000].sort());
   const late = draw(at(DAY, 23, 55), { tripMin: trip }).filter((g) => g.kind === "commute" && g.id.includes(DAY));
   assert.deepEqual(shape(late), shape(early));
 });

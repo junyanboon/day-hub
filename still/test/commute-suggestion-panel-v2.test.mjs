@@ -40,7 +40,7 @@ function paint(ev, dp, { home = { address: "100 Queen St W, Toronto" }, loaded =
     CM_FOLD: { key: "", way: false, heads: true, more: foldMore, alerts: {} }, WAYNAME: { commute: "Walk", transit: "Transit", drive: "Drive" },
     cmTarget: () => ({ address: "1585 Dundas St W, Toronto", name: "Lula Lounge" }), cmFrom: () => ({ address: "100 Queen St W, Toronto", name: "Home" }),
     cmHome: () => home, cmKeepTyped: () => typed, cmRestoreTyped: (b, k) => { if (k) calls.push(["typed", k]); }, cmDirInput: () => ({ arrive: { at: ev.e } }),
-    cmDirParts: () => dp, cmUsable: (w) => !!w && !w.tooFar && Number.isFinite(w.minutes), cmWxBox: () => '<div class="cmwx" id="cmWx">WEATHER</div>', cmWxRun: () => {},
+    cmDirParts: () => dp, cmTripMin: () => null, cmUsable: (w) => !!w && !w.tooFar && Number.isFinite(w.minutes), cmWxBox: () => '<div class="cmwx" id="cmWx">WEATHER</div>', cmWxRun: () => {},
     cmLinksHtml: () => '<a class="btn" href="https://maps.example/g">Open in Google Maps</a><a class="btn" href="om://x">Open in Organic Maps</a>',
     cmEditBox: () => "EDIT", cmNoteRow: () => "NOTE", patchEvent: (...a) => calls.push(a), CSS: { escape: (x) => x },
   };
@@ -55,14 +55,14 @@ const count = (h, rx) => (h.match(rx) || []).length;
 test("ct10 trip known: three even tiles with the minutes, the way picked is the pressed one, and the big Leave by and Arrive times on one line", () => {
   const { box: h, calls } = paint(drive, known(drive, 20));
   assert.equal(count(h, /class="sgway"/g), 3, "three tiles");
-  assert.match(tile(h, "Walk"), /aria-pressed="false"/); assert.match(tile(h, "Walk"), /<span class="m">134 min<\/span>/);
-  assert.match(tile(h, "Transit"), /aria-pressed="false"/); assert.match(tile(h, "Transit"), /<span class="m">35 min<\/span>/);
-  assert.match(tile(h, "Drive"), /aria-pressed="true"/); assert.match(tile(h, "Drive"), /<span class="m">20 min<\/span>/);
+  assert.match(tile(h, "Walk"), /aria-pressed="false"/); assert.match(tile(h, "Walk"), /<span class="m">170 min<\/span>/);
+  assert.match(tile(h, "Transit"), /aria-pressed="false"/); assert.match(tile(h, "Transit"), /<span class="m">45 min<\/span>/);
+  assert.match(tile(h, "Drive"), /aria-pressed="true"/); assert.match(tile(h, "Drive"), /<span class="m">25 min<\/span>/);
   assert.doesNotMatch(h, /data-cm="mode"[^>]*disabled/, "the way can be changed before Accept");
   assert.match(h, /class="sgtrip"/);
-  assert.match(h, /Leave by<\/span><div class="big">6:40<small>pm<\/small>/, "the leave time is the big one, am or pm small beside it");
+  assert.match(h, /Leave by<\/span><div class="big">6:35<small>pm<\/small>/, "the leave time is the big one, am or pm small beside it");
   assert.match(h, /Arrive<\/span><div class="ar">7:00<small>pm<\/small>/);
-  assert.match(h, /class="sgmid"><i><\/i><span>🚗 20 min<\/span><i><\/i>/, "dot, line, the way and its minutes, line, dot");
+  assert.match(h, /class="sgmid"><i><\/i><span>🚗 25 min<small class="sgraw">Google: 20 min<\/small><\/span><i><\/i>/, "dot, line, the way and its minutes, line, dot");
   assert.ok(h.indexOf("Going by") < h.indexOf("sgtrip") && h.indexOf("sgtrip") < h.indexOf(">From<"), "tiles, then the trip, then the rows");
   assert.equal(calls.length, 0, "drawing saves nothing");
 });
@@ -101,14 +101,14 @@ test("ct10 no way picked (ct8): every tile can be pressed and the one the block 
 });
 test("ct10 long trip (ct8: 4:46 to 7:00 pm on foot): the tile and the line say 134 min, and the quicker ways are one press away", () => {
   const { box: h } = paint(walk, known(walk, 134));
-  assert.match(tile(h, "Walk"), /aria-pressed="true"/); assert.match(tile(h, "Walk"), /<span class="m">134 min<\/span>/);
-  assert.match(h, /Leave by<\/span><div class="big">4:46<small>pm<\/small>/); assert.match(h, /<span>🚶 134 min<\/span>/);
-  assert.match(tile(h, "Drive"), /data-cm="mode" data-v="drive"/); assert.match(tile(h, "Drive"), /20 min/);
+  assert.match(tile(h, "Walk"), /aria-pressed="true"/); assert.match(tile(h, "Walk"), /<span class="m">170 min<\/span>/);
+  assert.match(h, /Leave by<\/span><div class="big">4:10<small>pm<\/small>/); assert.match(h, /<span>🚶 170 min<small class="sgraw">Google: 134 min<\/small><\/span>/);
+  assert.match(tile(h, "Drive"), /data-cm="mode" data-v="drive"/); assert.match(tile(h, "Drive"), /25 min/);
 });
 test("ct10 no route for the way picked: the reason is on screen, not behind More; a way with no minutes shows a dash", () => {
   const dp = { ...NONE, ways: { walk: { tooFar: true, km: 9 }, transit: { minutes: 35 }, drive: { minutes: 20 } }, leave: '<div class="cmleave"><div class="cmchecked">Checked 6:10 pm · Check again</div></div>', way: '<div class="meta" id="cmNoRoute">Too far to walk (9 km).</div>' };
   const { box: h, more } = paint(walk, dp);
-  assert.match(h, /Too far to walk \(9 km\)\./); assert.match(tile(h, "Walk"), /<span class="m">–<\/span>/); assert.match(tile(h, "Transit"), /35 min/);
+  assert.match(h, /Too far to walk \(9 km\)\./); assert.match(tile(h, "Walk"), /<span class="m">–<\/span>/); assert.match(tile(h, "Transit"), /45 min/);
   assert.doesNotMatch(h, /Leave by/); assert.match(more, /Check again/, "Check again stays reachable");
 });
 test("ct10 a failed lookup keeps Try again on screen", () => {
