@@ -243,11 +243,12 @@
     const a = endOf(from, fromXY), b = endOf(to, toXY); if (!a || !b) return null;
     return { kind, from: a, to: b, mode: mode || "commute", at };
   }
-  /** The saved minutes for a leg, or null: only a number above zero counts, so a missing or odd answer keeps the old 30 minute block. */
+  const TRIP_MAX_MIN = 180;
+  /** The saved minutes for a leg, or null: only a number above zero and up to 180 counts (3 hours; more is an odd answer), so a missing or odd answer keeps the old 30 minute block. */
   function tripMinOf(tripMin, leg) {
     if (typeof tripMin !== "function" || !leg) return null;
     const n = Number(tripMin(leg));
-    return Number.isFinite(n) && n > 0 ? Math.max(1, Math.round(n)) : null;
+    return Number.isFinite(n) && n > 0 && n <= TRIP_MAX_MIN ? Math.max(1, Math.round(n)) : null;
   }
   /** One saved answer is for one trip: From, To, the way and the hour (Toronto's) it is made for. */
   function legKey(leg, tz) {
@@ -260,14 +261,14 @@
     return usable(w) && w.minutes > 0 ? Math.max(1, Math.round(w.minutes)) : null;
   }
   /** Which legs to ask Google for now: not saved, not being asked, not failed in the last 10 minutes, with a From and a To address, arriving from now
-      (a passed start is gone, e6; the server also refuses older) to 14 days ahead, each trip once, `max` at most. saved: {key: {min, at}}; busy: Set of keys; failed: {key: when}. */
+      (the server refuses an arrive-by time that has passed) to 14 days ahead, never a trip whose day has passed, each trip once, `max` at most. saved: {key: {min, at}}; busy: Set of keys; failed: {key: when}. */
   function legsToAsk({ legs, now, tz, saved, busy, failed, max = 5 }) {
     const out = [], seen = new Set();
     for (const leg of legs || []) {
       if (out.length >= max) break;
       if (!leg || !clean(leg.from && leg.from.address) || !clean(leg.to && leg.to.address) || !Number.isFinite(leg.at)) continue;
       const when = leg.kind === "home" ? leg.at + SUGG_MIN * 60000 : leg.at;   // the server wants an arrive-by time: a trip home is judged to end about 30 minutes after it starts
-      if (leg.at < now || when > now + ASK_AHEAD_MS) continue;   // a suggestion whose start has passed is gone (e6): nothing to size
+      if (when < now || when > now + ASK_AHEAD_MS || root.CalCore.wall(leg.at, tz).day < root.CalCore.wall(now, tz).day) continue;   // a trip already over, or on a day that has passed (the suggestion stays until the day ends, ct4, but there is nothing to ask)
       const k = legKey(leg, tz);
       if (seen.has(k) || (saved && saved[k]) || (busy && busy.has(k)) || (failed && failed[k] && now - failed[k] < FAILED_WAIT_MS)) continue;
       seen.add(k); out.push(leg);
@@ -283,12 +284,12 @@
   }
   /** The Commute suggestions for one day. events: his own timed events (the page already left out other people's calendars), each with
       title, location, s, e (ms), allDay, ghost, k. remembered: the places rows. home: his Home place or null. now: ms (a day before
-      today's date in tz has none; today's earlier ones are still returned so they keep their room in the fitting, and the page drops each once its shown start has passed, e6 reversing d68). Returns
+      today's date in tz has none; today keeps every suggestion until the day ends, d68, restored by ct4 reversing e6). Returns
       [{key, kind: "commute", title: "Commute", s, e, why, forId}], earliest first: "To X" before a plan away from Home, and
       "Home" after one (d67, tripHome below). */
   function commuteSuggestions({ day, events, remembered = [], home = null, tz, now = 0, tripMin = null }) {
     const M = 60000, timed = (events || []).filter((x) => x && !x.allDay && !x.ghost && Number.isFinite(x.s) && Number.isFinite(x.e));
-    if (now && day < C().wall(now, tz).day) return [];   // a past day shows none; today's earlier ones are returned too and keep their room, the page hides them once their start has passed (e6)
+    if (now && day < C().wall(now, tz).day) return [];   // a past day shows none; today's earlier suggestions stay until the day ends (d68, ct4)
     const onDay = timed.filter((x) => C().wall(x.s, tz).day === day).sort((a, b) => a.s - b.s || a.e - b.e);
     const out = [];
     for (const ev of onDay) {

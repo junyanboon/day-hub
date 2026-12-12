@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Calendar</title>
 <script src="calendar-core.js?v=53"></script>
-<script src="calendar-commute.js?v=13"></script>
+<script src="calendar-commute.js?v=14"></script>
 <script src="cards-vault.js?v=2"></script><script src="cards.js?v=7"></script>
 <script src="deep-list.js?v=1"></script>
 <script src="quest-trips.js?v=20261121a" data-helpers></script>
@@ -1505,7 +1505,7 @@ function ghosts() {
     .concat(S.autoG);
 }
 /* The day's own blocks (C.routineBlocks): Domestic, and Wind Down, Sleep and Morning Routine back to back, suggested on
-   today and later days from his free time (today's Domestic suggestion stays after its time has passed, d70; a Commute one is gone once its start passes, e6 reverses d68). They are worked out here, not stored: Accept writes the event to his own
+   today and later days from his free time (every suggestion stays after its time has passed, until the day ends, so he can Accept it late: d68, d70, and ct4 2026-12-11 for the rest, reversing e6). They are worked out here, not stored: Accept writes the event to his own
    calendar, Skip is kept in this browser for that day (Junyan, 2026-11-21; 2026-11-28, "9 yes"). Settings can turn them off. */
 const RSKIP = "cal-routine-skip";
 /* Ids of suggestions whose Accept is saving (Junyan, 2026-12-02, "2 yes"): they are not drawn and a second Accept is ignored until the save ends. */
@@ -1520,26 +1520,27 @@ function autoGhosts(days, evs) {
   /* his own time: timed plans on calendars he can write, not studio shifts (they are other people's) and not Caney's calendar (cs12, Junyan, 2026-11-29:
      "12 suggestions can go on top of Caney's blocks"), so her blocks never shorten, move or hide one of his suggestions */
   const mine = evs.filter((e) => !e.allDay && !e.ghost && calOf(e.calId).writable && !/staff/i.test(calOf(e.calId).name) && !C.isCaneyCal(calOf(e.calId)));
-  /* ends: a block that is dropped once its end has passed (the night blocks and meals; Domestic stays, d70). A Commute suggestion is dropped once its shown start has passed (e6), after the fitting like the rest, so it keeps its room and nothing else shifts. The drop comes after
-     the fitting below, so a past block keeps its room and nothing slides into its place. */
-  const add = (b, d, c, ends) => want.push({ id: `auto:${b.key}:${d}`, auto: true, ghost: true, status: "open", allDay: false, calId: c.id, title: b.title, kind: b.kind, k: b.kind,
-    s: b.s, e: b.e, by: "the calendar", why: b.why, ends, ...(b.mode ? { mode: b.mode } : {}), ...(b.exact ? { exact: true } : {}), ...(b.leg ? { leg: b.leg } : {}) });
+  /* ct4 (Junyan, 2026-12-11: "yeah i don't want the suggestions to disappear when the time passes actually"; "All, until day ends"): no suggestion is dropped
+     by the clock. Commute, meals, Domestic and the night blocks all stay after their time has passed, until their day is over (a past day makes none: `d < t`
+     below), so he can Accept one late. */
+  const add = (b, d, c) => want.push({ id: `auto:${b.key}:${d}`, auto: true, ghost: true, status: "open", allDay: false, calId: c.id, title: b.title, kind: b.kind, k: b.kind,
+    s: b.s, e: b.e, by: "the calendar", why: b.why, ...(b.mode ? { mode: b.mode } : {}), ...(b.exact ? { exact: true } : {}), ...(b.leg ? { leg: b.leg } : {}) });
   for (const d of days) {
     if (d < t) continue;
     const a = C.instant(d, 0, S.tz), z = C.instant(C.addDays(d, 2), 0, S.tz);   // that day and the next morning only
     const ma = C.instant(C.addDays(d, -1), 0, S.tz);   // the day before too: Domestic follows Super Veggie, which follows last night's Morning Routine (2026-12-01)
     for (const b of cal ? C.routineBlocks(d, mine.filter((e) => e.e > ma && e.s < z), S.tz, { bedtime: S.bedtime, skipVeggie: !!skip[`auto:veggie:${d}`] }) : []) {
-      if (!skip[`auto:${b.key}:${d}`]) add(b, d, cal, b.key !== "domestic");   // Domestic stays after its time has passed, so it can be accepted late (d70)
+      if (!skip[`auto:${b.key}:${d}`]) add(b, d, cal);
     }
     /* Meals he has not put in the day (Junyan, 2026-11-27; times 2026-11-30, cal5): Super Veggie at 10:30 am, Nutty Pudding at 3 pm, Dinner near 6 pm, each at the closest free time, each left out
-       when the day already has one by that name or no free time fits. Same Daily blocks switch; a past meal is dropped, like Wind Down. */
+       when the day already has one by that name or no free time fits. Same Daily blocks switch; a past meal stays until the day ends (ct4). */
     for (const b of cal ? C.mealBlocks(d, mine.filter((e) => e.e > ma && e.s < z), S.tz, { bedtime: S.bedtime }) : []) {
-      if (!skip[`auto:${b.key}:${d}`]) add(b, d, cal, true);
+      if (!skip[`auto:${b.key}:${d}`]) add(b, d, cal);
     }
     /* A Commute block before each plan away from Home (Junyan, 2026-11-25, d48): worked out here from the Location text and the places he
        taught, so drawing one asks Google for nothing; Accept writes it to the calendar new events go to, and only opening it asks for directions. */
     for (const b of cmCal ? CalCommute.commuteSuggestions({ day: d, events: mine, remembered: CM.places || [], home: cmHome(), tz: S.tz, now, tripMin: cmTripMin }) : []) {
-      if (!skip[`auto:${b.key}:${d}`]) add(b, d, cmCal, false);   // an earlier Commute suggestion is dropped below, once its start has passed (e6)
+      if (!skip[`auto:${b.key}:${d}`]) add(b, d, cmCal);   // an earlier Commute suggestion stays until the day ends (d68, ct4)
     }
   }
   /* Suggestions never overlap (slice 02, C.placeSuggestions): every one is fitted at once, by clock time, round his own blocks and the server's
@@ -1547,8 +1548,8 @@ function autoGhosts(days, evs) {
      not drawn. start and end are the shown time, so Accept saves what he sees. */
   const server = S.sugg.filter((g) => g.status === "open" && !SGCUT.has(g.id) && !ACCEPTING.has(g.id) && !g.allDay).map((g) => ({ s: Date.parse(g.start), e: Date.parse(g.end) }));
   autoGhosts.legs = want.filter((g) => g.leg).map((g) => g.leg);   // the trips whose real time the day view asks for (cmTripAsk), read right after its own call
-  return C.placeSuggestions([...mine, ...server], want).filter((g) => !g.hidden && !(g.ends && g.e <= now) && !(g.kind === "commute" && g.s < now) && !ACCEPTING.has(g.id))
-    .map(({ ends, ...g }) => ({ ...g, start: new Date(g.s).toISOString(), end: new Date(g.e).toISOString() }));
+  return C.placeSuggestions([...mine, ...server], want).filter((g) => !g.hidden && !ACCEPTING.has(g.id))
+    .map((g) => ({ ...g, start: new Date(g.s).toISOString(), end: new Date(g.e).toISOString() }));
 }
 /** Studio shifts: timed events on a Staff Scheduling calendar. They sit in the slim rail, not as blocks. */
 const isStaff = (e) => S.rail && !e.ghost && !e.allDay && /staff/i.test(calOf(e.calId).name);

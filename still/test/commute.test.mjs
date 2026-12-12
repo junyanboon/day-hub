@@ -637,7 +637,7 @@ test("ct1: what to ask Google: only trips with no saved answer, not asked now, n
   assert.equal(pick({ failed: { [keys[0]]: NOWT - 11 * 60000 } }).some((l) => l.from.address === "A1"), true, "and is tried again after 10 minutes");
   assert.equal(K.legsToAsk({ legs: [mk(1), mk(1)], now: NOWT, tz: TZ, saved: {}, busy: new Set(), failed: {}, max: 5 }).length, 1, "the same trip twice asks once");
   assert.equal(pick({ legs: [mk(1, NOWT - 2 * 3600000)] }).length, 0, "a trip already over is never asked (the server refuses it)");
-  assert.equal(pick({ legs: [mk(1, NOWT - 60000)] }).length, 0, "nor one whose time has passed: it is gone (e6)");
+  assert.equal(pick({ legs: [mk(1, NOWT - 60000)] }).length, 0, "nor one whose arrive-by time has passed (the server refuses it)");
   assert.equal(pick({ legs: [mk(1, NOWT + 20 * 86400000)] }).length, 0, "nor one weeks away");
   assert.equal(pick({ legs: [{ ...mk(1), from: { address: "" } }] }).length, 0, "no From address: nothing to ask");
 });
@@ -667,8 +667,8 @@ test("ct1 the page: suggestions are sized from the saved answers, asked for afte
   assert.match(h, /exact/, "the Accept path writes g.start and g.end as shown");
 });
 
-test("e6: a Commute suggestion is hidden once its shown start has passed, after the fitting, so it keeps its room and nothing shifts", () => {
+test("ct4 (reverses e6): a Commute suggestion is never hidden once its shown start has passed", () => {
   const h = html2(), fn = h.slice(h.indexOf("function autoGhosts("), h.indexOf("/** Studio shifts"));
-  assert.match(fn, /C\.placeSuggestions\([^\n]*\.filter\([^\n]*g\.kind === "commute" && g\.s < now/, "the clock filter sits after placeSuggestions");
-  assert.doesNotMatch(fn, /Commute stay/, "d68's stay-all-day comment is gone");
+  assert.doesNotMatch(fn, /g\.kind === "commute" && g\.s < now/, "no clock filter after placeSuggestions");
+  assert.doesNotMatch(fn, /e6 reverses d68/, "the e6 comment is gone");
 });

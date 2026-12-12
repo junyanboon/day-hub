@@ -95,5 +95,5 @@ test("the page: a failed first check (not ok or no answer) restores from this br
 });
 test("the build stamp and the script number name this copy", () => {
   assert.match(html, /const BUILD = "2026-12-03d rename rows";/);
-  assert.match(html, /calendar-commute\.js\?v=13/);
+  assert.match(html, /calendar-commute\.js\?v=14/);
 });
