@@ -131,7 +131,7 @@ test("when the block before ends inside the 30 minutes the suggestion starts whe
   assert.equal(d.e - d.s, 30 * MIN, "ended well before: the full 30");
 });
 
-test("d68: on today's date the suggestion stays after its event has started or ended; a day before today has none", () => {
+test("e6 (reverses d68): the rule still returns today's earlier suggestions, so they keep their room; the page hides each once its start has passed; a day before today has none", () => {
   const e = dm({ location: "388 Carlaw Ave" });
   for (const now of ["2026-11-26T15:00:00Z", "2026-11-26T15:30:00Z", "2026-11-26T22:45:00Z", "2026-11-27T04:59:00Z"]) {
     assert.equal(one([e], { now: at(now) }).length, 1, "still shown at " + now + " (until the day ends in Toronto)");
@@ -236,7 +236,7 @@ test("the To line shows the place's name over its address when one was picked, f
 test("page: the second switch, the load of places, the suggestion draw, the gym wording and the stamps", () => {
   const html = fs.readFileSync(fileURLToPath(new URL("../calendar.html", import.meta.url)), "utf8");
   assert.match(html, /const BUILD = "2026-12-03d rename rows";/);
-  assert.match(html, /calendar-commute\.js\?v=12/);
+  assert.match(html, /calendar-commute\.js\?v=13/);
   assert.match(html, /calendar-core\.js\?v=\d+"/, "the core moved on (d70 Domestic)");
   assert.match(html, /id="cmSuggSw"/);
   assert.match(html, /stSwitch\("Commute blocks", `<input type="checkbox" role="switch" id="cmSuggSw"/, "the switch reads Commute blocks since the Settings cards (Junyan, 2026-11-28, li7)");

@@ -79,7 +79,7 @@ test("page: the To box has a second switch, read wherever the other switches are
   assert.match(html, /CalCommute\.rememberLocation\(/);
   assert.match(html, /#cmRemLoc/);
   assert.match(html, /const BUILD = "2026-12-03d rename rows";/);
-  assert.match(html, /calendar-commute\.js\?v=12/);
+  assert.match(html, /calendar-commute\.js\?v=13/);
   assert.match(html, /CalCommute\.rememberToast\(/);
 });
 

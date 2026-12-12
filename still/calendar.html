@@ -13,8 +13,8 @@
 <meta name="apple-mobile-web-app-title" content="Calendar">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Calendar</title>
-<script src="calendar-core.js?v=52"></script>
-<script src="calendar-commute.js?v=12"></script>
+<script src="calendar-core.js?v=53"></script>
+<script src="calendar-commute.js?v=13"></script>
 <script src="cards-vault.js?v=2"></script><script src="cards.js?v=7"></script>
 <script src="deep-list.js?v=1"></script>
 <script src="quest-trips.js?v=20261121a" data-helpers></script>
@@ -1505,7 +1505,7 @@ function ghosts() {
     .concat(S.autoG);
 }
 /* The day's own blocks (C.routineBlocks): Domestic, and Wind Down, Sleep and Morning Routine back to back, suggested on
-   today and later days from his free time (today's Domestic and Commute suggestions stay after their time has passed, d68 and d70). They are worked out here, not stored: Accept writes the event to his own
+   today and later days from his free time (today's Domestic suggestion stays after its time has passed, d70; a Commute one is gone once its start passes, e6 reverses d68). They are worked out here, not stored: Accept writes the event to his own
    calendar, Skip is kept in this browser for that day (Junyan, 2026-11-21; 2026-11-28, "9 yes"). Settings can turn them off. */
 const RSKIP = "cal-routine-skip";
 /* Ids of suggestions whose Accept is saving (Junyan, 2026-12-02, "2 yes"): they are not drawn and a second Accept is ignored until the save ends. */
@@ -1520,10 +1520,10 @@ function autoGhosts(days, evs) {
   /* his own time: timed plans on calendars he can write, not studio shifts (they are other people's) and not Caney's calendar (cs12, Junyan, 2026-11-29:
      "12 suggestions can go on top of Caney's blocks"), so her blocks never shorten, move or hide one of his suggestions */
   const mine = evs.filter((e) => !e.allDay && !e.ghost && calOf(e.calId).writable && !/staff/i.test(calOf(e.calId).name) && !C.isCaneyCal(calOf(e.calId)));
-  /* ends: a block that is dropped once its end has passed (the night blocks and meals; Domestic and Commute stay, d70 and d68). The drop comes after
+  /* ends: a block that is dropped once its end has passed (the night blocks and meals; Domestic stays, d70). A Commute suggestion is dropped once its shown start has passed (e6), after the fitting like the rest, so it keeps its room and nothing else shifts. The drop comes after
      the fitting below, so a past block keeps its room and nothing slides into its place. */
   const add = (b, d, c, ends) => want.push({ id: `auto:${b.key}:${d}`, auto: true, ghost: true, status: "open", allDay: false, calId: c.id, title: b.title, kind: b.kind, k: b.kind,
-    s: b.s, e: b.e, by: "the calendar", why: b.why, ends, ...(b.mode ? { mode: b.mode } : {}) });
+    s: b.s, e: b.e, by: "the calendar", why: b.why, ends, ...(b.mode ? { mode: b.mode } : {}), ...(b.exact ? { exact: true } : {}), ...(b.leg ? { leg: b.leg } : {}) });
   for (const d of days) {
     if (d < t) continue;
     const a = C.instant(d, 0, S.tz), z = C.instant(C.addDays(d, 2), 0, S.tz);   // that day and the next morning only
@@ -1538,15 +1538,16 @@ function autoGhosts(days, evs) {
     }
     /* A Commute block before each plan away from Home (Junyan, 2026-11-25, d48): worked out here from the Location text and the places he
        taught, so drawing one asks Google for nothing; Accept writes it to the calendar new events go to, and only opening it asks for directions. */
-    for (const b of cmCal ? CalCommute.commuteSuggestions({ day: d, events: mine, remembered: CM.places || [], home: cmHome(), tz: S.tz, now }) : []) {
-      if (!skip[`auto:${b.key}:${d}`]) add(b, d, cmCal, false);   // an earlier Commute suggestion stays until the day ends (d68; the rule already drops past days)
+    for (const b of cmCal ? CalCommute.commuteSuggestions({ day: d, events: mine, remembered: CM.places || [], home: cmHome(), tz: S.tz, now, tripMin: cmTripMin }) : []) {
+      if (!skip[`auto:${b.key}:${d}`]) add(b, d, cmCal, false);   // an earlier Commute suggestion is dropped below, once its start has passed (e6)
     }
   }
   /* Suggestions never overlap (slice 02, C.placeSuggestions): every one is fitted at once, by clock time, round his own blocks and the server's
      suggestions (they keep their time like a real block). Each shows its earliest free piece of 15 minutes or more inside its wanted time, else it is
      not drawn. start and end are the shown time, so Accept saves what he sees. */
   const server = S.sugg.filter((g) => g.status === "open" && !SGCUT.has(g.id) && !ACCEPTING.has(g.id) && !g.allDay).map((g) => ({ s: Date.parse(g.start), e: Date.parse(g.end) }));
-  return C.placeSuggestions([...mine, ...server], want).filter((g) => !g.hidden && !(g.ends && g.e <= now) && !ACCEPTING.has(g.id))
+  autoGhosts.legs = want.filter((g) => g.leg).map((g) => g.leg);   // the trips whose real time the day view asks for (cmTripAsk), read right after its own call
+  return C.placeSuggestions([...mine, ...server], want).filter((g) => !g.hidden && !(g.ends && g.e <= now) && !(g.kind === "commute" && g.s < now) && !ACCEPTING.has(g.id))
     .map(({ ends, ...g }) => ({ ...g, start: new Date(g.s).toISOString(), end: new Date(g.e).toISOString() }));
 }
 /** Studio shifts: timed events on a Staff Scheduling calendar. They sit in the slim rail, not as blocks. */
@@ -1727,6 +1728,7 @@ function strip(v) {
   const days = stripDays = Array.from({ length: WIN }, (_, i) => C.addDays(S.win0, i));
   const evs = eventsFor(days[0], days[WIN - 1]);
   S.autoG = autoGhosts(days, evs);
+  CM.tripLegs = autoGhosts.legs || []; cmTripAsk();
   const gh = ghosts();
   const allDay = [...evs.filter((e) => e.allDay), ...gh.filter((g) => g.allDay)];
   const timed = [...evs.filter((e) => !e.allDay), ...gh.filter((g) => !g.allDay)];
@@ -1885,7 +1887,7 @@ function wireStrip(v) {
       settle = setTimeout(function edgeRebuild() {   // near either end of the strip: lay a fresh strip around where he stopped
         const at = dayDiff(S.cur, S.win0);
         if (swiping) return;   // never rebuild the strip under a finger; the scroll that ends the swipe comes back here
-        if (at < 4 || at > WIN - S.n - 4) { S.win0 = C.addDays(S.cur, -BACK); render(); refresh(); }
+        if (at < 4 || at > WIN - S.n - 4) { S.win0 = C.addDays(S.cur, -BACK); render(); refresh(); } else cmTripAsk();   // the days he stopped on may hold trips not asked yet
       }, 220);
     });
   };
@@ -3914,9 +3916,37 @@ const CMS = makePlaceList({ id: "cmSug", rowAttr: 'data-cm="sug"', ready: () => 
   nearOf: (side) => { const ev = S.ev, other = ev && (side === "from" ? cmTarget(ev) : cmFrom(ev)); return other && (other.lat != null && other.lng != null ? other : cmSpot(other)); } });
 /** The Location row of the phone sheet: a point is known only from Home's saved coordinates (nobody is asked just for the bias). */
 const LOC = makePlaceList({ id: "locSug", rowAttr: 'data-loc="sug"', nearOf: () => { const h = cmHome(); return h && h.lat != null && h.lng != null ? h : null; } });
-const CM = { noPin: {}, dir: {}, places: null, placesTried: false, loading: false, notes: null, edit: "", editFrom: false, rm: false, key: "", run: 0, routes: {}, loaded: {}, up: false };
+const CM = { tripLegs: [], tripBusy: new Set(), tripFailed: {}, tripSaved: null, noPin: {}, dir: {}, places: null, placesTried: false, loading: false, notes: null, edit: "", editFrom: false, rm: false, key: "", run: 0, routes: {}, loaded: {}, up: false };
 const cmGet = (k) => { try { const v = JSON.parse(store.get(k) || "{}"); return v && typeof v === "object" ? v : {}; } catch { return {}; } };
 const cmSet = (k, key, val) => { const o = cmGet(k); if (val) o[key] = val; else delete o[key]; store.set(k, JSON.stringify(o)); };
+/* ---------- ct1 (Junyan, 2026-12-11): the suggested Commute is as long as the real trip ----------
+   Each suggestion carries the trip it is for (leg). The day view asks Google for the trips on the days he is looking at, one way per call (the same
+   /quest/commute/directions the accepted block uses), at most 3 at a time and 5 in a round, each trip once: the answer is saved in this browser
+   (cal-commute-trip, 3 days, 200 at most) by From, To, way and departure hour, so a redraw never asks again. Until an answer comes, or when there
+   is none, the suggestion stays today's 30 minutes. Each answer redraws the day, which sizes the block (CalCommute.commuteSuggestions, tripMin). */
+const CMTRIP = "cal-commute-trip";
+const cmTripSaved = () => CM.tripSaved || (CM.tripSaved = CalCommute.tripCachePrune(cmGet(CMTRIP), Date.now()));
+/** The saved minutes for a leg, or null. */
+const cmTripMin = (leg) => { const v = cmTripSaved()[CalCommute.legKey(leg, S.tz)]; return v && Number.isFinite(v.min) ? v.min : null; };
+function cmTripAsk() {
+  if (!authed() || S.page !== "cal" || S.n === "m" || CM.tripBusy.size >= 3) return;
+  const lastDay = C.addDays(S.cur, S.n - 1), seen = (leg) => { const d = C.wall(leg.at, S.tz).day; return d >= S.cur && d <= lastDay; };
+  const todo = CalCommute.legsToAsk({ legs: CM.tripLegs.filter(seen), now: Date.now(), tz: S.tz, saved: cmTripSaved(), busy: CM.tripBusy, failed: CM.tripFailed, max: Math.min(5, 3 - CM.tripBusy.size) });
+  for (const leg of todo) {
+    const key = CalCommute.legKey(leg, S.tz);
+    CM.tripBusy.add(key);
+    send("/quest/commute/directions", "POST", { from: cmEnd(leg.from), to: cmEnd(leg.to), arriveBy: new Date(CalCommute.legArriveBy(leg)).toISOString(), modes: [CalCommute.WAY[leg.mode]] })
+      .then((res) => {
+        const min = CalCommute.tripMinutes(res, leg.mode);
+        if (!min) { CM.tripFailed[key] = Date.now(); return false; }   // no answer for this trip: the block keeps its 30 minutes, tried again in 10 minutes
+        CM.tripSaved = CalCommute.tripCachePrune({ ...cmTripSaved(), [key]: { min, at: Date.now() } }, Date.now());
+        store.set(CMTRIP, JSON.stringify(CM.tripSaved));
+        return true;
+      })
+      .catch(() => { CM.tripFailed[key] = Date.now(); return false; })
+      .then((got) => { CM.tripBusy.delete(key); if (got && S.page === "cal") render(); else cmTripAsk(); });
+  }
+}
 const cmHome = () => (CM.places || []).find((p) => p.category === "home" || /^home$/i.test(p.name || "")) || null;
 const cmDay = (ev) => C.wall(ev.s, S.tz).day;
 /* d9 (Junyan, 2026-11-24, "9 yes"): the To he typed or picked for a block and a From he changed live on the server
