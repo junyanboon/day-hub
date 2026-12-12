@@ -1512,8 +1512,15 @@ function eventsFor(fromDay, toDay) {
     seen.add(key); out.push(norm(e));
   }
   if (!S.hidden.has("cards")) for (const e of cardEvents(fromDay, toDay)) out.push(norm(e));
+  for (const x of out) { const ci = C.checkInOf(x, out, S.tz, calOf(x.calId).name); if (ci) { x.k = ci.k; if (ci.label) x.shown = ci.label; } }   // a check-in is Travel only with a hotel or flight shown, and says which (ct15, ct17)
   return out;
 }
+/** The type a title gives an event when none is set by hand: the check-in rule first (ct15), else the plain guess. */
+function kindGuess(ev) {
+  const cal = calOf(ev.calId), ci = ev.isNew || ev.ghost ? null : C.checkInOf({ ...ev, kind: "" }, eventsFor(cmDayOf(ev), cmDayOf(ev)), S.tz, cal.name);
+  return ci ? ci.k : C.kindOf({ title: ev.title, calName: cal.name });
+}
+const cmDayOf = (ev) => (ev.allDay ? String(ev.start).slice(0, 10) : C.wall(ev.s, S.tz).day);
 /** Display-only events (Community Birthdays) on one day, unless their calendar is unticked in the rail. They are kept
     out of eventsFor, so no pill, block, plan, count or suggestion ever sees them; only the day header's cake chip and
     the month's cake mark read this (Junyan, 2026-11-24: "put it somewhere that it doesn't get in the way"). */
@@ -1800,7 +1807,7 @@ function strip(v) {
       const e = p.ev, cal = calOf(e.calId), ro = !e.ghost && !cal.writable, her = C.isHers(e, cal), m = p.bot - p.top, dw = dwOf(e);
       h += `<div class="ev k-${e.k} ${C.cardFit(m, S.h)} ${e.ghost ? "ghost" : ""} ${ro ? "ro" : ""} ${her ? "her" : ""} ${k === t && p.bot <= nowW.min ? "done" : ""} ${S.ev && keyOf(S.ev) === keyOf(e) ? "on" : ""}" role="button" tabindex="0" data-key="${esc(keyOf(e))}" data-m="${m}"
         style="top:${atMin(p.top)};height:${e.auto ? `max(calc(${m / 60} * var(--H) - 2px), 2px)` : `calc(max(${m / 60} * var(--H), 19px) - 2px)`};left:calc((100% - ${rr}px) * ${p.col / p.cols} + 2px);width:calc((100% - ${rr}px) * ${1 / p.cols} - 3px)" title="${esc(e.title)} · ${esc(cal.name)}${dw ? " · " + esc(dw) : ""}">
-        <b>${kicon(e) && !e.title.includes(kicon(e)) ? `<span class="ei" aria-hidden="true">${kicon(e)}</span>` : ""}<span class="t">${esc(e.title)}</span></b><small><span class="t1">${C.hm(C.wall(e.s, S.tz).min)}${two() ? " · " + C.hm(C.wall(e.s, S.tz2).min) : ""}</span><span class="t2">${cardTimeOf(e, S.tz)}${two() ? `<span class="z2">${cardTimeOf(e, S.tz2)}</span>` : ""}</span></small>${dw ? `<em class="dw">${esc(dw)}</em>` : ""}${ro || e.ghost ? "" : '<span class="h"></span>'}</div>`;
+        <b>${kicon(e) && !e.title.includes(kicon(e)) ? `<span class="ei" aria-hidden="true">${kicon(e)}</span>` : ""}<span class="t">${esc(e.shown || e.title)}</span></b><small><span class="t1">${C.hm(C.wall(e.s, S.tz).min)}${two() ? " · " + C.hm(C.wall(e.s, S.tz2).min) : ""}</span><span class="t2">${cardTimeOf(e, S.tz)}${two() ? `<span class="z2">${cardTimeOf(e, S.tz2)}</span>` : ""}</span></small>${dw ? `<em class="dw">${esc(dw)}</em>` : ""}${ro || e.ghost ? "" : '<span class="h"></span>'}</div>`;
     }
     for (const p of staff) h += `<button class="pip" data-key="${esc(p.id)}" title="${esc(p.ev.title)} · ${C.hm(p.top)}" style="top:${atMin(p.top)};height:max(16px, calc(${(p.bot - p.top) / 60} * var(--H) - 2px))">${staffIcon(p.ev.title)}</button>`;
     if (k === t) h += `<div class="nowline" id="nowline" style="top:${nowY}"></div>`;
@@ -2504,7 +2511,7 @@ function paintPanel(anim) {
 const untilText = (min) => min < 60 ? `${Math.max(1, Math.round(min))} min` : min < 1440 ? C.dur(Math.round(min)) : `${Math.round(min / 1440)} days`;
 const rowHTML = (e, withDay) => `<button class="row k-${e.k}${C.isHers(e, calOf(e.calId)) ? " her" : ""}" data-key="${esc(keyOf(e))}" ${withDay ? 'style="grid-template-columns:104px 8px minmax(0,1fr)"' : ""}><small>${e.allDay ? "All day" : (withDay ? DOW[C.wall(e.s, S.tz).dow] + " " : "") + C.hm(C.wall(e.s, S.tz).min)}</small><i></i><span>${e.ghost ? "Suggested: " : ""}${nameIcon(e)}</span></button>`;
 /** A display-only row (a birthday): plain text, no button, no key, so a tap opens nothing and it can never be edited. */
-const plainRow = (e) => `<div class="row plain"><small>${e.allDay ? "All day" : C.hm(C.wall(e.s, S.tz).min)}</small><i></i><span>${esc(e.title)}</span></div>`;
+const plainRow = (e) => `<div class="row plain"><small>${e.allDay ? "All day" : C.hm(C.wall(e.s, S.tz).min)}</small><i></i><span>${esc(e.shown || e.title)}</span></div>`;
 /* The Now tab: the phone's Deep Work button and one card, nothing below it (Junyan, 2026-11-29, li10: "I don't want any
    suggestions and rest of day on there", then "Actually drop Then"). Suggestions are still the dashed blocks on the grid,
    with Accept and Skip in the event sheet. */
@@ -2549,7 +2556,7 @@ function pEvent(ev) {
   if (S.form && S.form.sheet) S.form = null;
   const isNew = !!ev.isNew, cal = calOf(ev.calId), canEdit = ev.ghost || isNew || cal.writable;
   const len = ev.allDay ? 0 : Math.round((ev.e - ev.s) / 60000);
-  const guess = C.kindOf({ title: ev.title, calName: cal.name });
+  const guess = kindGuess(ev);
   const writable = S.cals.filter((c) => c.writable || c.id === ev.calId), dis = canEdit ? "" : "disabled";
   if (!S.form) { const tf = ev.allDay || ev.ghost ? null : C.sheetForm(ev, S.tz); S.form = { dur: tf ? C.sheetLength(tf) : len, kind: ev.kind || "", tf, tf0: tf }; }   // tf: the phone sheet's time rows (Starts, Ends), one rule for both
   if (cmSugg(ev)) return `<div class="sg2"><div class="r"><button class="btn" data-p="now">&#8249; Now</button></div>${cmSuggPanel(ev, { title: ev.title, cals: writable, calId: ev.calId, rt: rtHtml(ev) })}</div>`;   // ct10
@@ -2581,7 +2588,7 @@ const sheetOn = () => matchMedia("(max-width: 760px)").matches;
 function pSheet(ev) {
   const isNew = !!ev.isNew, cal = calOf(ev.calId), canEdit = ev.ghost || isNew || cal.writable;
   if (!S.form || !S.form.sheet) S.form = C.sheetForm(ev, S.tz);
-  const f = S.form, dis = canEdit ? "" : "disabled", guess = C.kindOf({ title: ev.title, calName: cal.name });
+  const f = S.form, dis = canEdit ? "" : "disabled", guess = kindGuess(ev);
   const writable = S.cals.filter((c) => c.writable || c.id === ev.calId);
   const row = (lbl, inner, x = "") => `<label class="srow" ${x}><span>${lbl}</span>${inner}</label>`;
   const tx = sheetTexts(f, ev), out = (k) => `<output data-v="${k}">${esc(tx[k])}</output>`;
@@ -2629,7 +2636,7 @@ function sheetTexts(f, ev) {
   return { day: C.dayText(f.day), start: C.clock(C.toMin(f.start)), endDay: C.dayText(f.endDay),
     end: C.clock(C.toMin(f.end)) + (endDay !== f.day ? " · " + C.dayText(endDay) : ""),
     tz2: two() && !f.allDay ? `${zoneName(S.tz2)}: ${C.hm(C.wall(Date.parse(w.start), S.tz2).min)} to ${C.hm(C.wall(Date.parse(w.end), S.tz2).min)}` : "",
-    kind: KNAME[f.kind || C.kindOf({ title: ev.title, calName: calOf(ev.calId).name })], cal: calOf(f.calId).name };
+    kind: KNAME[f.kind || kindGuess(ev)], cal: calOf(f.calId).name };
 }
 function sheetPaint() {
   const f = S.form, b = $("#pbody"); if (!f || !f.sheet || !b.querySelector(".sheet")) return;
@@ -4784,7 +4791,7 @@ function setup() {
     else if ("kind" in d) {
       S.form.kind = d.kind; $$("[data-kind]").forEach((c) => c.setAttribute("aria-pressed", String(c === t)));
       if (S.form.sheet) { $('[data-v="types"]').hidden = true; sheetPaint(); }
-      else if ($("#typeLine")) { $("#typeName").textContent = KNAME[d.kind || C.kindOf({ title: S.ev.title, calName: calOf(S.ev.calId).name })]; $("#typeChips").hidden = true; $("#typeLine").hidden = false; }
+      else if ($("#typeLine")) { $("#typeName").textContent = KNAME[d.kind || kindGuess(S.ev)]; $("#typeChips").hidden = true; $("#typeLine").hidden = false; }
     }
     else if (d.sheet === "type") { const c = $('[data-v="types"]'); c.hidden = !c.hidden; }
     else if (t.id === "pGrab") closeSheet();
