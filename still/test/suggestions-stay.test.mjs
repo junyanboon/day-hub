@@ -18,9 +18,9 @@ const draw = (now, { tripMin = () => null, days = [DAY, NEXT], events = [plan] }
   const S = { routine: true, cmSuggest: true, tz: TZ, sugg: [], bedtime: null, cals: [] };
   const CM = { places: [], placesTried: true };
   const calOf = () => ({ writable: true, name: "Junyan" }), cal = { id: "own", writable: true, name: "Junyan" };
-  const make = new Function("authed", "CM", "S", "homeCal", "ownCal", "calOf", "C", "today", "routineSkips", "SGCUT", "ACCEPTING", "cmHome", "cmTripMin", "CalCommute", "Date_now",
+  const make = new Function("authed", "CM", "S", "homeCal", "ownCal", "calOf", "C", "today", "routineSkips", "SGCUT", "ACCEPTING", "cmHome", "cmTripMin", "cmPickOf", "CalCommute", "Date_now",
     "const Date = class extends globalThis.Date { static now() { return Date_now; } };\nreturn " + src);
-  const fn = make(() => true, CM, S, () => cal, () => cal, calOf, C, () => C.wall(now, TZ).day, () => ({}), new Set(), new Set(), () => HOME, tripMin, K, now);
+  const fn = make(() => true, CM, S, () => cal, () => cal, calOf, C, () => C.wall(now, TZ).day, () => ({}), new Set(), new Set(), () => HOME, tripMin, () => null, K, now);
   return fn(days, events);   // the days the view shows, as the page passes them (a past day included)
 };
 const shape = (list) => list.map((g) => [g.id, g.kind, g.s, g.e]);
@@ -93,9 +93,10 @@ test("ct5: an odd trip time over 180 minutes keeps the old 30 minute block; 180 
   assert.equal(home(500).e - home(500).s, 30 * 60000, "the trip home too");
 });
 
-test("ct5: a trip whose day has passed is never asked, even with its arrive-by time still ahead", () => {
+test("ct5: a trip older than yesterday is never asked, even with its arrive-by time still ahead (yesterday's is, ct6)", () => {
   const leg = { kind: "home", from: { address: "A" }, to: { address: "B" }, mode: "drive", at: at(DAY, 23, 50) };   // arrive-by 00:20 the next day
   const ask = (now) => K.legsToAsk({ legs: [leg], now, tz: TZ, saved: {}, busy: new Set(), failed: {}, max: 5 });
   assert.equal(ask(at(DAY, 23, 40)).length, 1, "same day: asked");
-  assert.equal(ask(at(NEXT, 0, 5)).length, 0, "the leg's day (Thursday) has passed: not asked");
+  assert.equal(ask(at(NEXT, 0, 5)).length, 1, "yesterday's suggestion still shows through today (ct5), so its real trip is asked (ct6)");
+  assert.equal(ask(at(AFTER, 0, 5)).length, 0, "two days on it is gone: not asked");
 });

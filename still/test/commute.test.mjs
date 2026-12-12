@@ -187,8 +187,8 @@ test("no tests in this file read the real clock", () => {
 test("the page: the box sits in both panels, only for a Commute block, and draws no directions of its own", async () => {
   const { readFileSync } = await import("node:fs");
   const html = readFileSync(new URL("../calendar.html", import.meta.url), "utf8");
-  assert.equal((html.match(/\$\{commuteBox\(ev\)\}|cm = commuteBox\(ev\)/g) || []).length, 2, "computer panel and phone sheet");
-  assert.match(html, /function commuteBox\(ev\) \{ return ev\.k === "commute" && !ev\.isNew && !ev\.ghost/);
+  assert.equal((html.match(/\$\{commuteBox\(ev\)\}|cm = commuteBox\(ev\)/g) || []).length, 3, "computer panel, the suggestion on the phone, and the phone sheet");
+  assert.match(html, /function commuteBox\(ev\) \{ return ev\.k === "commute" && !ev\.isNew && \(!ev\.ghost \|\| ev\.leg\)/);
   const src = html.slice(html.indexOf("/* commute:start */"), html.indexOf("/* commute:end */"));
   assert.ok(src.length > 3000);
   for (const w of [/leave by/i, /heads up/i, /check again/i, /the way there/i, /best way/i]) assert.match(src, w, String(w));
@@ -576,7 +576,7 @@ test("ct1: with no answer yet (or none usable) the block is today's: 30 minutes,
 });
 test("ct1: each suggestion carries the trip it is for, and the lookup is given that same trip", () => {
   const seen = [], s = toX(sugg([prevAt5(), dm10()], { tripMin: (leg) => { seen.push(leg); return null; } }));
-  assert.equal(seen.length, 3, "one lookup for each To X (Practice, DM) and one for the trip home");
+  assert.equal(new Set(seen.map((l) => l.kind + "|" + l.at + "|" + l.from.address)).size, 3, "one trip for each To X (Practice, DM) and one for the trip home (a trip with no way picked is looked up under each way, ct8)");
   const leg = s.leg;
   assert.equal(leg.kind, "to"); assert.equal(leg.at, at("2026-11-26T15:00:00Z"));
   assert.equal(leg.from.address, "5 Far Ave, Toronto"); assert.equal(leg.to.address, "388 Carlaw Ave, Toronto");
@@ -636,8 +636,9 @@ test("ct1: what to ask Google: only trips with no saved answer, not asked now, n
   assert.equal(pick({ failed: { [keys[0]]: NOWT - 60000 } }).some((l) => l.from.address === "A1"), false, "a failed trip waits");
   assert.equal(pick({ failed: { [keys[0]]: NOWT - 11 * 60000 } }).some((l) => l.from.address === "A1"), true, "and is tried again after 10 minutes");
   assert.equal(K.legsToAsk({ legs: [mk(1), mk(1)], now: NOWT, tz: TZ, saved: {}, busy: new Set(), failed: {}, max: 5 }).length, 1, "the same trip twice asks once");
-  assert.equal(pick({ legs: [mk(1, NOWT - 2 * 3600000)] }).length, 0, "a trip already over is never asked (the server refuses it)");
-  assert.equal(pick({ legs: [mk(1, NOWT - 60000)] }).length, 0, "nor one whose arrive-by time has passed (the server refuses it)");
+  assert.equal(pick({ legs: [mk(1, NOWT - 2 * 3600000)] }).length, 1, "a trip already over is asked too (ct6): K.legArriveBy moves its time ahead, the server refuses an old one");
+  assert.equal(pick({ legs: [mk(1, NOWT - 3 * 86400000)] }).length, 0, "but not one older than yesterday");
+  assert.equal(pick({ legs: [mk(1, NOWT - 60000)] }).length, 1, "one whose arrive-by time just passed is asked too (ct6)");
   assert.equal(pick({ legs: [mk(1, NOWT + 20 * 86400000)] }).length, 0, "nor one weeks away");
   assert.equal(pick({ legs: [{ ...mk(1), from: { address: "" } }] }).length, 0, "no From address: nothing to ask");
 });
