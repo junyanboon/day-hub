@@ -47,6 +47,8 @@ let events = [
   /* Commute blocks (2026-11-24): one with no address anywhere (asks), one whose next event has an address, one with its own */
   E(1, 9, 35, 10, 0, "Transit"), E(1, 15, 0, 15, 25, "Bus to studio"), E(2, 8, 30, 9, 15, "Subway to class", "joint", { location: "1 Yonge St, Toronto" }), E(2, 9, 15, 9, 30, "Commute"),
   E(-2, 12, 0, 13, 0, "Gym · Jack Woods"), E(20, 13, 15, 14, 45, "Zouk Training"), E(-20, 13, 15, 14, 45, "Zouk Training"),
+  /* A check-in with no hotel and no flight shown that day (ct15, 2026-12-12): not Travel, no plane. The one on day 3 has "Stay at FICTION" starting that day. */
+  E(6, 11, 0, 11, 30, "Check-in"),
 ];
 for (let d = -30; d <= 45; d++) events.push(E(d, 18, 0, 19, 0, "Dinner", "joint", { recurringEventId: "dinner" }), E(d, 6, 45, 8, 0, "Morning Yoga"), E(d, 21, 45, 22, 30, "Wind down"));
 if (DEV_CANEY) events.push(E(2, 15, 30, 16, 30, "Prep focaccia", "caney"), E(-1, 12, 0, 13, 0, "Caney past plan", "caney"), E(9, 15, 0, 16, 0, "Caney errand", "caney"));

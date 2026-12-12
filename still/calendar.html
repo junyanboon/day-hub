@@ -502,6 +502,37 @@ div.month>.mbar.out{opacity:.4}
 .rt-bed textarea{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:9px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px;resize:vertical}
 .rt-bed .rt-act{display:flex;justify-content:flex-end;margin-top:8px}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
+/* ct10: the panel of a suggested Commute, as mock v2 (Junyan, 2026-12-12). Colours come from the look variables only. */
+.sg2{display:flex;flex-direction:column;gap:0;flex:none}.sg2>.r{margin-bottom:10px}
+.sg2 .tinput{width:100%;background:none;border:0;border-radius:0;padding:4px 0;margin:0 0 12px;font-size:22px!important;letter-spacing:-.015em}
+.cmbox.sg{border:0;border-radius:0;padding:0;background:none;gap:0}.cmbox.sg>.lbl{margin:0 0 8px;font-weight:400}
+.cmbox.sg>.meta,.cmbox.sg>.r{margin-top:12px}.cmbox.sg>.cmask{margin-top:14px}
+.sgways{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.sgway{display:block;min-width:0;min-height:64px;padding:10px 12px 11px;border:1px solid var(--line);border-radius:12px;background:none;color:var(--soft);font:inherit;text-align:left}
+.sgway .n{display:flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap}.sgway .n i{font-style:normal;font-size:14px;line-height:1}
+.sgway .m{display:block;margin-top:5px;font-size:17px;font-weight:700;color:var(--ink);letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sgway[aria-pressed="true"]{border-color:color-mix(in srgb,var(--k-commute) 70%,var(--bar));background:color-mix(in srgb,var(--k-commute) 14%,var(--bar));color:var(--ink)}
+.sgway:not([aria-pressed="true"]):hover{background:var(--raise)}
+.sgtrip{display:flex;align-items:flex-end;gap:12px;margin:20px 0 4px;padding:0 2px}.sgtrip .t{display:flex;flex-direction:column;gap:3px;flex:none}.sgtrip .t.r{align-items:flex-end;text-align:right}
+.sgtrip .lbl{margin:0;font-weight:400}.sgtrip .big,.sgtrip .ar{font-size:26px;line-height:1.05;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sgtrip .big{font-weight:700}.sgtrip .ar{font-weight:500;color:var(--soft)}.sgtrip small{font-size:13px;font-weight:500;letter-spacing:0;margin-left:3px;color:var(--soft)}
+.sgmid{flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding-bottom:7px;color:var(--soft);font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.sgmid i{position:relative;flex:1;min-width:10px;height:0;border-top:1.5px dashed color-mix(in srgb,var(--k-commute) 60%,var(--bar))}
+.sgmid i:first-child::before,.sgmid i:last-child::after{content:"";position:absolute;top:-4.5px;width:7px;height:7px;border-radius:50%;background:var(--k-commute)}
+.sgmid i:first-child::before{left:0}.sgmid i:last-child::after{right:0;box-sizing:border-box;background:var(--bar);border:1.5px solid var(--k-commute)}
+.sgrows{margin-top:16px;border-top:1px solid var(--line)}
+.sgrow{position:relative;display:flex;align-items:center;gap:12px;width:100%;min-height:46px;margin:0;padding:0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;color:var(--ink);font:inherit;font-size:14px;text-align:left;text-decoration:none}
+.sgrow .k{flex:none;width:40px;color:var(--soft);font-size:12px}.sgrow .v{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sgrow .v small{color:var(--soft);font-size:13px;margin-left:8px}.sgrow .go{flex:none;color:var(--soft);font-size:13px}.sgrow.link{color:var(--soft)}
+.sgcal .dot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--k-commute)}
+.sgcal select{flex:1;min-width:0;min-height:46px;margin:0;padding:0;border:0;border-radius:0;background:none;color:var(--ink);font:inherit;font-size:16px;-webkit-appearance:none;appearance:none;text-overflow:ellipsis}
+.sgcal .go{position:absolute;right:0;pointer-events:none}
+.sgmore{border-bottom:0;cursor:pointer}.sgmore .cmchev{font-size:13px}
+.sgmorebody{display:flex;flex-direction:column;gap:10px;padding:2px 0 14px}.sgmorebody[hidden]{display:none}.sgmorebody #cmLinks a:first-child{display:none}
+.sgmorebody .lbl,.sgmorebody .meta{color:var(--soft)}.sgbest{font-size:13px}.sgmorebody a.btn{color:var(--ink);text-decoration:none}
+.sgacts{position:sticky;bottom:0;z-index:2;display:flex;gap:10px;margin-top:2px;padding:12px 0 calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);background:var(--bar)}
+.sgacts .btn{min-height:44px;padding:0 20px;border-radius:10px;background:none;font-size:15px}.sgacts .btn.pri{flex:1;background:var(--ink);color:var(--bg)}
+/* ct10 end */
 /* Commute panel (slice 1): colours come from the look variables only */
 .cmbox{display:flex;flex-direction:column;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px;background:color-mix(in srgb,var(--k-commute) 8%,var(--bg))}
 .cmbox a.btn{color:var(--ink);text-decoration:none}
@@ -967,6 +998,8 @@ body.oncards .drop{display:none}
   .panel:has(.sheet) .ptabs{display:none}
   .panel:has(.sheet) .pbody{padding-top:4px;gap:12px;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
   .sheet{display:flex;flex-direction:column;gap:12px}
+  /* ct10: a suggested Commute on the phone: its own spacing, taller buttons, and Skip and Accept rest on the very bottom of the sheet (their row carries the home bar strip) */
+  .sheet.sg2{gap:0}.sgacts .btn{min-height:48px}.panel:has(.sheet.sg2) .pbody{padding-bottom:0}
   .shead{display:grid;grid-template-columns:72px 1fr 72px;align-items:center;min-height:44px;position:sticky;top:0;z-index:2;background:var(--bar)}
   /* keyboard up (sheetFit pins the sheet to the visual viewport, which starts at the screen's very top): the sheet pads
      its top by the status strip, so the dash, Event, Save and the Title never sit under the clock (Junyan, 2026-11-12: "Event
@@ -1379,7 +1412,7 @@ const KICON = { deep: "🎯", studio: "🔑", yoga: "🪔", gym: "🏋️", danc
 /** A Commute block shows its mode: 🚶, 🚇 or 🚗 (calendar-core.js modeOf: the pick in the panel, else the title). */
 const kicon = (e) => (e.k === "commute" ? (C.MODES.find((m) => m[0] === C.modeOf(e)) || C.MODES[0])[1] : C.nightIcon(e.title) || (e.ghost && C.mealIcon(e.title)) || KICON[e.k]);
 /** A night block's name with its icon (candle, bed, sun) on the panel's cards and rows (Junyan, 2026-11-27); any other title as it is. */
-const nameIcon = (e) => { const i = C.nightIcon(e.title) || (e.ghost && C.mealIcon(e.title)); return (i ? i + " " : "") + esc(e.title); };
+const nameIcon = (e) => { const i = C.nightIcon(e.title) || (e.ghost && C.mealIcon(e.title)); return (i ? i + " " : "") + esc(shownOf(e)); };
 const KNAME = Object.fromEntries(C.KINDS), TYPES = C.KINDS.map((x) => x[0]).filter((k) => k !== "other" && k !== "pack" && k !== "home" && k !== "commute");   // Domestic has no page of its own (d62); Commute has none either: its panel is in the event
 /* Packing (slice 02, d23) has no tab of its own: the rail's Packing button after Travel is its page (d17). */
 const KFROM = { deep: "your Tasks Inbox and your Claude sessions", studio: "the maintenance tab in FBS", yoga: "the new Yoga tab", gym: "your Gym tab",
@@ -1479,8 +1512,25 @@ function eventsFor(fromDay, toDay) {
     seen.add(key); out.push(norm(e));
   }
   if (!S.hidden.has("cards")) for (const e of cardEvents(fromDay, toDay)) out.push(norm(e));
+  for (const x of out) { const ci = C.checkInOf(x, out, S.tz, calOf(x.calId).name); if (ci) { x.k = ci.k; if (ci.label) x.shown = ci.label; } }   // a check-in is Travel only with a hotel or flight shown, and says which (ct15, ct17)
   return out;
 }
+/** The type a title gives an event: the check-in rule first (ct15), else the plain guess. A new event follows it too. A type set by hand is not read here,
+    as the sheet's "guessed" line never did. */
+function kindGuess(ev) {
+  const cal = calOf(ev.calId), kind = "", day = ev.allDay ? String(ev.start || "").slice(0, 10) : Number.isFinite(ev.s) ? C.wall(ev.s, S.tz).day : "";
+  const ci = day && C.isCheckIn(ev.title) ? C.checkInOf({ ...ev, kind }, eventsFor(day, day), S.tz, cal.name) : null;
+  return ci ? ci.k : C.kindOf({ title: ev.title, kind, calName: cal.name });
+}
+/** One event outside eventsFor (the one a tap opens, a suggestion): the same check-in rule, type and label, against what its day shows. */
+function checkInMark(x) {
+  if (!x || !C.isCheckIn(x.title)) return x;
+  const day = x.allDay ? String(x.start || "").slice(0, 10) : Number.isFinite(x.s) ? C.wall(x.s, S.tz).day : ""; if (!day) return x;
+  const ci = C.checkInOf(x, eventsFor(day, day), S.tz, calOf(x.calId).name);
+  if (ci) { x.k = ci.k; if (ci.label) x.shown = ci.label; }
+  return x;
+}
+const shownOf = (e) => e.shown || e.title;   // "Hotel check-in: NAME" for a backed check-in, else its own title; never saved
 /** Display-only events (Community Birthdays) on one day, unless their calendar is unticked in the rail. They are kept
     out of eventsFor, so no pill, block, plan, count or suggestion ever sees them; only the day header's cake chip and
     the month's cake mark read this (Junyan, 2026-11-24: "put it somewhere that it doesn't get in the way"). */
@@ -1501,7 +1551,7 @@ const bdayChip = (k) => { const n = birthdaysOn(k).length; return n ? `<button c
 function cardEvents(fromDay, toDay) { return window.Cards ? window.Cards.calEvents(store, fromDay, toDay, today()) : []; }
 function ghosts() {
   return S.sugg.filter((g) => g.status === "open" && !SGCUT.has(g.id) && !ACCEPTING.has(g.id)).map((g) => ({ ...g, ghost: true,
-    s: g.allDay ? null : Date.parse(g.start), e: g.allDay ? null : Date.parse(g.end), k: C.kindOf({ title: g.title, kind: g.kind, calName: calOf(g.calId).name }) }))
+    s: g.allDay ? null : Date.parse(g.start), e: g.allDay ? null : Date.parse(g.end), k: C.kindOf({ title: g.title, kind: g.kind, calName: calOf(g.calId).name }) })).map(checkInMark)
     .concat(S.autoG);
 }
 /* The day's own blocks (C.routineBlocks): Domestic, and Wind Down, Sleep and Morning Routine back to back, suggested on
@@ -1745,8 +1795,8 @@ function strip(v) {
   const lines = days.map((k, c) => Array.from({ length: lay.rows[c] }, (_, r) => (lay.more[c] && r === AD_ROWS - 1 ? `<button class="pill more" data-allday="${k}">${lay.more[c]} more</button>` : `<span class="adsp" data-r="${r}" aria-hidden="true">&nbsp;</span>`)));
   let bars = "";
   for (const b of lay.bars) {
-    if (!C.manyDays(b.ev)) { lines[b.col][b.row] = `<button class="pill ${cls(b.ev)}" data-key="${esc(keyOf(b.ev))}">${esc(b.ev.title)}</button>`; continue; }
-    bars += `<button class="pill adbar ${cls(b.ev)}${b.cutL ? " cl" : ""}${b.cutR ? " cr" : ""}" data-key="${esc(keyOf(b.ev))}" data-day="${days[b.col]}" data-r="${b.row}" aria-label="${esc(`${b.ev.title}, ${dayLabel(b.ev.start)} to ${dayLabel(C.addDays(b.ev.end, -1))}`)}" style="--bc:${b.col};--bn:${b.span};--br:${b.row}"><span class="bt">${esc(b.ev.title)}</span></button>`;
+    if (!C.manyDays(b.ev)) { lines[b.col][b.row] = `<button class="pill ${cls(b.ev)}" data-key="${esc(keyOf(b.ev))}">${esc(shownOf(b.ev))}</button>`; continue; }
+    bars += `<button class="pill adbar ${cls(b.ev)}${b.cutL ? " cl" : ""}${b.cutR ? " cr" : ""}" data-key="${esc(keyOf(b.ev))}" data-day="${days[b.col]}" data-r="${b.row}" aria-label="${esc(`${shownOf(b.ev)}, ${dayLabel(b.ev.start)} to ${dayLabel(C.addDays(b.ev.end, -1))}`)}" style="--bc:${b.col};--bn:${b.span};--br:${b.row}"><span class="bt">${esc(shownOf(b.ev))}</span></button>`;
   }
   h = `<div class="adlayer">${bars}</div>` + h;
   days.forEach((k, c) => {
@@ -1766,8 +1816,8 @@ function strip(v) {
     for (const p of C.layout(ps)) {
       const e = p.ev, cal = calOf(e.calId), ro = !e.ghost && !cal.writable, her = C.isHers(e, cal), m = p.bot - p.top, dw = dwOf(e);
       h += `<div class="ev k-${e.k} ${C.cardFit(m, S.h)} ${e.ghost ? "ghost" : ""} ${ro ? "ro" : ""} ${her ? "her" : ""} ${k === t && p.bot <= nowW.min ? "done" : ""} ${S.ev && keyOf(S.ev) === keyOf(e) ? "on" : ""}" role="button" tabindex="0" data-key="${esc(keyOf(e))}" data-m="${m}"
-        style="top:${atMin(p.top)};height:${e.auto ? `max(calc(${m / 60} * var(--H) - 2px), 2px)` : `calc(max(${m / 60} * var(--H), 19px) - 2px)`};left:calc((100% - ${rr}px) * ${p.col / p.cols} + 2px);width:calc((100% - ${rr}px) * ${1 / p.cols} - 3px)" title="${esc(e.title)} · ${esc(cal.name)}${dw ? " · " + esc(dw) : ""}">
-        <b>${kicon(e) && !e.title.includes(kicon(e)) ? `<span class="ei" aria-hidden="true">${kicon(e)}</span>` : ""}<span class="t">${esc(e.title)}</span></b><small><span class="t1">${C.hm(C.wall(e.s, S.tz).min)}${two() ? " · " + C.hm(C.wall(e.s, S.tz2).min) : ""}</span><span class="t2">${cardTimeOf(e, S.tz)}${two() ? `<span class="z2">${cardTimeOf(e, S.tz2)}</span>` : ""}</span></small>${dw ? `<em class="dw">${esc(dw)}</em>` : ""}${ro || e.ghost ? "" : '<span class="h"></span>'}</div>`;
+        style="top:${atMin(p.top)};height:${e.auto ? `max(calc(${m / 60} * var(--H) - 2px), 2px)` : `calc(max(${m / 60} * var(--H), 19px) - 2px)`};left:calc((100% - ${rr}px) * ${p.col / p.cols} + 2px);width:calc((100% - ${rr}px) * ${1 / p.cols} - 3px)" title="${esc(shownOf(e))} · ${esc(cal.name)}${dw ? " · " + esc(dw) : ""}">
+        <b>${kicon(e) && !e.title.includes(kicon(e)) ? `<span class="ei" aria-hidden="true">${kicon(e)}</span>` : ""}<span class="t">${esc(shownOf(e))}</span></b><small><span class="t1">${C.hm(C.wall(e.s, S.tz).min)}${two() ? " · " + C.hm(C.wall(e.s, S.tz2).min) : ""}</span><span class="t2">${cardTimeOf(e, S.tz)}${two() ? `<span class="z2">${cardTimeOf(e, S.tz2)}</span>` : ""}</span></small>${dw ? `<em class="dw">${esc(dw)}</em>` : ""}${ro || e.ghost ? "" : '<span class="h"></span>'}</div>`;
     }
     for (const p of staff) h += `<button class="pip" data-key="${esc(p.id)}" title="${esc(p.ev.title)} · ${C.hm(p.top)}" style="top:${atMin(p.top)};height:max(16px, calc(${(p.bot - p.top) / 60} * var(--H) - 2px))">${staffIcon(p.ev.title)}</button>`;
     if (k === t) h += `<div class="nowline" id="nowline" style="top:${nowY}"></div>`;
@@ -1838,7 +1888,7 @@ function findByKey(key) {
   const [g, ...rest] = key.split("|"); const id = rest.pop(), calId = rest.join("|");
   if (g === "g") return ghosts().find((x) => x.id === id);
   if (calId === "cards") { const day = id.split(":")[2] || today(); const e = cardEvents(C.addDays(day, -400), C.addDays(day, 400)).find((x) => x.id === id); return e ? norm(e) : null; }
-  for (const m of Object.values(S.months)) { const e = (m.events || []).find((x) => x.id === id && x.calId === calId); if (e) return C.isDisplayOnly(e, calOf(e.calId)) ? null : norm(e); }
+  for (const m of Object.values(S.months)) { const e = (m.events || []).find((x) => x.id === id && x.calId === calId); if (e) return C.isDisplayOnly(e, calOf(e.calId)) ? null : checkInMark(norm(e)); }
   return null;
 }
 const yToMin = (col, clientY) => Math.max(0, Math.min(1440 - SNAP, Math.floor((clientY - col.getBoundingClientRect().top) / S.h * 60 / SNAP) * SNAP));
@@ -2142,9 +2192,9 @@ function monthView(v) {
     const wk = Array.from({ length: 7 }, (_, i) => C.addDays(s, w * 7 + i)), lay = C.allDayRows(wk, allDay);
     const rows = wk.map(() => []);
     for (const b of lay.bars) {
-      if (!C.manyDays(b.ev)) { rows[b.col][b.row] = `<div class="p ad ${cls(b.ev)}">${esc(b.ev.title)}</div>`; continue; }
+      if (!C.manyDays(b.ev)) { rows[b.col][b.row] = `<div class="p ad ${cls(b.ev)}">${esc(shownOf(b.ev))}</div>`; continue; }
       for (let c = b.col; c < b.col + b.span; c++) rows[c][b.row] = `<div class="msp" data-r="${b.row}" aria-hidden="true">&nbsp;</div>`;
-      if (b.row < 4) h += `<div class="p ad mbar ${cls(b.ev)}${b.cutL ? " cl" : ""}${b.cutR ? " cr" : ""}${wk.slice(b.col, b.col + b.span).every((k) => k.slice(5, 7) !== mo) ? " out" : ""}" data-k="${wk[b.col]}" data-r="${b.row}" style="grid-row:${w + 2};grid-column:${b.col + 1} / span ${b.span}">${esc(b.ev.title)}</div>`;
+      if (b.row < 4) h += `<div class="p ad mbar ${cls(b.ev)}${b.cutL ? " cl" : ""}${b.cutR ? " cr" : ""}${wk.slice(b.col, b.col + b.span).every((k) => k.slice(5, 7) !== mo) ? " out" : ""}" data-k="${wk[b.col]}" data-r="${b.row}" style="grid-row:${w + 2};grid-column:${b.col + 1} / span ${b.span}">${esc(shownOf(b.ev))}</div>`;
     }
     wk.forEach((k, i) => {
       /* each all-day thing on its own row of the week (a row another day's chip uses stays an empty line here, one line high, so a chip across
@@ -2471,7 +2521,7 @@ function paintPanel(anim) {
 const untilText = (min) => min < 60 ? `${Math.max(1, Math.round(min))} min` : min < 1440 ? C.dur(Math.round(min)) : `${Math.round(min / 1440)} days`;
 const rowHTML = (e, withDay) => `<button class="row k-${e.k}${C.isHers(e, calOf(e.calId)) ? " her" : ""}" data-key="${esc(keyOf(e))}" ${withDay ? 'style="grid-template-columns:104px 8px minmax(0,1fr)"' : ""}><small>${e.allDay ? "All day" : (withDay ? DOW[C.wall(e.s, S.tz).dow] + " " : "") + C.hm(C.wall(e.s, S.tz).min)}</small><i></i><span>${e.ghost ? "Suggested: " : ""}${nameIcon(e)}</span></button>`;
 /** A display-only row (a birthday): plain text, no button, no key, so a tap opens nothing and it can never be edited. */
-const plainRow = (e) => `<div class="row plain"><small>${e.allDay ? "All day" : C.hm(C.wall(e.s, S.tz).min)}</small><i></i><span>${esc(e.title)}</span></div>`;
+const plainRow = (e) => `<div class="row plain"><small>${e.allDay ? "All day" : C.hm(C.wall(e.s, S.tz).min)}</small><i></i><span>${esc(shownOf(e))}</span></div>`;
 /* The Now tab: the phone's Deep Work button and one card, nothing below it (Junyan, 2026-11-29, li10: "I don't want any
    suggestions and rest of day on there", then "Actually drop Then"). Suggestions are still the dashed blocks on the grid,
    with Accept and Skip in the event sheet. */
@@ -2480,8 +2530,8 @@ function pNow() {
   const mine = eventsFor(t, C.addDays(t, 7)).filter((e) => !e.allDay && !isStaff(e)).sort((a, b) => a.s - b.s);
   const { cur, next } = C.pickNow(mine, now, calOf);   // his own events only: a Caney event is not "Right now" or "Up next" for him (wf2)
   let frac = 0, big = "Free", sub = "Nothing else on the calendar", ico = "🌙", lbl = "Up next";
-  if (cur) { frac = (now - cur.s) / (cur.e - cur.s); big = untilText((cur.e - now) / 60000) + " left"; sub = "in " + cur.title; ico = kicon(cur) || "●"; lbl = "Right now"; }
-  else if (next) { const mins = (next.s - now) / 60000; frac = Math.max(0, 1 - mins / 180); big = untilText(mins); sub = "free until " + next.title; ico = kicon(next) || "●"; }
+  if (cur) { frac = (now - cur.s) / (cur.e - cur.s); big = untilText((cur.e - now) / 60000) + " left"; sub = "in " + shownOf(cur); ico = kicon(cur) || "●"; lbl = "Right now"; }
+  else if (next) { const mins = (next.s - now) / 60000; frac = Math.max(0, 1 - mins / 180); big = untilText(mins); sub = "free until " + shownOf(next); ico = kicon(next) || "●"; }
   const R = 2 * Math.PI * 26;
   return `<button class="btn x-phone" data-page="deep">🎯 Deep Work</button><div class="nowcard${cur ? " nw-live" : ""}"><div class="nw-ring" aria-hidden="true"><svg width="60" height="60" viewBox="0 0 60 60"><circle cx="30" cy="30" r="26"/><circle class="nw-arc" cx="30" cy="30" r="26" stroke-dasharray="${R}" stroke-dashoffset="${R * (1 - frac)}"/></svg><span>${ico}</span></div><div class="nw-tx"><p class="nw-lbl">${lbl}</p><p class="nw-big">${esc(big)}</p><p class="nw-sub">${esc(sub)}</p></div></div>`;
 }
@@ -2491,6 +2541,17 @@ function timesPaint() {
   for (const [id, v] of [["#pStart", tf.start], ["#pEnd", tf.end]]) { const i = $(id); if (i && i !== document.activeElement && i.value !== v) i.value = v; }
   $("[data-lenval]").textContent = C.dur(S.form.dur); $("[data-lenends]").textContent = "ends " + C.hm(C.toMin(tf.end));
   $('[data-lenstep="-1"]').disabled = S.form.dur <= 15;   // a read-only block never gets here: both buttons are disabled
+}
+/** ct10: everything in a suggested Commute's panel, phone sheet and computer alike: the title, the trip box (cmSuggPaint fills it), the calendar as one flat
+    row (a dot, the name and a small arrow; the word "Calendar" is only read out, as mock v2 dropped it), More, then Skip and a wide Accept that stick to the
+    bottom of the panel. rt: the routine part that follows the buttons, as before. */
+function cmSuggPanel(ev, { title, cals, calId, rt = "" }) {
+  return `<input class="tinput" id="pTitle" value="${esc(title)}" placeholder="Title" aria-label="Title" autocomplete="off">
+    ${commuteBox(ev)}
+    <label class="sgrow sgcal"><span class="dot" aria-hidden="true"></span><select id="pCal" aria-label="Calendar">${cals.map((c) => `
+      <option value="${esc(c.id)}" ${c.id === calId ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select><span class="go" aria-hidden="true">▾</span></label>
+    <div class="sgmorebox" id="cmMore"></div>
+    <div class="sgacts"><button class="btn" id="pSkip">Skip</button><button class="btn pri" id="pAcc">Accept</button></div>${rt}`;
 }
 /** The lines under the title: the day and time, "starts in", the second zone, Repeats.
     A Commute block shows no date and time line (Junyan, 2026-11-24): it keeps "starts in", the second zone, Repeats and the place.
@@ -2505,9 +2566,10 @@ function pEvent(ev) {
   if (S.form && S.form.sheet) S.form = null;
   const isNew = !!ev.isNew, cal = calOf(ev.calId), canEdit = ev.ghost || isNew || cal.writable;
   const len = ev.allDay ? 0 : Math.round((ev.e - ev.s) / 60000);
-  const guess = C.kindOf({ title: ev.title, calName: cal.name });
+  const guess = kindGuess(ev);
   const writable = S.cals.filter((c) => c.writable || c.id === ev.calId), dis = canEdit ? "" : "disabled";
   if (!S.form) { const tf = ev.allDay || ev.ghost ? null : C.sheetForm(ev, S.tz); S.form = { dur: tf ? C.sheetLength(tf) : len, kind: ev.kind || "", tf, tf0: tf }; }   // tf: the phone sheet's time rows (Starts, Ends), one rule for both
+  if (cmSugg(ev)) return `<div class="sg2"><div class="r"><button class="btn" data-p="now">&#8249; Now</button></div>${cmSuggPanel(ev, { title: ev.title, cals: writable, calId: ev.calId, rt: rtHtml(ev) })}</div>`;   // ct10
   const lines = whenLines(ev);
   const typeChips = `<div class="chips" id="typeChips" ${isNew ? "" : "hidden"}><button class="chip k-${guess}" data-kind="" aria-pressed="${!S.form.kind}" ${dis}>Guess: ${esc(KNAME[guess])}</button>${C.KINDS.map(([k, n]) => `<button class="chip k-${k}" data-kind="${k}" aria-pressed="${S.form.kind === k}" ${dis}>${KICON[k] ? KICON[k] + " " : ""}${n}</button>`).join("")}</div>`;
   return `<div class="r"><button class="btn" data-p="now">&#8249; Now</button><span class="spacer"></span><span class="meta">${esc(cal.name)}</span></div>
@@ -2536,7 +2598,7 @@ const sheetOn = () => matchMedia("(max-width: 760px)").matches;
 function pSheet(ev) {
   const isNew = !!ev.isNew, cal = calOf(ev.calId), canEdit = ev.ghost || isNew || cal.writable;
   if (!S.form || !S.form.sheet) S.form = C.sheetForm(ev, S.tz);
-  const f = S.form, dis = canEdit ? "" : "disabled", guess = C.kindOf({ title: ev.title, calName: cal.name });
+  const f = S.form, dis = canEdit ? "" : "disabled", guess = kindGuess(ev);
   const writable = S.cals.filter((c) => c.writable || c.id === ev.calId);
   const row = (lbl, inner, x = "") => `<label class="srow" ${x}><span>${lbl}</span>${inner}</label>`;
   const tx = sheetTexts(f, ev), out = (k) => `<output data-v="${k}">${esc(tx[k])}</output>`;
@@ -2546,6 +2608,7 @@ function pSheet(ev) {
      and short from stuff this is obvious to me. id otn' even need the mon nov 30 or Event ehading just Domestics (calendar) skip and accept
      are enough"): no Event heading, no why, no Shortened line, no day and time; the block on the calendar shows when. The server's
      suggestions (sg_) have no why either (cs13, Junyan, 2026-11-29: "drop all of those suggseted by lines"). None of the greyed rows is drawn, so both buttons are on screen. */
+  if (cmSugg(ev)) return `<div class="sheet sg2">${cmSuggPanel(ev, { title: f.title, cals: writable, calId: f.calId, rt: rtHtml(ev) })}</div>`;   // ct10: a suggested Commute, as mock v2
   if (ev.ghost) return `<div class="sheet">
     <input class="tinput" id="pTitle" value="${esc(f.title)}" placeholder="Title" aria-label="Title" autocomplete="off">
     ${commuteBox(ev)}<div class="rows">${calRow}</div>
@@ -2583,7 +2646,7 @@ function sheetTexts(f, ev) {
   return { day: C.dayText(f.day), start: C.clock(C.toMin(f.start)), endDay: C.dayText(f.endDay),
     end: C.clock(C.toMin(f.end)) + (endDay !== f.day ? " · " + C.dayText(endDay) : ""),
     tz2: two() && !f.allDay ? `${zoneName(S.tz2)}: ${C.hm(C.wall(Date.parse(w.start), S.tz2).min)} to ${C.hm(C.wall(Date.parse(w.end), S.tz2).min)}` : "",
-    kind: KNAME[f.kind || C.kindOf({ title: ev.title, calName: calOf(ev.calId).name })], cal: calOf(f.calId).name };
+    kind: KNAME[f.kind || kindGuess(ev)], cal: calOf(f.calId).name };
 }
 function sheetPaint() {
   const f = S.form, b = $("#pbody"); if (!f || !f.sheet || !b.querySelector(".sheet")) return;
@@ -4113,12 +4176,12 @@ const CM_SRC = { ttc: "TTC alerts", roads: "road closures", weather: "the weathe
 const CM_AICON = { ttc: "🚇", closure: "🚧", weather: "🌦" };
 /** Which folds are open in the panel that is open now: the way there starts closed and Heads up open every time a panel opens; a repaint draws
     from here, so it never closes a fold he opened or opens one he closed. alerts holds the Heads up rows he tapped open (by alert id). */
-const CM_FOLD = { key: "", way: false, heads: true, alerts: {} };
+const CM_FOLD = { key: "", way: false, heads: true, more: false, alerts: {} };
 /** A panel opens (another block, or the panel closed and opened again): the folds go back to their start. The same block drawn again keeps them. */
 function cmFoldReset(tab, ev) {
   const key = tab === "event" && ev ? keyOf(ev) : "";
   if (key && key === CM_FOLD.key) return;
-  Object.assign(CM_FOLD, { key, way: false, heads: true, alerts: {} });
+  Object.assign(CM_FOLD, { key, way: false, heads: true, more: false, alerts: {} });
 }
 const CM_AUTO_NOTE = "While this panel is open, it checks once in the hour before you leave.";
 /** A fold: a real button with aria-expanded over the body it opens. */
@@ -4186,8 +4249,8 @@ function cmDirParts(ev, mode, inp) {
   if (!d || (!d.res && !d.loading && !d.error)) return out;
   const chips = () => { const c = cmEarlyChips(inp); return c ? `<div class="cmleave">${c}</div>` : ""; };   // the early chips stay on screen while a new pick loads or fails, so he can tap back
   // never show the answer for an earlier From or To
-  if (d.res && d.sig !== inp.sig && d.loading) { out.way = `<div class="meta" role="status">Getting directions…</div>`; out.leave = chips(); return out; }
-  if (d.loading && !d.res) { out.way = `<div class="meta" role="status">Getting directions…</div>`; return out; }
+  if (d.res && d.sig !== inp.sig && d.loading) { out.way = `<div class="meta" role="status">Getting directions…</div>`; out.leave = chips(); out.loading = true; return out; }
+  if (d.loading && !d.res) { out.way = `<div class="meta" role="status">Getting directions…</div>`; out.loading = true; return out; }
   if (!d.res || d.sig !== inp.sig) { if (d.error) out.way = `<div class="meta">${esc(d.error)}</div><div class="r"><button class="btn" data-cm="check">Try again</button></div>`; out.leave = chips(); return out; }
   if (d.res.state !== "ok") { out.way = `<div class="meta" role="status">${esc(K.notOkText(d.res))}</div>`; out.leave = chips(); return out; }
   return cmOkParts(ev, mode, inp, d, null, out);
@@ -4212,6 +4275,7 @@ function cmOkParts(ev, mode, inp, d, over, out) {
     const auto = !d.autoDone && Number.isFinite(leave) && leave > Date.now();
     const v = K.tripView(way, inp.arrive, cmFmt), lead = cmLead(v);
     out.leave = `<div class="cmleave">${cmTrip(mode, v, leave, shift, over ? cmOver(over, lead) : cmChecked(d, checkedAt, auto ? CM_AUTO_NOTE : "", lead))}${over ? "" : cmEarlyChips(inp)}</div>`;
+    if (cmSugg(ev)) { out.trip = { v, leave, shift }; out.quiet = over ? cmOver(over, lead) : cmChecked(d, checkedAt, auto ? CM_AUTO_NOTE : "", lead); out.early = over ? "" : cmEarlyChips(inp); }   // ct10: a suggestion's panel draws these in its own look (cmSuggPaint)
     out.way = cmFold("cmWay", `The way there · ${way.minutes} min${mode === "drive" && way.km ? " · " + way.km + " km" : ""}`, CM_FOLD.way, cmSteps(way, mode));
     out.heads = cmHeadsUp(d, mode, way);
     const q = d.checked && !over ? K.quickerThan(ways, mode) : null;
@@ -4232,7 +4296,7 @@ async function cmPin(o) {
   const g = await geocode(a); if (g) { all[a] = g; store.set(CMK.spots, JSON.stringify(all)); }
   return g || null;
 }
-function commuteBox(ev) { return ev.k === "commute" && !ev.isNew && (!ev.ghost || ev.leg) && ev.s ? '<div class="cmbox" id="cmBox"></div>' : ""; }   // a suggested Commute shows the same box before Accept (ct6)
+function commuteBox(ev) { return ev.k === "commute" && !ev.isNew && (!ev.ghost || ev.leg) && ev.s ? `<div class="cmbox${cmSugg(ev) ? " sg" : ""}" id="cmBox"></div>` : ""; }   // a suggested Commute shows the same box before Accept (ct6)
 /** The panel just drew: load his saved places and this place's notes once, then fill the box. */
 async function cmAfter(ev) {
   const key = keyOf(ev), run = ++CM.run;
@@ -4294,7 +4358,7 @@ function cmEditBox(ev, side, t) {
 }
 /** A repaint (directions arriving, a place list) must not wipe what he is typing: keep the text, the cursor and the Remember switch. */
 function cmKeepTyped(box) {
-  const i = box.querySelector("#cmTo, #cmFromIn"); if (!i) return null;
+  const i = box.querySelector("#cmTo, #cmFromIn, #cmHomeIn"); if (!i) return null;
   const r = box.querySelector("#cmRem"), k = box.querySelector("#cmKeep"), rl = box.querySelector("#cmRemLoc");
   return { id: i.id, v: i.value, focus: document.activeElement === i, at: i.selectionStart, rem: r ? r.checked : null, keep: k ? k.checked : null, remLoc: rl ? rl.checked : null };
 }
@@ -4334,6 +4398,7 @@ function cmPaint() {
   const dis = can ? "" : "disabled";
   const inp = !asking ? cmDirInput(ev) : null, dp = cmDirParts(ev, mode, inp), best = dp.ways && Object.values(dp.ways).filter(cmUsable).length > 1 ? CalCommute.bestWay(dp.ways) : "";
   const chip = ([m, ic, n]) => { const w = dp.ways && dp.ways[CalCommute.WAY[m]]; return `<button class="chip k-commute" data-cm="mode" data-v="${m}" aria-pressed="${m === mode}" ${cmCanPick(ev) ? "" : "disabled"}>${ic} ${n}${cmUsable(w) ? ` <span class="cmm">${w.minutes} min</span>` : ""}${best === m ? ' <small class="cmbest">best way</small>' : ""}</button>`; };
+  if (cmSugg(ev)) return void cmSuggPaint(box, ev, { mode, t, from, home, dp, best, keep, onMore: !!(fo && fo.closest && fo.closest("#cmMore") && fo.dataset && fo.dataset.cm === "fold" && fo.dataset.v === "more") });   // ct10: a suggested Commute has its own look; a real block keeps this one
   let h = `<div class="field"><p class="lbl" style="margin:0">Going by</p><div class="chips">${C.MODES.map(chip).join("")}</div></div>`;
   if (CM.places === null || !CM.loaded[keyOf(ev)]) return void (box.innerHTML = h + `<div class="meta">Looking up your places…</div>`);
   h += dp.leave;
@@ -4353,6 +4418,45 @@ function cmPaint() {
   cmRestoreTyped(box, keep);
   if (onFold) { const b = box.querySelector(`[data-cm="${onFold.cm}"]` + (onFold.cm === "fold" ? `[data-v="${onFold.v}"]` : `[data-id="${CSS.escape(onFold.id)}"]`)); if (b) b.focus(); }
   if (!asking && t.address) cmWxRun(ev);
+}
+/* ---------- ct10 (Junyan, 2026-12-12: "Yes please implement th emock"): the panel of a suggested Commute, as mock v2 draws it ----------
+   Three even tiles for the way (the minutes are the big thing), Leave by and Arrive as big times on a dotted line, then flat one-line rows: From, To and
+   Open in Google Maps here, and under them (cmSuggPanel) the calendar with no label, More, and Skip beside a wide Accept that stays on screen. What the
+   mock leaves out of the picture is kept under More, closed: the best way, the travel bar, Check again, Be there early by, the weather, Heads up, The way
+   there and Organic Maps. From and To stay read only before Accept, as they were (ct6). An accepted Commute block keeps cmPaint's own look. */
+const cmSugg = (ev) => !!ev.ghost && ev.k === "commute" && !!ev.leg;
+/** "6:40 pm" as the big clock time with am or pm small beside it; a full hour keeps its :00, so Leave by and Arrive read as a pair. */
+const sgTime = (txt) => { const m = /^(\d+)(?::(\d\d))? ?(am|pm)$/.exec(String(txt)); return m ? `${m[1]}:${m[2] || "00"}<small>${m[3]}</small>` : esc(txt); };
+/** One read-only row: From or To, the name with its address small beside it on the same line. */
+function sgRow(side, o) {
+  const from = side === "from", r = CalCommute.rowText(o), main = r.main || (from ? "Where you are" : "Not set yet");
+  return `<div class="sgrow"><span class="k">${from ? "From" : "To"}</span><span class="v">${esc(main)}${r.sub ? `<small>${esc(r.sub)}</small>` : ""}</span></div>`;
+}
+/** The travel bar (the same picture cmTrip draws for a real block): the travel minutes, then the spare minutes in green. */
+const sgBar = (v) => `<div class="cmtb" role="img" aria-label="${esc(v.minutes + " min of travel" + (v.spare != null && v.spare >= 0 ? ", " + v.spare + " min to spare" : ""))}"><i class="tr" style="flex:${v.minutes} 1 0"></i>${v.spare != null && v.spare >= 0 ? `<i class="sp" style="flex:${v.spare} 1 0">${v.spare} min</i>` : ""}</div>`;
+function cmSuggPaint(box, ev, { mode, t, from, home, dp, best, keep, onMore }) {
+  const K = CalCommute, more = $("#cmMore"), ready = CM.places !== null && !!CM.loaded[keyOf(ev)], wait = !ready || !!dp.loading, tr = ready ? dp.trip : null;
+  const tile = ([m, ic, n]) => { const w = dp.ways && dp.ways[K.WAY[m]]; return `<button type="button" class="sgway" data-cm="mode" data-v="${m}" aria-pressed="${m === mode}"><span class="n"><i aria-hidden="true">${ic}</i>${n}</span><span class="m">${cmUsable(w) ? w.minutes + " min" : wait ? "…" : "–"}</span></button>`; };
+  let h = `<p class="lbl">Going by</p><div class="sgways">${C.MODES.map(tile).join("")}</div>`, m = "";
+  if (!ready) h += `<div class="meta">Looking up your places…</div>`;
+  else {
+    if (tr) {
+      const ic = (C.MODES.find((x) => x[0] === mode) || [])[1] || "";
+      h += `<div class="sgtrip"><div class="t"><span class="lbl">Leave by</span><div class="big">${sgTime(cmFmt(tr.leave))}</div></div>` +
+        `<div class="sgmid"><i></i><span>${ic} ${tr.v.minutes} min</span><i></i></div><div class="t r"><span class="lbl">Arrive</span><div class="ar">${sgTime(tr.v.arrive)}</div></div></div>` +
+        (tr.shift ? `<div class="meta cmshift">${esc(tr.shift)}</div>` : "") + (tr.v.late ? `<div class="meta cmlate">${esc(tr.v.lead)}</div>` : "");
+    } else h += dp.way;   // still looking, a failed lookup with its Try again, or why this way has no route: on screen, never behind More
+    const gm = t.address ? K.mapsLink({ from: from && from.address, to: t.address, mode }) : "";
+    h += `<div class="sgrows">${sgRow("from", from)}${sgRow("to", t.address ? t : null)}${gm ? `<a class="sgrow link" href="${esc(gm)}" target="_blank" rel="noopener"><span class="v">Open in Google Maps</span><span class="go" aria-hidden="true">↗</span></a>` : ""}</div>`;
+    if (!home) h += `<div class="cmask"><div class="meta">Add your home address and every Commute block starts from it.</div><input id="cmHomeIn" placeholder="Your home address" aria-label="Home address" autocomplete="off" enterkeyhint="done"><div class="r"><button class="btn" data-cm="home">Save home</button></div></div>`;
+    m = (tr ? (best ? `<div class="sgbest"><b>${WAYNAME[best]}</b> <small class="cmbest">best way</small></div>` : "") + sgBar(tr.v) + dp.quiet + dp.early : dp.leave) +
+      (t.address ? cmWxBox(ev) : "") + dp.heads + dp.quick + (tr ? dp.way : "") + (t.address ? `<div class="r" id="cmLinks">${cmLinksHtml(ev)}</div>` : "");
+  }
+  box.innerHTML = h;
+  if (more) more.innerHTML = !m ? "" : `<button type="button" class="sgrow sgmore" data-cm="fold" data-v="more" aria-expanded="${!!CM_FOLD.more}" aria-controls="sgMoreBody"><span class="v">More</span><span class="cmchev" aria-hidden="true"></span></button><div id="sgMoreBody" class="sgmorebody"${CM_FOLD.more ? "" : " hidden"}>${m}</div>`;
+  cmRestoreTyped(box, keep);   // a redraw (the weather or the trip arriving) keeps the home address he is typing
+  if (onMore && more) { const b = more.querySelector('[data-cm="fold"][data-v="more"]'); if (b) b.focus(); }   // and keeps him on More
+  if (ready && t.address) cmWxRun(ev);
 }
 /* ---------- d31 B (Junyan, 2026-11-25: "31 B"): the weather box, where the small map was ----------
    The weather where he leaves from (the From place) at the hour he leaves: the Leave by time when directions are loaded, else the block's
@@ -4697,7 +4801,7 @@ function setup() {
     else if ("kind" in d) {
       S.form.kind = d.kind; $$("[data-kind]").forEach((c) => c.setAttribute("aria-pressed", String(c === t)));
       if (S.form.sheet) { $('[data-v="types"]').hidden = true; sheetPaint(); }
-      else if ($("#typeLine")) { $("#typeName").textContent = KNAME[d.kind || C.kindOf({ title: S.ev.title, calName: calOf(S.ev.calId).name })]; $("#typeChips").hidden = true; $("#typeLine").hidden = false; }
+      else if ($("#typeLine")) { $("#typeName").textContent = KNAME[d.kind || kindGuess(S.ev)]; $("#typeChips").hidden = true; $("#typeLine").hidden = false; }
     }
     else if (d.sheet === "type") { const c = $('[data-v="types"]'); c.hidden = !c.hidden; }
     else if (t.id === "pGrab") closeSheet();

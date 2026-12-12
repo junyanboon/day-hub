@@ -187,7 +187,7 @@ test("no tests in this file read the real clock", () => {
 test("the page: the box sits in both panels, only for a Commute block, and draws no directions of its own", async () => {
   const { readFileSync } = await import("node:fs");
   const html = readFileSync(new URL("../calendar.html", import.meta.url), "utf8");
-  assert.equal((html.match(/\$\{commuteBox\(ev\)\}|cm = commuteBox\(ev\)/g) || []).length, 3, "computer panel, the suggestion on the phone, and the phone sheet");
+  assert.equal((html.match(/\$\{commuteBox\(ev\)\}|cm = commuteBox\(ev\)/g) || []).length, 4, "computer panel, the suggestion on the phone, the phone sheet, and a suggested Commute's own panel (ct10, cmSuggPanel)");
   assert.match(html, /function commuteBox\(ev\) \{ return ev\.k === "commute" && !ev\.isNew && \(!ev\.ghost \|\| ev\.leg\)/);
   const src = html.slice(html.indexOf("/* commute:start */"), html.indexOf("/* commute:end */"));
   assert.ok(src.length > 3000);

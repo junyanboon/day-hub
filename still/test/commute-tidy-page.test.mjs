@@ -47,7 +47,7 @@ test("the early pick is one device setting read like the others, used by every a
   assert.match(box, /d\.cm === "early"\) \{[\s\S]*?store\.set\("cal-commute-early", String\(n\)\); cmPaint\(\); cmDirections\(ev\);/, "the same check path, no second way of asking");
 });
 test("folds are real buttons with aria-expanded; the way there starts closed, Heads up starts open, alert rows start closed", () => {
-  assert.match(box, /const CM_FOLD = \{ key: "", way: false, heads: true, alerts: \{\} \}/);
+  assert.match(box, /const CM_FOLD = \{ key: "", way: false, heads: true, more: false, alerts: \{\} \}/);
   assert.match(box, /<button type="button" class="cmfh" data-cm="fold"[^`]*aria-expanded="\$\{open\}"/);
   assert.match(box, /<button type="button" class="cmatog" data-cm="alert"[^`]*aria-expanded="\$\{open\}"/);
   assert.match(box, /`Heads up · \$\{now\.length\}`/);

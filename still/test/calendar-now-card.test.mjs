@@ -18,7 +18,7 @@ const sugg = cut("/* ---------- suggestions ---------- */", "/* ---------- a blo
 const phone = css.slice(css.indexOf("@media (max-width:760px){"));
 
 test("Now: the three states keep their words", () => {
-  for (const s of ['lbl = "Right now"', '+ " left"', '"in " + cur.title', 'lbl = "Up next"', 'big = "Free"', '"free until " + next.title', 'sub = "Nothing else on the calendar"']) assert.ok(pNow.includes(s), `pNow is missing: ${s}`);
+  for (const s of ['lbl = "Right now"', '+ " left"', '"in " + shownOf(cur)', 'lbl = "Up next"', 'big = "Free"', '"free until " + shownOf(next)', 'sub = "Nothing else on the calendar"']) assert.ok(pNow.includes(s), `pNow is missing: ${s}`);
 });
 
 test("Now: nothing is drawn below the card (no Then, no Rest of today, no Suggestions list)", () => {
