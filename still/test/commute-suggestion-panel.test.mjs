@@ -1,7 +1,8 @@
 // node --test still/test/commute-suggestion-panel.test.mjs
 // ct6 (Junyan, 2026-12-11: "I want to automatically see the commute information before I press accept"): a dashed Commute suggestion opens the same box as an
 // accepted block, with no press: Going by (the way picked is highlighted), From, To, the trip time, the map link; Skip and Accept stay. The way can be changed
-// before Accept and the suggestion is drawn again at that way's trip time. Runs the page's own cmPaint and cmRow (read out of calendar.html); no test reads the clock.
+// before Accept and the suggestion is drawn again at that way's trip time. ct10 (2026-12-12) redrew this panel as mock v2 (tiles and flat rows: the look itself is
+// checked in commute-suggestion-panel-v2.test.mjs); what ct6 asked for still holds here. Runs the page's own cmPaint and cmRow (read out of calendar.html); no test reads the clock.
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -18,11 +19,11 @@ const ghost = { id: "auto:cmabc:2026-12-11", calId: "own", title: "Drive", k: "c
   leg: { kind: "to", mode: "drive", from: { address: "100 Queen St W, Toronto" }, to: { address: "250 Davisville Ave, Toronto" } } };
 
 function paint(ev, { dir = null } = {}) {
-  const box = { innerHTML: "", contains: () => false }, calls = [];
+  const box = { innerHTML: "", contains: () => false }, more = { innerHTML: "" }, calls = [];
   const CM = { places: [], loaded: { [`g|${ev.calId}|${ev.id}`]: true }, rm: false, editFrom: false, edit: null, pick: {} };
-  const dp = dir || { leave: '<div class="cmleave">Leave by 5:52 pm</div><div class="cmleave">Arrive 6:00 pm</div><div class="meta">8 min</div>', ways: { walk: { minutes: 110 }, transit: { minutes: 31 }, drive: { minutes: 8 } }, heads: "", quick: "", way: "" };
+  const dp = dir || { leave: "", quiet: "", early: "", trip: { v: { arrive: "5 pm", minutes: 8, spare: null, late: false, lead: "" }, leave: ev.s, shift: "" }, ways: { walk: { minutes: 110 }, transit: { minutes: 31 }, drive: { minutes: 8 } }, heads: "", quick: "", way: "" };
   const env = {
-    $: () => box, S: { ev, tz: TZ }, document: { activeElement: null }, CM, C, CalCommute: K, esc, keyOf: (e) => `g|${e.calId}|${e.id}`,
+    $: (s) => (s === "#cmMore" ? more : box), S: { ev, tz: TZ }, CM_FOLD: { more: false }, WAYNAME: { commute: "Walk", transit: "Transit", drive: "Drive" }, cmFmt: (ms) => C.hm(C.wall(ms, TZ).min), document: { activeElement: null }, CM, C, CalCommute: K, esc, keyOf: (e) => `g|${e.calId}|${e.id}`,
     cmTarget: () => ({ address: "250 Davisville Ave, Toronto", name: "GoodLife Fitness Toronto Mount Pleasant and Davisville" }),
     cmFrom: () => ({ address: "100 Queen St W, Toronto", name: "Home" }),
     cmHome: () => ({ address: "100 Queen St W, Toronto" }), cmKeepTyped: () => null, cmRestoreTyped: () => {}, cmDirInput: () => ({ arrive: { at: ev.e } }),
@@ -38,9 +39,9 @@ function paint(ev, { dir = null } = {}) {
 test("ct6: the suggestion's panel shows Going by, From, To, the trip time, Leave by and the map link before Accept, with the picked way highlighted", () => {
   const { html: h, calls } = paint(ghost);
   assert.match(h, /Going by/);
-  assert.match(h, /aria-pressed="true"[^>]*>[^<]*Drive/, "the way picked is the highlighted one");
-  assert.match(h, /aria-pressed="false"[^>]*>[^<]*Walk/); assert.match(h, /aria-pressed="false"[^>]*>[^<]*Transit/);
-  assert.match(h, /<span class="lbl">From<\/span>[^]*Home/); assert.match(h, /<span class="lbl">To<\/span>[^]*250 Davisville Ave/);
+  assert.match(h, /data-v="drive" aria-pressed="true"/, "the way picked is the highlighted one");
+  assert.match(h, /data-v="commute" aria-pressed="false"/); assert.match(h, /data-v="transit" aria-pressed="false"/);
+  assert.match(h, /<span class="k">From<\/span>[^]*Home/); assert.match(h, /<span class="k">To<\/span>[^]*250 Davisville Ave/);
   assert.match(h, /GoodLife Fitness Toronto Mount Pleasant and Davisville/);
   assert.match(h, /Leave by/); assert.match(h, /Arrive/); assert.match(h, /8 min/);
   assert.match(h, /Open in Google Maps/);
@@ -55,8 +56,8 @@ test("ct6: the Going by chips of a suggestion are not disabled (the way can be c
 test("ct6: the page opens the box for a suggestion, asks its trip, and a way pick re-draws the suggestion at that way's trip time (never patchEvent)", () => {
   assert.match(html, /function commuteBox\(ev\) \{[^}]*\(!ev\.ghost \|\| ev\.leg\)/);
   assert.equal((html.match(/commuteBox\(ev\)/g) || []).length >= 3, true, "computer panel, phone suggestion and phone sheet");
-  const pSheet = html.slice(html.indexOf("${commuteBox(ev)}<div class=\"rows\">${calRow}</div>"));
-  assert.ok(pSheet.length > 0, "the suggestion sheet carries the box above Skip and Accept");
+  const panel = html.slice(html.indexOf("function cmSuggPanel("), html.indexOf("/** The lines under the title"));
+  assert.ok(panel.indexOf("${commuteBox(ev)}") > 0 && panel.indexOf("${commuteBox(ev)}") < panel.indexOf('id="pSkip"'), "the suggestion's panel carries the box above Skip and Accept");
   assert.match(html, /if \(ev\.ghost\) \{ CM\.loaded\[key\] = true; cmPaint\(\); return void \(await cmDirections\(ev\)\); \}/);
   assert.match(html, /\(d\.cm === "mode" \|\| d\.cm === "switch"\) && ev\.ghost\) \{[^]*?CM\.pick\[m\[1\]\] = d\.v; render\(\)/);
   assert.match(html, /pick: cmPickOf \}\)/, "the suggestion is sized from the picked way");
